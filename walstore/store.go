@@ -42,11 +42,25 @@ type Store struct {
 // Open opens the store on vol, replaying every segment to rebuild the
 // live keys. A nil opts means the zero [Options].
 //
-// Replay stops at the first record the last segment ends part way
-// through: a crash cuts the log short, and a record that did not make
-// it in full was never acknowledged. The same torn record anywhere
-// but at the end of the last segment is a hole in the log rather than
-// a truncation, and Open reports it.
+// Replay stops at the first unreadable record at the end of the last
+// segment — one the segment ends part way through, or one whose
+// checksum does not match — and truncates the segment there. A crash
+// cuts the log short, so a record that did not make it in full was
+// never acknowledged, and cutting the remains away is what keeps the
+// next record appended after them readable.
+//
+// Truncating rather than reading past the damage is the whole of it.
+// A log left with a torn record in the middle can still be appended
+// to, and the append is then unreachable: every later Open stops at
+// the same damaged record, and durably acknowledged records
+// disappear. That the tail is discarded on a bad checksum as well as
+// a short read is the same argument — a crash can leave a record
+// whose remains happen to be the right length — and it is why real
+// corruption of the last record is indistinguishable from a crash.
+//
+// The same unreadable record anywhere but at the end of the last
+// segment is a hole in the log rather than a truncation, and Open
+// reports it.
 func Open(vol Volume, opts *Options) (*Store, error) {
 	s := &Store{vol: vol, live: make(map[string]string)}
 	if opts != nil {
@@ -67,9 +81,16 @@ func Open(vol Volume, opts *Options) (*Store, error) {
 	}
 
 	for i, name := range names {
-		size, err := s.replay(name, i == len(names)-1)
+		last := i == len(names)-1
+		size, off, err := s.replay(name, last)
 		if err != nil {
 			return nil, err
+		}
+		if last && off < size {
+			if err := vol.Truncate(name, off); err != nil {
+				return nil, fmt.Errorf("walstore: repair %s: %w", name, err)
+			}
+			size = off
 		}
 		s.size = size
 	}
@@ -86,13 +107,15 @@ func Open(vol Volume, opts *Options) (*Store, error) {
 	return s, nil
 }
 
-// replay applies the records of one segment to the live keys and
-// returns the number of bytes the segment holds. A torn record ends
-// the replay of the last segment and is an error in any other.
-func (s *Store) replay(name string, last bool) (int64, error) {
+// replay applies the records of one segment to the live keys. It
+// returns the number of bytes the segment holds and the offset just
+// past the last record it could read; the two differ only when the
+// segment ends in damage. An unreadable record ends the replay of the
+// last segment and is an error in any other.
+func (s *Store) replay(name string, last bool) (size, off int64, err error) {
 	rc, size, err := s.vol.Open(name)
 	if err != nil {
-		return 0, fmt.Errorf("walstore: %w", err)
+		return 0, 0, fmt.Errorf("walstore: %w", err)
 	}
 	defer rc.Close()
 
@@ -100,13 +123,13 @@ func (s *Store) replay(name string, last bool) (int64, error) {
 	for {
 		rec, err := r.next()
 		if err == io.EOF {
-			return size, nil
-		}
-		if errors.Is(err, errTorn) && last {
-			return size, nil
+			return size, r.offset(), nil
 		}
 		if err != nil {
-			return 0, fmt.Errorf("walstore: replay %s at offset %d: %w", name, r.offset(), err)
+			if last && (errors.Is(err, errTorn) || errors.Is(err, errCorrupt)) {
+				return size, r.offset(), nil
+			}
+			return 0, 0, fmt.Errorf("walstore: replay %s at offset %d: %w", name, r.offset(), err)
 		}
 		s.apply(rec)
 	}

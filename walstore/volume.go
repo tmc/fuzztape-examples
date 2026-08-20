@@ -23,6 +23,10 @@ type Volume interface {
 	// Open returns a reader over the named segment and its size.
 	Open(name string) (io.ReadCloser, int64, error)
 
+	// Truncate shortens the named segment to n bytes. It is how a
+	// store repairs a log a crash cut short.
+	Truncate(name string, n int64) error
+
 	// List returns the names of every segment, in the order they
 	// were created.
 	List() ([]string, error)
@@ -110,6 +114,22 @@ func (v *MemVolume) Remove(name string) error {
 	delete(v.data, name)
 	delete(v.synced, name)
 	v.names = slices.DeleteFunc(v.names, func(s string) bool { return s == name })
+	return nil
+}
+
+// Truncate implements [Volume].
+func (v *MemVolume) Truncate(name string, n int64) error {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	b, ok := v.segment(name, false)
+	if !ok {
+		return fmt.Errorf("truncate %s: %w", name, ErrNotExist)
+	}
+	if n < 0 || n > int64(len(b)) {
+		return fmt.Errorf("truncate %s: %d bytes is outside [0, %d]", name, n, len(b))
+	}
+	v.data[name] = b[:n:n]
+	v.synced[name] = min(v.synced[name], n)
 	return nil
 }
 

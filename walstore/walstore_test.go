@@ -34,6 +34,47 @@ func TestRecordRoundTrip(t *testing.T) {
 	}
 }
 
+// TestReopenAfterTornTail spells out by hand what the fuzztape
+// machine found: a crash part way through a record leaves the log
+// ending in one, and unless Open cuts the remains away, everything
+// appended after them is unreachable on the next Open.
+func TestReopenAfterTornTail(t *testing.T) {
+	vol := new(MemVolume)
+	opts := &Options{SegmentSize: 1 << 20}
+
+	s, err := Open(vol, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Put("a", "1"); err != nil {
+		t.Fatal(err)
+	}
+	name := s.Segments()[0]
+	if err := vol.Crash(name, vol.Size(name)-3); err != nil {
+		t.Fatal(err)
+	}
+
+	// a was never durable, so losing it is legal; what follows is not.
+	if s, err = Open(vol, opts); err != nil {
+		t.Fatalf("open after crash: %v", err)
+	}
+	if err := s.Put("b", "2"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	s, err = Open(vol, opts)
+	if err != nil {
+		t.Fatalf("open after clean close: %v", err)
+	}
+	defer s.Close()
+	if v, ok := s.Get("b"); !ok || v != "2" {
+		t.Errorf(`Get("b") = %q, %v after a clean close; contents %v`, v, ok, s.Snapshot())
+	}
+}
+
 func TestReopen(t *testing.T) {
 	vol := new(MemVolume)
 	s, err := Open(vol, &Options{SegmentSize: 16})
