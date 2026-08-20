@@ -6,9 +6,9 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/tmc/ftusageexample/walstore"
 	"github.com/tmc/fuzztape"
 	"github.com/tmc/fuzztape/model"
-	"github.com/tmc/ftusageexample/walstore"
 )
 
 // The machine drives a walstore.Store and a map through the same
