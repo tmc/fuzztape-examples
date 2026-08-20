@@ -149,7 +149,9 @@ func (v *MemVolume) Crash(name string, n int64) error {
 		return fmt.Errorf("crash %s: %d bytes is outside the durable range [%d, %d]",
 			name, n, v.synced[name], len(b))
 	}
-	v.data[name] = b[:n:n]
+	// Whatever survived the crash is on the volume, so it is durable
+	// from here on: a second crash may not cut it away again.
+	v.data[name], v.synced[name] = b[:n:n], n
 	return nil
 }
 
