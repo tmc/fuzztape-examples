@@ -74,9 +74,11 @@ open`. Seed: `walstore/testdata/fuzz/FuzzStore/`.
 
 	go test ./...                      # replays every saved seed, then 2000 random cases
 	go test -run '^$' -fuzz FuzzStore ./walstore/
+	go test -run '^$' -fuzz FuzzWALReset ./walreset/
 
-Both share one corpus, so a failure found either way becomes a seed
-replayed by both.
+`FuzzStore` and `TestStore` share one corpus, so a failure found either
+way becomes a seed replayed by both. `FuzzWALReset` exercises the fixed
+WAL-reset model; its test canary keeps the vulnerable interleaving live.
 
 ## Status
 
@@ -100,3 +102,24 @@ introduce/reproduce/fix shape:
   `faults`). Correct-looking for the whole run; wedges once the pool
   is exhausted, thousands of operations after the leak.
 - **A read racing background compaction** (`sched`, `linear`).
+
+## The SQLite WAL-reset race
+
+`walreset` is a second example, this time of the historical SQLite
+WAL-reset race described by [SQLite](https://www.sqlite.org/wal.html#walresetbug)
+and by [Tailscale](https://tailscale.com/blog/sqlite-wal-reset-bug).
+It starts just after the first complete checkpoint, then uses
+`sched.Scheduler` to choose the order between a second checkpoint and
+a writer. The writer resets the reusable WAL while that checkpoint is
+between reading the old WAL's frame count and publishing its backfill
+mark.
+
+The vulnerable model advances that mark in the new WAL generation even
+though it copied no frame from that generation. The Fuzztape canary
+shrinks the schedule that exposes the impossible state; the fixed model
+checks the generation after yielding and passes the same schedules.
+
+This is a model of SQLite's test-only reproduction seam, not a claim
+that an ordinary timing test can force the upstream race. SQLite says
+its developers needed a source modification and `sqlite3_test_control`
+to arrange the write at the exact checkpoint point.
