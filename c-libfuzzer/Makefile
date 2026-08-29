@@ -17,11 +17,11 @@ FUZZ_FLAGS ?= -O1 -g -fsanitize=fuzzer,address,undefined
 
 all: $(FUZZER)
 
-$(ARCHIVE) $(HEADER): harness.go c/parser.h | $(BUILD)
+$(ARCHIVE) $(HEADER): harness.go parser.h | $(BUILD)
 	go build -buildmode=c-archive -o $(ARCHIVE) .
 
-$(FUZZER): $(ARCHIVE) $(HEADER) c/fuzz_driver.c c/parser.c c/parser.h
-	$(CLANG) $(FUZZ_FLAGS) -I$(BUILD) -Ic c/fuzz_driver.c c/parser.c $(ARCHIVE) -o $@
+$(FUZZER): $(ARCHIVE) $(HEADER) c/fuzz_driver.c parser.c parser.h
+	$(CLANG) $(FUZZ_FLAGS) -I$(BUILD) -I. c/fuzz_driver.c parser.c $(ARCHIVE) -o $@
 
 $(BUILD):
 	mkdir -p $@
@@ -29,7 +29,7 @@ $(BUILD):
 # Compile both halves without requiring libFuzzer's link-time runtime. This is
 # useful on Apple toolchains that ship Clang but omit libclang_rt.fuzzer.
 check: $(ARCHIVE)
-	$(CLANG) -fsyntax-only -I$(BUILD) -Ic c/fuzz_driver.c c/parser.c
+	$(CLANG) -fsyntax-only -I$(BUILD) -I. c/fuzz_driver.c parser.c
 
 # Run a bounded smoke fuzz. Pass FUZZ_ARGS='-max_total_time=60' for a longer run.
 fuzz: $(FUZZER)

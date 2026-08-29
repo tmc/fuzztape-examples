@@ -39,14 +39,16 @@ does not link or run libFuzzer.
 
 ## Layout
 
-- `harness.go` exports `FuzzTapeOneInput`. Its tape can reset a buffer, append
-  a generated fragment, parse the accumulated buffer, or parse a generated
-  packet. All buffers are bounded at 256 bytes.
-- `c/fuzz_driver.c` provides libFuzzer's required
-  `LLVMFuzzerTestOneInput` symbol and calls the Go export.
-- `c/parser.c` is the C system under test. It is ordinary bounds-checked
-  packet parsing; the compile flags on this file provide the coverage that
-  guides libFuzzer.
+- `harness.go` exports `FuzzTapeOneInput` and defines `parserMachine`. It uses
+  `fuzztape.NewOp` with structured packet generation (`genPacket` with `IntRange`,
+  `Weighted`, and payload shaping), `When`-gated operations (`parse_buffered`),
+  raw appends, and buffer resets.
+- `harness_test.go` exercises `parserMachine.Run`, op starvation tracking via
+  `stats.Wrap`, and seed auditing with `corpus.Add` and `corpus.Audit`.
+- `c/fuzz_driver.c` provides libFuzzer's required `LLVMFuzzerTestOneInput` symbol
+  and calls the Go export.
+- `parser.c` is the C system under test. It is ordinary bounds-checked packet
+  parsing; the compile flags on this file provide the coverage that guides libFuzzer.
 
 The resulting path is:
 
