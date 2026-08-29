@@ -123,3 +123,25 @@ This is a model of SQLite's test-only reproduction seam, not a claim
 that an ordinary timing test can force the upstream race. SQLite says
 its developers needed a source modification and `sqlite3_test_control`
 to arrange the write at the exact checkpoint point.
+
+## Fuzzing C libraries
+
+Three sibling examples fuzz C code through fuzztape, one per answer
+to "who sees which coverage." [docs/fuzzing-c-libraries.md](docs/fuzzing-c-libraries.md)
+explains how they relate and how to choose.
+
+- **`ccoverexample`** keeps native `go test -fuzz` and demonstrates,
+  as a version-pinned experiment, feeding Clang `trace-pc-guard`
+  counters from an unmodified C state machine into the engine's
+  coverage vector. A planted C-only authorization bug is the control.
+- **`c-libfuzzer`** inverts ownership: libFuzzer drives, a fuzztape
+  tape in a Go c-archive decodes each input into parser operations,
+  and coverage plus ASan/UBSan come from the C side only.
+- **`combined-libfuzzer`** builds the Go side with the compiler's
+  libFuzzer mode as well, so one engine is guided by counters from
+  both languages. Its README is the from-scratch walkthrough. It
+  finds the same planted bug that defeats a C-blind fuzzer, on a
+  released toolchain.
+
+Each is its own module with its own README; the last two need an LLVM
+clang whose runtime includes libFuzzer.
