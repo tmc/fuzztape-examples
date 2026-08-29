@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '>=1.26'
+
+      - name: Run root Go tests
+        run: go test -v ./...
+
+      - name: Run walstore and walreset tests
+        run: |
+          go test -v ./walstore
+          go test -v ./walreset
+
+      - name: Run ccoverexample deterministic tests
+        run: ./scripts/test-local.sh
+        working-directory: ccoverexample
+
+      - name: Check and test c-libfuzzer
+        run: |
+          make check
+          go test -v ./...
+        working-directory: c-libfuzzer
+
+      - name: Check and test combined-libfuzzer
+        run: |
+          make check
+          go test -v ./...
+        working-directory: combined-libfuzzer

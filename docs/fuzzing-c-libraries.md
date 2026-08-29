@@ -238,3 +238,32 @@ are just bytes — a crash found under one engine replays under
 another harness for the same machine. Start with A because it is
 free; move to B or C when the bug you're hunting lives behind C-only
 branches; watch D.
+
+## Feature coverage
+
+How fuzztape's packages map across the repository:
+
+| Feature | Exercised by | Role |
+|---|---|---|
+| `Tape` (Byte, IntN, Bytes, Done) | all examples | Sequential front-to-back input decoding |
+| `Machine` (Init, Ops, Check, MaxOps) | walstore, walreset, C examples | Stateful property-test harness |
+| `Machine.Run` shared corpus | walstore, ccoverexample, c-libfuzzer | Bounded pseudo-random execution in plain `go test` |
+| `Gen` (IntRange, Map, Const, StringASCII, Weighted, OneOf) | walstore, c-libfuzzer | Structured packet and key-value generators |
+| `model` (differential testing with Pair) | walstore, ccoverexample | Testing C targets against Go reference models |
+| `budget` (`Ledger`, `Alloc`) | ccoverexample | Leaked handle tracking and allocation ceilings |
+| `faults` (`ReadWriter`, `FailWriteOp`, `FailReadOp`) | walstore | Tape-driven I/O fault injection |
+| `corpus` (`Add`, `Audit`) | c-libfuzzer | Seed vector ingestion and dead seed detection |
+| `stats` (`Wrap`, `Report`) | c-libfuzzer | Op execution counting and starvation assertion |
+| `trace` (`Repro`, `File`) | ccoverexample | Automatic generation of paste-able regression tests |
+| `sched` & `synctest` `Bubble` | walreset | Concurrency scheduling and goroutine leak detection |
+
+## Out-of-scope features for synchronous C targets
+
+Certain fuzztape concurrency features (`sched`, `linear`, `Bubble`, and `Stall`)
+do not appear in the C examples by design: the C targets showcased here
+(`target.c`, `parser.c`, `machine.c`) are intentionally synchronous single-threaded
+state machines.
+
+A future showcase arc will address multi-threaded C libraries: driving concurrent C
+worker threads through cgo yield points managed by a `fuzztape/sched` scheduler,
+asserting linearizability across languages via `fuzztape/linear`.
