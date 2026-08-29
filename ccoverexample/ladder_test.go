@@ -10,6 +10,7 @@ import (
 
 	"github.com/tmc/ftusageexample/ccoverexample/internal/ccover"
 	"github.com/tmc/fuzztape"
+	"github.com/tmc/fuzztape/model"
 )
 
 // Discovering the planted canary is a rare all-or-nothing event, so a single
@@ -19,20 +20,21 @@ import (
 //
 // The measurement runs after fuzzing, over a corpus directory, and never
 // participates in feedback.
-var ladder = fuzztape.Machine[*machineState]{
-	Init: func(t *fuzztape.T) *machineState {
-		ccover.Reset()
-		return new(machineState)
-	},
-	Ops: []fuzztape.Op[*machineState]{
-		{Name: "step", Apply: func(t *fuzztape.T, _ *machineState) {
-			ccover.Step(t.Tape.Byte())
-		}},
-	},
+var ladder = fuzztape.Machine[pair]{
+	Init: model.Init(
+		func(t *fuzztape.T) *sutState {
+			ccover.Reset()
+			return new(sutState)
+		},
+		func(t *fuzztape.T) *refModel {
+			return newRefModel()
+		},
+	),
+	Ops: machine.Ops,
 	// Check runs after every applied op, so this records the high-water phase
 	// without adding a branch to the C machine. It never fails: a corpus that
 	// contains the canary must still be measurable.
-	Check: func(t *fuzztape.T, _ *machineState) {
+	Check: func(t *fuzztape.T, _ pair) {
 		if p := ccover.Phase(); p > reached {
 			reached = p
 		}
