@@ -15,5 +15,9 @@ void ccover_machine_step(uint8_t input);
 int ccover_machine_depth(void);
 int ccover_machine_phase(void);
 int ccover_machine_revoked_commit(void);
+void ccover_handles_reset(void);
+uint32_t ccover_handle_acquire(uint8_t flags);
+int ccover_handle_release(uint32_t id);
+int ccover_active_handles(void);
 
 #endif

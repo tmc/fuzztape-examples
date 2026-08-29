@@ -42,3 +42,23 @@ func GuardCount() int { return int(C.fuzztape_cov_guard_count()) }
 
 // Occupied reports how many buckets hold a nonzero count.
 func Occupied() int { return int(C.fuzztape_cov_occupied()) }
+
+// ResetHandles clears the C handle table.
+func ResetHandles() {
+	C.ccover_handles_reset()
+}
+
+// AcquireHandle allocates a handle in C.
+func AcquireHandle(flags byte) uint32 {
+	return uint32(C.ccover_handle_acquire(C.uint8_t(flags)))
+}
+
+// ReleaseHandle releases a handle in C.
+func ReleaseHandle(id uint32) bool {
+	return C.ccover_handle_release(C.uint32_t(id)) == 0
+}
+
+// ActiveHandles reports the number of active handles in C.
+func ActiveHandles() int {
+	return int(C.ccover_active_handles())
+}
