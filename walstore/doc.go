@@ -23,6 +23,13 @@ the last Sync, plus some prefix of the records written after it: a
 crash truncates the log, so a record either made it in full or did not
 make it at all.
 
+A Put or Delete that reports an error logged nothing at all, so a
+caller that retries one is not writing it twice. That holds for a
+write that fell short as much as for one that never started: a
+partial record is cut away rather than left in the log, where every
+later Open would stop at it and the records after it — Sync or no
+Sync — would be gone.
+
 That prefix property is the whole contract, and it is what the
 fuzztape machine checks. Anything weaker admits the bug where a
 recovered log keeps a record but loses the one before it.

@@ -153,6 +153,10 @@ func (s *Store) Get(key string) (string, bool) {
 
 // Put sets key to value. It returns once the record has been written,
 // which is not the same as durable: see [Store.Sync].
+//
+// A Put that reports an error logged nothing: whatever of the record
+// reached the volume is cut away again, so the call may be retried
+// and the log holds no trace of the attempt.
 func (s *Store) Put(key, value string) error {
 	return s.append(record{kind: kindSet, key: key, value: value})
 }
@@ -172,12 +176,46 @@ func (s *Store) append(r record) error {
 			return err
 		}
 	}
-	n, err := s.seg.Write(appendRecord(nil, r))
-	s.size += int64(n)
-	if err != nil {
-		return fmt.Errorf("walstore: append to %s: %w", s.segs[len(s.segs)-1], err)
+	name := s.segs[len(s.segs)-1]
+	buf := appendRecord(nil, r)
+	n, err := s.seg.Write(buf)
+	if err == nil && n < len(buf) {
+		err = io.ErrShortWrite
 	}
+	if err != nil {
+		if rerr := s.repair(name, n); rerr != nil {
+			return rerr
+		}
+		return fmt.Errorf("walstore: append to %s: %w", name, err)
+	}
+	s.size += int64(n)
 	s.apply(r)
+	return nil
+}
+
+// repair cuts away the n bytes a failed append left on the segment,
+// so that the caller may retry it.
+//
+// A failed append is not the same as a crash. A crash ends the log,
+// and the partial record it leaves behind is the last thing in it; a
+// failed append leaves one in the middle, with every record the
+// caller goes on to write — and to Sync — after it. Replay stops at
+// the first unreadable record, so leaving the remains in place would
+// hide records that were acknowledged as durable. Cutting them away
+// is what keeps the log a log.
+//
+// If the remains cannot be cut away the store is broken rather than
+// merely failed: every later append would be unreachable. It closes
+// itself, and says so.
+func (s *Store) repair(name string, n int) error {
+	if n <= 0 {
+		return nil
+	}
+	if err := s.vol.Truncate(name, s.size); err != nil {
+		s.seg.Close()
+		s.seg = nil
+		return fmt.Errorf("walstore: repair %s after a short append: %w", name, err)
+	}
 	return nil
 }
 
