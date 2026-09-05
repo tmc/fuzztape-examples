@@ -26,6 +26,11 @@ The optional `corpus` directory is libFuzzer's corpus. Do not put Go fuzz
 corpus files there: the bytes are fuzztape decisions, not direct packet
 encodings.
 
+`make mcdc` measures modified condition/decision coverage of `parser.c`
+over a corpus (`CORPUS=<dir>`, default `testdata/seeds`). See
+[EVIDENCE.md](EVIDENCE.md) for what the seeds cover and what fuzzing
+adds.
+
 The selected `clang` must include libFuzzer's runtime. Some Apple Xcode
 toolchains omit it; if so, install LLVM and use that `clang`. The
 Makefile prefers `$(brew --prefix llvm)/bin/clang` when it exists.
