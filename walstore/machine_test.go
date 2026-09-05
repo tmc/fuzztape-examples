@@ -147,6 +147,14 @@ type pair = model.Pair[*storeUnderTest, *logModel]
 
 var storeMachine = fuzztape.Machine[pair]{
 	Name: "FuzzStore",
+	// Every case runs in a synctest bubble, whose exit check reports
+	// any goroutine the sequence left blocked. The store starts none
+	// itself, which is exactly why this is worth turning on: it is
+	// free here, and it is the assertion that would notice the day it
+	// starts one — a background sync or a compactor — and does not
+	// stop it. Init's store is closed by the cleanup it registers on
+	// the fuzztape.T, which the bubble runs before its exit check.
+	Bubble: true,
 	Init: model.Init(
 		func(t *fuzztape.T) *storeUnderTest {
 			// A small segment size reaches the rollover boundary in a
@@ -190,6 +198,41 @@ var storeMachine = fuzztape.Machine[pair]{
 				}
 				p.SUT.reopen(t)
 				p.Model.sync()
+			},
+		},
+		{
+			// delete_live draws a key the same way delete does and
+			// then abandons the op when the key is not there, so
+			// that the draws that survive are the ones that remove
+			// something: a tombstone written over a live key, which
+			// is the record a crash can strand between the write it
+			// hides and the Sync that would have made it durable.
+			//
+			// Reject rather than OpOver or a When gate, and the
+			// reason is the tape. OpOver would draw from the live
+			// set, so the same byte would mean a different key
+			// depending on how many keys happened to be live, and a
+			// saved input would stop meaning what it meant when it
+			// was saved. genKey always draws from the same four
+			// keys, so the tape decodes identically whatever the
+			// state is, and applicability is settled after the draw
+			// instead of before it. A When gate cannot help either:
+			// which key is coming is not known until it is drawn.
+			//
+			// The cost is that a rejected op has still consumed its
+			// byte, so a run where most keys are absent spends most
+			// of this op's draws on nothing. That is what the stats
+			// report in TestStatsOpFrequency is there to measure.
+			Name: "delete_live",
+			Apply: func(t *fuzztape.T, p pair) {
+				key := genKey(t.Tape)
+				if _, ok := p.Model.live[key]; !ok {
+					t.Reject("key %q is not live", key)
+				}
+				if err := p.SUT.store.Delete(key); err != nil {
+					t.Fatalf("delete %q: %v", key, err)
+				}
+				p.Model.delete(key)
 			},
 		},
 		{

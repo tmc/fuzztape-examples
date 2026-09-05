@@ -141,7 +141,8 @@ type faultPair = model.Pair[*faultStoreUnderTest, *logModel]
 
 func faultMachine() fuzztape.Machine[faultPair] {
 	return fuzztape.Machine[faultPair]{
-		Name: "FuzzFaultStore",
+		Name:   "FuzzFaultStore",
+		Bubble: true,
 		Init: model.Init(
 			func(t *fuzztape.T) *faultStoreUnderTest {
 				s := &faultStoreUnderTest{
