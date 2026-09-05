@@ -80,6 +80,19 @@ open`. Seed: `walstore/testdata/fuzz/FuzzStore/`.
 way becomes a seed replayed by both. `FuzzWALReset` exercises the fixed
 WAL-reset model; its test canary keeps the vulnerable interleaving live.
 
+`-fuzz` takes one target in one package, so `go test -fuzz ./...` fuzzes
+one arbitrary target and never reaches the rest. To give every target in
+a module its own budget:
+
+	go run github.com/tmc/fuzztape/cmd/fuzztape list .
+	go run github.com/tmc/fuzztape/cmd/fuzztape run -time 60s .
+
+It discovers targets by parsing the test files, so it does not stop at a
+nested `go.mod`; run it once per module. CI does exactly that, fanning
+the targets out one job apiece with a short budget
+([.github/workflows/ci.yml](.github/workflows/ci.yml)); the long arms and
+`make fuzz` stay local.
+
 ## Status
 
 Bug 1 is done end to end. Still to come, each in the same

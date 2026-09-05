@@ -41,3 +41,119 @@ jobs:
           make check
           go test -v ./...
         working-directory: combined-libfuzzer
+
+  # Discover every fuzz target in the repository. `go test -fuzz ./...`
+  # would silently fuzz one arbitrary target forever, so the targets are
+  # enumerated instead and fanned out one job apiece.
+  #
+  # fuzztape's discovery is filesystem-based and crosses module
+  # boundaries, but `fuzztape run` shells out to `go test` in the current
+  # directory, so a target in a nested module has to be run from that
+  # module. The matrix therefore carries the module directory alongside
+  # the package and target name.
+  fuzz-discover:
+    runs-on: ubuntu-latest
+    outputs:
+      targets: ${{ steps.discover.outputs.targets }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '>=1.26'
+
+      - name: Install fuzztape
+        run: go install github.com/tmc/fuzztape/cmd/fuzztape@v0.2.0
+
+      - name: List fuzz targets
+        run: |
+          for mod in $(find . -name go.mod -not -path './.git/*' -exec dirname {} \; | sort); do
+            echo "== $mod"
+            (cd "$mod" && fuzztape list .) || true
+          done
+
+      - name: Build target matrix
+        id: discover
+        run: |
+          mods=$(find . -name go.mod -not -path './.git/*' -exec dirname {} \; | sort)
+          entries='[]'
+          for mod in $mods; do
+            # fuzztape's discovery walks the filesystem and does not stop
+            # at a nested go.mod, so the root module also reports the
+            # targets in c-libfuzzer and ccoverexample. Drop the ones a
+            # nested module owns; that module lists them itself.
+            nested=$(for sub in $mods; do
+              case "$sub" in "$mod"/*) echo "${sub#"$mod"/}" ;; esac
+            done | jq -Rsc 'split("\n") | map(select(. != ""))')
+            # fuzztape exits non-zero on a module with no fuzz targets.
+            json=$(cd "$mod" && fuzztape matrix .) || continue
+            # ccoverexample's C target ships a planted bug on purpose,
+            # so FuzzMachine finds it and saves a seed that reds the
+            # suite from then on. Fuzzing a target whose system under
+            # test is knowingly broken only manufactures corpus files;
+            # the bug is already pinned by TestRevokedCommitCanary.
+            json=$(jq -c 'map(select(.name != "FuzzMachine"))' <<<"$json")
+            entries=$(jq -c --argjson add "$json" --argjson nested "$nested" --arg mod "$mod" '
+              . + ($add
+                   | map(select(.pkg as $p
+                                | [$nested[] | select($p == . or ($p | startswith(. + "/")))]
+                                | length == 0))
+                   | map(. + {module: $mod}))' <<<"$entries")
+          done
+          echo "targets=$entries" >> "$GITHUB_OUTPUT"
+          echo "$entries"
+
+  # One short bounded arm per target. The long arms stay local: `make
+  # fuzz` and the multi-minute `go test -fuzz` runs in the README are
+  # not run here.
+  fuzz:
+    needs: fuzz-discover
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.fuzz-discover.outputs.targets) }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '>=1.26'
+
+      - name: Install fuzztape
+        run: go install github.com/tmc/fuzztape/cmd/fuzztape@v0.2.0
+
+      # Keyed per target: an uncached fuzzer restarts from nothing every
+      # run and never gets past the shallow inputs.
+      - name: Cache fuzz corpus
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/go-build/fuzz
+          key: fuzz-${{ matrix.module }}-${{ matrix.name }}-${{ github.run_id }}
+          restore-keys: |
+            fuzz-${{ matrix.module }}-${{ matrix.name }}-
+
+      # ccoverexample's C target lives outside the Go package, so the
+      # tests do not link without the archive in CGO_LDFLAGS. This is
+      # what ccoverexample/scripts/test-local.sh does before go test.
+      - name: Build ccoverexample C target
+        if: matrix.module == './ccoverexample'
+        run: |
+          build="$RUNNER_TEMP/ccover"
+          mkdir -p "$build"
+          clang -c -O2 -fsanitize-coverage=trace-pc-guard \
+            -Iinternal/ccover csource/target.c -o "$build/target.o"
+          ar rcs "$build/libccover-target.a" "$build/target.o"
+          echo "CGO_LDFLAGS=$build/libccover-target.a" >> "$GITHUB_ENV"
+          echo "GOWORK=off" >> "$GITHUB_ENV"
+        working-directory: ccoverexample
+
+      # `fuzztape run` has no per-target selector, so this fuzzes every
+      # target in the package. Each package here holds exactly one.
+      - name: Fuzz ${{ matrix.name }}
+        run: fuzztape run -time 60s ${{ matrix.pkg }}
+        working-directory: ${{ matrix.module }}
