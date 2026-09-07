@@ -158,3 +158,9 @@ explains how they relate and how to choose.
 
 Each is its own module with its own README; the last two need an LLVM
 clang whose runtime includes libFuzzer.
+
+## Native coverage examples
+
+[Swift coverage](swiftcoverexample/README.md) extends the
+[C coverage experiment](ccoverexample/README.md) with a Swift dylib, live edge
+feedback through the pinned Go overlay, and offline LLVM source reports.
