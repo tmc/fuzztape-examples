@@ -2,6 +2,7 @@ BUILD := build
 ARCHIVE := $(BUILD)/fuzztape.a
 HEADER := $(BUILD)/fuzztape.h
 FUZZER := $(BUILD)/fuzz-parser
+CANARY := $(BUILD)/fuzz-parser-bug
 
 # Prefer a homebrew LLVM clang that ships libFuzzer runtime on Apple toolchains.
 BREW_LLVM_PREFIX := $(shell brew --prefix llvm 2>/dev/null)
@@ -13,7 +14,7 @@ CLANG ?= $(BREW_LLVM_CLANG)
 endif
 FUZZ_FLAGS ?= -O1 -g -fsanitize=fuzzer,address,undefined
 
-.PHONY: all check fuzz run mcdc clean
+.PHONY: all check fuzz run canary mcdc clean
 
 all: $(FUZZER)
 
@@ -38,6 +39,20 @@ fuzz: $(FUZZER)
 	$(FUZZER) -runs=1000 $(FUZZ_ARGS)
 
 run: fuzz
+
+# The -DPARSER_BUG canary under libFuzzer itself: c/parser.c built without
+# its checksum test must crash the fuzzer within the budget, with the
+# oracle's disagreement as the panic. go test checks the same bug through
+# Machine.Run and FuzzTapeOneInput; this checks the engine finds it.
+$(CANARY): $(ARCHIVE) $(HEADER) c/fuzz_driver.c c/parser.c c/parser.h
+	$(CLANG) $(FUZZ_FLAGS) -DPARSER_BUG -I$(BUILD) -I. -Ic c/fuzz_driver.c c/parser.c $(ARCHIVE) -o $@
+
+canary: $(CANARY)
+	rm -f $(BUILD)/canary-crash-*
+	if $(CANARY) -max_total_time=60 -artifact_prefix=$(BUILD)/canary- >$(BUILD)/canary.log 2>&1; then \
+		echo 'canary: libFuzzer did not find the -DPARSER_BUG bug'; exit 1; fi
+	grep -m1 'reference says 0' $(BUILD)/canary.log
+	grep 'Test unit written' $(BUILD)/canary.log
 
 # MC/DC coverage of c/parser.c over a corpus. DO-178B Level A asks for
 # modified condition/decision coverage: every condition in a decision

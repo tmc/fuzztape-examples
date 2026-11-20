@@ -44,11 +44,22 @@ each byte, so the equivalent tape is `00 81 00 a6 00 50 00 c3`.
 
 `FuzzMachine` drives Swift without inspecting `Phase()`, so branch feedback in
 fuzz mode must come from Swift sanitizer counters. Separately, `TestMachine`
-runs a `fuzztape/model.Pair` differential test (`Machine.Run`) comparing Swift
-`Step`/`Phase` against a Go reference model, and `TestSwiftBugCanary` verifies
-in an isolated subprocess that enabling the gated phase-4 Swift bug via
-`swiftcover.SetBug(true)` is caught by the differential harness without writing
-to `testdata/fuzz/`.
+runs a `fuzztape/model.Pair` differential test (2,000 `Machine.Run` cases)
+comparing the phase Swift reports after each step with a Go reference model.
+Its steps are built with `fuzztape.NewRecordedOp`, so `Machine.Exec` reports
+the byte each step fed to Swift.
+
+`TestSwiftBugCanary` enables the gated phase-4 Swift bug with
+`swiftcover.SetBug(true)` and runs that differential test from random inputs
+in a child process whose working directory is a `t.TempDir`, so the shrunk
+input `Run` saves lands there. The child replays it with `Exec` and returns
+the result as JSON. The test requires that the shrunk sequence ends in the
+`step(0xc3)` where Swift resets to phase 0 and the model reaches phase 4,
+and that the failure is in `Apply` at that op. Over 200 unseeded runs with
+fuzztape v0.3.0, 197 shrank to exactly
+`step(0x81) step(0xa6) step(0x50) step(0xc3)` and 3 kept a leading
+`step(0x0)`. Shrinking keeps the original failure but does not always reach
+the shortest sequence, so the test does not require it.
 
 ## Live feedback design
 

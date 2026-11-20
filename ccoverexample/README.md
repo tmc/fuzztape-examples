@@ -66,11 +66,70 @@ height is graded, so arms that find nothing are still comparable.
 Read the emitted manifest as the authoritative result of a run; `EVIDENCE.md`
 records only the method and the status of historical runs.
 
-Run `scripts/test-local.sh` for the deterministic tests, including:
+Run `scripts/test-local.sh` for the tests that need no pinned toolchain.
+They use fuzztape v0.3.0 and assert on the structured `Machine.Exec` result
+(each op's name and recorded argument, and the failure's phase and op index),
+not on log text.
 
-- `TestMachine` (`machine_test.go`): 2,000 biased cases driving both the C target and the Go reference model via `model.Pair` over `(phase, depth)`, plus `TestDifferentialWrongAnswerCanary` compiling `csource/target.c` with `-DCCOVER_PHASE_BUG` and `TestRevokedCommitCanary` arming the `CCOVER_CANARY=1` oracle. Default `go test -fuzz=FuzzMachine` runs without `CCOVER_CANARY=1` so it does not poison `testdata/fuzz/FuzzMachine/`.
-- `TestBudgetMachineBalanced` and `TestBudgetLeakCanary` (`budget_test.go`): separate `acquire` and `release` (`fuzztape.OpOver`) operations verified by `budget.Ledger` and `budget.Alloc`, with a C-side error-path leak mutant (`-DCCOVER_HANDLE_LEAK`) and `FuzzHandleBudget`.
-- `regression_test.go`: unedited `fuzztape/trace.File` output checked by `TestTraceReproMatchesRegressionFile`.
+- `TestMachine` (`machine_test.go`): 2,000 `Machine.Run` cases drive the C
+  target and a Go reference model through `model.Pair`, comparing
+  `(phase, depth)` after every step. Steps are built with
+  `fuzztape.NewRecordedOp`, so each record carries the byte it fed to C.
+- `TestDifferentialWrongAnswerCanary`: compiles `csource/target.c` with
+  `-DCCOVER_PHASE_BUG` (the phase-2 transition stalls) and runs `Machine.Run`
+  from random inputs in a child process whose working directory is a
+  `t.TempDir`. The child replays the shrunk input Run saved there with
+  `Exec` and hands the result back as JSON. The test requires that the
+  shrunk sequence ends in the `step(3)` where C and the model disagree.
+- `TestRevokedCommitCanary`: replays two known tapes against the armed C-only
+  oracle and checks the records, the failure (`Check` after op 4) and the
+  op boundaries. It tests the oracle and the tape layout, not discovery;
+  reaching this bug from the seed is what the coverage matrix measures.
+- `TestBudgetMachineBalanced` and `TestBudgetLeakCanary` (`budget_test.go`):
+  `acquire` (flags drawn with the boundary-skewed `fuzztape.Uint8`) and
+  `release` (`fuzztape.OpOver`), checked by `budget.Ledger`, `budget.Alloc`
+  and a C-versus-Go handle count. The canary compiles a C error-path leak
+  (`-DCCOVER_HANDLE_LEAK`), drops the count check so the ledger alone must
+  find it, and requires that the shrunk sequence keeps the leaking
+  `acquire(0xff)` and fails in `Cleanup`. `TestHandleSeed` pins what
+  `FuzzHandleBudget`'s seed decodes to.
+- `TestTraceReproMatchesRegressionFile`: `regression_test.go` is unedited
+  `fuzztape/trace.File` output for the cross-engine tape. It needed no
+  regeneration for v0.3.0. If the test reports drift, regenerate the file
+  from the `want` text it prints; do not edit it by hand.
+
+Default `go test -fuzz=FuzzMachine` runs without `CCOVER_CANARY=1`, so it
+does not poison `testdata/fuzz/FuzzMachine/`.
+
+### What the canaries shrink to
+
+Shrinking keeps the failure it started from, so every shrunk canary input
+still fails in the same phase, at the same call site. It does not always
+reach the shortest sequence. Over 200 unseeded child runs each, measured
+with fuzztape v0.3.0:
+
+| Canary | Shortest sequence | Runs that reached it |
+| --- | --- | --- |
+| phase-2 mutant | `step(1) step(2) step(3)` | 195 of 200 |
+| handle leak | `acquire(0xff)` | 170 of 200 |
+
+The other phase-2 runs kept one extra step, for example
+`step(1) step(2) step(1) step(3)`. The other handle-leak runs kept zero-valued
+ops around the leak, for example
+`acquire(0xff) acquire(0x00) acquire(0x00) acquire(0x00) acquire(0x00)`.
+That happens because shrinking zeroes bytes after it truncates, and does not
+truncate again. So the canaries assert only what holds for every run.
+
+### The step layout
+
+`FuzzMachine` has one op, so each step is an `IntN(1)` selector followed by
+one input byte. `IntN(1)` is always 0, but it still reads its byte. A
+selector byte of 0..3 is that one byte; a selector of 4 or more reads eight
+more. Every tape quoted here uses selectors in 0..3, so it is two bytes per
+step. The cross-engine tape `00 01 00 02 00 03 00 01 00 02` decodes to
+`step(1) step(2) step(3) step(1) step(2)`, with op boundaries
+`[0 2 4 6 8 10]`. `TestRevokedCommitCanary` asserts this, and
+`combined-libfuzzer` decodes the same layout.
 
 A bare `go test ./...` fails at link with undefined `ccover_machine_*` symbols, because
 the C target is compiled outside the Go package and reaches the link through `CGO_LDFLAGS`.

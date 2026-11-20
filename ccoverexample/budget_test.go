@@ -1,9 +1,9 @@
 package ccoverexample
 
 import (
+	"fmt"
 	"os"
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/tmc/ftusageexample/ccoverexample/internal/ccover"
@@ -16,7 +16,7 @@ type handleState struct {
 	handles []uint32
 }
 
-func (s *handleState) acquire(t *fuzztape.T, flags byte) {
+func (s *handleState) acquire(t *fuzztape.T, flags uint8) {
 	id := ccover.AcquireHandle(flags)
 	if id == 0 {
 		if len(s.handles) < ccover.MaxHandles {
@@ -40,6 +40,16 @@ func (s *handleState) releaseID(id uint32) {
 	}
 }
 
+// acquireOp draws the handle's flags with Uint8, which favors boundary
+// values such as 0x00, 0x7f, 0x80 and 0xff, and records them.
+func acquireOp() fuzztape.Op[*handleState] {
+	op := fuzztape.NewRecordedOp("acquire", fuzztape.Uint8(),
+		func(flags uint8) string { return fmt.Sprintf("0x%02x", flags) },
+		func(t *fuzztape.T, s *handleState, flags uint8) { s.acquire(t, flags) })
+	op.Weight = 3
+	return op
+}
+
 var budgetMachine = fuzztape.Machine[*handleState]{
 	Name: "FuzzHandleBudget",
 	Init: func(t *fuzztape.T) *handleState {
@@ -56,15 +66,7 @@ var budgetMachine = fuzztape.Machine[*handleState]{
 		return s
 	},
 	Ops: []fuzztape.Op[*handleState]{
-		{
-			Name:   "acquire",
-			Weight: 3,
-			Apply: func(t *fuzztape.T, s *handleState) {
-				// IntN(256) skews toward boundary bytes including 0 and 0xff.
-				flags := byte(t.IntN(256))
-				s.acquire(t, flags)
-			},
-		},
+		acquireOp(),
 		fuzztape.OpOver("release",
 			func(s *handleState) []uint32 { return s.handles },
 			func(t *fuzztape.T, s *handleState, id uint32) {
@@ -80,22 +82,33 @@ var budgetMachine = fuzztape.Machine[*handleState]{
 	MaxOps: 28,
 }
 
+// handleSeed acquires a handle with flags 0xff and releases it, which is
+// the C error path the leak mutant takes. Only acquire is enabled for the
+// first selector, so IntN(3) reads 0; Uint8 reads 0x20 as 0xff; IntN(4)
+// reads 2 as 3, which selects release; Pick reads 0, the only handle.
+var handleSeed = []byte{0x00, 0x20, 0x02, 0x00}
+
 func FuzzHandleBudget(f *testing.F) {
-	f.Add([]byte{0, 1, 0, 2, 1, 0})
+	f.Add(handleSeed)
 	budgetMachine.Fuzz(f)
+}
+
+func TestHandleSeed(t *testing.T) {
+	r := budgetMachine.Exec(handleSeed)
+	if got, want := records(r), []string{"acquire(0xff)", "release"}; !slices.Equal(got, want) {
+		t.Errorf("records = %q, want %q", got, want)
+	}
+	if r.Failure != nil {
+		t.Errorf("failure = %+v, want none", r.Failure)
+	}
 }
 
 func TestBudgetMachineBalanced(t *testing.T) {
 	peak := 0
 	m := budgetMachine
-	origCheck := m.Check
 	m.Check = func(t *fuzztape.T, s *handleState) {
-		if origCheck != nil {
-			origCheck(t, s)
-		}
-		if n := len(s.handles); n > peak {
-			peak = n
-		}
+		budgetMachine.Check(t, s)
+		peak = max(peak, len(s.handles))
 	}
 	m.Run(t, 500)
 	if peak < ccover.MaxHandles {
@@ -103,19 +116,32 @@ func TestBudgetMachineBalanced(t *testing.T) {
 	}
 }
 
+// TestBudgetLeakCanary checks that budget.Ledger alone finds a C mutant
+// that leaks a handle released with flags 0xff, starting from random
+// inputs, and that shrinking keeps that failure. The canary drops the
+// C-versus-Go count Check, which would otherwise catch the leak first
+// whenever a sequence releases the handle, and stops at 8 ops so that a
+// sequence cannot fill the 16-slot table, where acquire's own check would
+// catch it instead.
+//
+// The shrunk sequence usually is the one leaking acquire(0xff), but
+// shrinking does not always reach it, so the test requires only that the
+// leaking acquire survives; see README.md.
 func TestBudgetLeakCanary(t *testing.T) {
 	if os.Getenv("BUDGET_LEAK_CANARY") == "1" {
 		m := budgetMachine
-		m.Name = ""
-		m.Run(t, 2000)
+		m.Check = nil
+		m.MaxOps = 8
+		runCanary(t, m)
 		return
 	}
-
-	out, err := runMutatedTest(t, "-DCCOVER_HANDLE_LEAK", "TestBudgetLeakCanary", "BUDGET_LEAK_CANARY")
-	if err == nil {
-		t.Fatalf("C handle leak was not caught by budget.Ledger; output:\n%s", out)
+	r := runMutantCanary(t, "-DCCOVER_HANDLE_LEAK", "TestBudgetLeakCanary", "BUDGET_LEAK_CANARY")
+	got := records(r)
+	t.Logf("shrunk records: %q", got)
+	if !slices.Contains(got, "acquire(0xff)") {
+		t.Errorf("shrunk records = %q, want the leaking acquire(0xff)", got)
 	}
-	if !strings.Contains(out, "budget:") || !strings.Contains(out, "handle") {
-		t.Fatalf("unexpected failure output from budget.Ledger:\n%s", out)
+	if f := r.Failure; f == nil || f.Phase != fuzztape.Cleanup {
+		t.Errorf("shrunk failure = %+v, want budget.Ledger in Cleanup", f)
 	}
 }

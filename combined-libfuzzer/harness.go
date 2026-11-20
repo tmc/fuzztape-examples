@@ -1,14 +1,3 @@
-// fuzztape-combined-libfuzzer fuzzes a C state machine under libFuzzer with
-// coverage feedback from both sides of the cgo boundary.
-//
-// The Go archive is built with -tags=libfuzzer,libfuzzer_carchive and
-// -gcflags=all=-d=libfuzzer, so the Go compiler emits libFuzzer-compatible
-// inline 8-bit counters and comparison hooks while leaving c/machine.c out of
-// the archive. c/machine.c is compiled with -fsanitize=fuzzer. At startup each
-// side registers its counters with the one libFuzzer engine, which therefore
-// retains inputs that make progress in either language.
-//
-// Build and run it with make fuzz.
 package main
 
 /*
@@ -17,25 +6,63 @@ package main
 import "C"
 
 import (
+	"strconv"
 	"unsafe"
 
 	"github.com/tmc/fuzztape"
 	"github.com/tmc/fuzztape/model"
 )
 
-// maxOps bounds the operations decoded from one input, mirroring
-// ccoverexample's fuzztape.Machine MaxOps.
+// maxOps bounds the operations decoded from one input. It matches
+// ccoverexample's machine, so a tape means the same sequence there.
 const maxOps = 8
 
-type sutState struct{}
-
-func (*sutState) step(input byte) int {
-	C.machine_step(C.uint8_t(input))
-	return int(C.machine_phase())
+// step returns the machine's one op: draw an input byte, record it, and
+// hand it to apply. Both machines below are built from it, so they decode
+// a tape identically: one op-selector byte (IntN(1), which is 0 whatever
+// it reads) followed by the input byte. That is the layout
+// ccoverexample's machine uses, so crash tapes move between the two
+// engines without translation. Selectors of 4 or more consume eight
+// extra bytes.
+func step[S any](apply func(t *fuzztape.T, s S, input byte)) fuzztape.Op[S] {
+	return fuzztape.NewRecordedOp("step", (*fuzztape.Tape).Byte,
+		func(b byte) string { return strconv.Itoa(int(b)) }, apply)
 }
 
-// refModel is the pure Go reference implementation of the C state machine
-// transitions, used for differential testing in go test.
+// checkCommit is the invariant both machines check after every step.
+func checkCommit(t *fuzztape.T) {
+	if C.machine_revoked_commit() != 0 {
+		t.Fatalf("C machine committed a privileged write after revocation")
+	}
+}
+
+// cMachine is the C state machine. Its state lives in c/machine.c.
+type cMachine struct{}
+
+func (m *cMachine) step(input byte) int {
+	C.machine_step(C.uint8_t(input))
+	return m.phase()
+}
+
+func (*cMachine) phase() int { return int(C.machine_phase()) }
+
+func newCMachine(*fuzztape.T) *cMachine {
+	C.machine_reset()
+	return new(cMachine)
+}
+
+// fuzzMachine is what libFuzzer runs. It holds no Go copy of the C state,
+// so every intermediate phase is visible to libFuzzer only as C coverage.
+var fuzzMachine = fuzztape.Machine[*cMachine]{
+	Init: newCMachine,
+	Ops: []fuzztape.Op[*cMachine]{
+		step(func(t *fuzztape.T, m *cMachine, input byte) { m.step(input) }),
+	},
+	Check:  func(t *fuzztape.T, _ *cMachine) { checkCommit(t) },
+	MaxOps: maxOps,
+}
+
+// refModel is a Go reference for the C transitions.
 type refModel struct {
 	phase int
 }
@@ -56,37 +83,22 @@ func (m *refModel) step(input byte) int {
 	return m.phase
 }
 
-type pair = model.Pair[*sutState, *refModel]
+type pair = model.Pair[*cMachine, *refModel]
 
-// combinedMachine matches ccoverexample's single-op fuzztape.Machine layout
-// (2 bytes per step: op selector + input byte), so crash tapes are portable
-// between both engines without translation.
-var combinedMachine = fuzztape.Machine[pair]{
-	Init: model.Init(
-		func(t *fuzztape.T) *sutState {
-			C.machine_reset()
-			return new(sutState)
-		},
-		func(t *fuzztape.T) *refModel {
-			return new(refModel)
-		},
-	),
+// diffMachine runs the same ops as fuzzMachine and also compares every
+// phase with refModel. It runs only under go test: in the fuzzer, the
+// model's branches would hand libFuzzer the phases as Go coverage.
+var diffMachine = fuzztape.Machine[pair]{
+	Init: model.Init(newCMachine, func(*fuzztape.T) *refModel { return new(refModel) }),
 	Ops: []fuzztape.Op[pair]{
-		model.Op("step", func(t *fuzztape.Tape) byte { return t.Byte() },
-			(*sutState).step,
-			(*refModel).step,
-		),
+		step(func(t *fuzztape.T, p pair, input byte) {
+			if got, want := p.SUT.step(input), p.Model.step(input); got != want {
+				t.Fatalf("step(%d): C phase %d, model phase %d", input, got, want)
+			}
+		}),
 	},
-	Check: func(t *fuzztape.T, _ pair) {
-		if C.machine_revoked_commit() != 0 {
-			t.Fatalf("C machine committed a privileged write after revocation")
-		}
-	},
+	Check:  func(t *fuzztape.T, _ pair) { checkCommit(t) },
 	MaxOps: maxOps,
-}
-
-func machinePhase() int {
-	return int(C.machine_phase())
 }
 
 // LLVMFuzzerInitialize forces the Go runtime to finish starting before
@@ -99,11 +111,11 @@ func machinePhase() int {
 func LLVMFuzzerInitialize(argc *C.int, argv ***C.char) C.int { return 0 }
 
 // LLVMFuzzerTestOneInput is libFuzzer's entry point, exported directly from
-// Go. Each input is decoded by a fuzztape.Tape into a bounded operation
-// sequence using the same op-selector layout as combinedMachine and
-// ccoverexample's fuzztape.Machine: reads are strictly front-to-back, so
-// libFuzzer's byte-level minimizer shrinks the decoded sequence without
-// knowing it exists.
+// Go. It runs the input through fuzzMachine.Exec, the decoder Machine.Run
+// and Machine.Fuzz use, and panics on a failure, because a crash is what
+// libFuzzer records. Tape reads are strictly front-to-back, so libFuzzer's
+// byte-level minimizer shrinks the decoded sequence without knowing it
+// exists.
 //
 //export LLVMFuzzerTestOneInput
 func LLVMFuzzerTestOneInput(data *C.uint8_t, size C.size_t) C.int {
@@ -111,37 +123,20 @@ func LLVMFuzzerTestOneInput(data *C.uint8_t, size C.size_t) C.int {
 	if size > 0 {
 		input = unsafe.Slice((*byte)(unsafe.Pointer(data)), int(size))
 	}
-	replayTape(input)
+	if f := fuzzMachine.Exec(input).Failure; f != nil {
+		panic(f.Message)
+	}
 	return 0
 }
 
-// runLLVMFuzzerTestOneInput invokes the exported libFuzzer entry point from Go tests.
-func runLLVMFuzzerTestOneInput(input []byte) {
+// callTestOneInput calls LLVMFuzzerTestOneInput as libFuzzer would. It is
+// for tests, which cannot use cgo types.
+func callTestOneInput(input []byte) {
 	var p *C.uint8_t
 	if len(input) != 0 {
 		p = (*C.uint8_t)(unsafe.Pointer(unsafe.SliceData(input)))
 	}
 	LLVMFuzzerTestOneInput(p, C.size_t(len(input)))
-}
-
-// replayTape executes the tape-decoded operations against the C machine using
-// the exact op-selector layout of combinedMachine (and ccoverexample's
-// fuzztape.Machine): IntN(1) selector followed by the step input byte.
-// Intermediate states stay strictly inside c/machine.c so libFuzzer learns
-// them from C instrumentation rather than a Go shadow model.
-func replayTape(input []byte) {
-	t := fuzztape.New(input)
-	C.machine_reset()
-	for range maxOps {
-		if t.Done() {
-			break
-		}
-		_ = t.IntN(len(combinedMachine.Ops))
-		C.machine_step(C.uint8_t(t.Byte()))
-		if C.machine_revoked_commit() != 0 {
-			panic("C machine committed a privileged write after revocation")
-		}
-	}
 }
 
 func main() {}

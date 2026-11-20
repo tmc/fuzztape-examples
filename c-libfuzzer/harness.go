@@ -1,9 +1,3 @@
-// fuzztape-c-libfuzzer is a Go-to-C libFuzzer harness.
-//
-// Build it with make fuzz. libFuzzer owns the input loop and its coverage
-// feedback comes from c/parser.c. fuzztape consumes each libFuzzer input as a
-// bounded sequence of typed parser operations, so one input can exercise reset,
-// append, and structured packet parse transitions.
 package main
 
 /*
@@ -12,7 +6,7 @@ package main
 import "C"
 
 import (
-	"fmt"
+	"encoding/hex"
 	"unsafe"
 
 	"github.com/tmc/fuzztape"
@@ -88,36 +82,31 @@ func parse(b []byte) int {
 	return int(C.parser_parse(p, C.size_t(len(b))))
 }
 
-// disagreement runs parser_parse once and returns its result alongside a
-// message if the C parser and reference differ, or "" if they agree.
-func disagreement(b []byte) (int, string) {
-	got := parse(b)
-	if want := reference(b); got != want {
-		return got, fmt.Sprintf("parser_parse(%x) = %d, reference says %d", b, got, want)
-	}
-	return got, ""
-}
-
-// checkParse parses b once, reports any disagreement through fail, and
-// returns the parser's result.
-func checkParse(b []byte, fail func(string)) int {
-	got, msg := disagreement(b)
-	if msg != "" {
-		fail(msg)
+// checkParse parses b with the C parser, fails t if the result differs
+// from the reference's, and returns it.
+//
+// The failure is reported here, with its own format string, rather than
+// through a shared "%s": shrinking keeps a failure only while its format
+// and call site stay the same, so distinct failures need distinct
+// reports.
+func checkParse(t *fuzztape.T, b []byte) int {
+	got, want := parse(b), reference(b)
+	if got != want {
+		t.Fatalf("parser_parse(%x) = %d, reference says %d", b, got, want)
 	}
 	return got
 }
 
-// checkPacket validates a generated packet against both the reference
-// decoder and the generator-known expected return code (1 or 2).
-func checkPacket(pkt packet, fail func(string)) {
-	b := pkt.bytes()
+// checkPacket parses a generated packet, which the generator knows to be
+// valid: the result must be 2 if flag bit 1 is set and 1 otherwise.
+func checkPacket(t *fuzztape.T, p packet) {
+	b := p.bytes()
 	want := 1
-	if pkt.flags&2 != 0 {
+	if p.flags&2 != 0 {
 		want = 2
 	}
-	if got := checkParse(b, fail); got != want {
-		fail(fmt.Sprintf("parser_parse(%x) = %d, want %d", b, got, want))
+	if got := checkParse(t, b); got != want {
+		t.Fatalf("parser_parse(%x) = %d, generator says %d", b, got, want)
 	}
 }
 
@@ -161,7 +150,10 @@ var (
 	)
 )
 
-var genPacket = func(t *fuzztape.Tape) packet {
+// genPacket draws a valid packet: version 1 or 2, small or near-255
+// payload lengths, and payload bytes kept clear of the value the flags
+// forbid.
+func genPacket(t *fuzztape.Tape) packet {
 	version := fuzztape.Weighted([]byte{1, 2}, []int{1, 1})(t)
 	flags := genFlags(t)
 	length := genPayloadLen(t)
@@ -182,7 +174,7 @@ var genPacket = func(t *fuzztape.Tape) packet {
 }
 
 // genCorrupt draws a valid packet and breaks one field of it: the
-// magic, the version, the declared length, the checksum, or a payload
+// magic, the checksum, the version, the declared length, or a payload
 // byte set to a value the flags forbid.
 //
 // Undirected bytes are not a substitute. A packet must be well formed
@@ -190,24 +182,29 @@ var genPacket = func(t *fuzztape.Tape) packet {
 // arbitrary bytes essentially never get that far, so a rejection that
 // has gone missing stays invisible until something aims at it. The
 // undirected arm is still there: append_raw and parse_buffered.
+//
+// The field is drawn before the packet. Shrinking a failing tape mostly
+// shortens the payload, and a choice drawn after the payload would be
+// read from different bytes each time the payload shrank, so the
+// shrinker would keep turning the failure into a different corruption.
 func genCorrupt(t *fuzztape.Tape) []byte {
+	field := fuzztape.IntRange(0, 4)(t)
 	b := genPacket(t).bytes()
-	// A forbidden payload byte needs a payload to put it in; without
-	// one the draw would corrupt nothing and spend tape doing it.
-	n := 3
-	if len(b) > 5 {
-		n = 4
-	}
-	switch fuzztape.IntRange(0, n)(t) {
+	switch field {
 	case 0:
 		b[0] ^= 0x20
 	case 1:
-		b[1] = t.Byte()
-	case 2:
-		b[2] = t.Byte()
-	case 3:
 		b[len(b)-1]++
+	case 2:
+		b[1] = t.Byte()
+	case 3:
+		b[2] = t.Byte()
 	case 4:
+		if len(b) == 5 {
+			// No payload to put a forbidden byte in; the draw
+			// leaves the packet valid.
+			break
+		}
 		i := 4 + fuzztape.IntRange(0, len(b)-6)(t)
 		if b[3]&1 != 0 {
 			b[i] = 0
@@ -222,118 +219,58 @@ func genCorrupt(t *fuzztape.Tape) []byte {
 	return b
 }
 
-// parserOp defines one operation shared by both parserMachine (go test)
-// and FuzzTapeOneInput (libFuzzer). Keeping one op table guarantees that
-// identical byte slices decode to identical operations and apply the same
-// oracle checks under both engines.
-type parserOp struct {
-	name  string
-	when  func(*parserState) bool
-	apply func(t *fuzztape.Tape, s *parserState, fail func(string))
-}
+// hexArg renders a byte slice argument for the op's Record.
+func hexArg(b []byte) string { return hex.EncodeToString(b) }
 
-// parserOps is the canonical op table. Appending preserves corpus encoding;
-// reordering or inserting shifts how saved tapes decode.
-var parserOps = []parserOp{
-	{
-		name: "reset",
-		apply: func(t *fuzztape.Tape, s *parserState, fail func(string)) {
-			s.buf = s.buf[:0]
-		},
-	},
-	{
-		name: "append_raw",
-		apply: func(t *fuzztape.Tape, s *parserState, fail func(string)) {
-			s.append(t.Bytes(32))
-		},
-	},
-	{
-		name: "parse_buffered",
-		when: func(s *parserState) bool { return len(s.buf) > 0 },
-		apply: func(t *fuzztape.Tape, s *parserState, fail func(string)) {
-			checkParse(s.buf, fail)
-		},
-	},
-	{
-		name: "parse_packet",
-		apply: func(t *fuzztape.Tape, s *parserState, fail func(string)) {
-			checkPacket(genPacket(t), fail)
-		},
-	},
-	{
-		name: "parse_corrupt",
-		apply: func(t *fuzztape.Tape, s *parserState, fail func(string)) {
-			checkParse(genCorrupt(t), fail)
-		},
-	},
-}
+// packetArg renders a generated packet as the bytes it parses as.
+func packetArg(p packet) string { return hex.EncodeToString(p.bytes()) }
 
-func machineOps() []fuzztape.Op[*parserState] {
-	ops := make([]fuzztape.Op[*parserState], len(parserOps))
-	for i, op := range parserOps {
-		ops[i] = fuzztape.Op[*parserState]{
-			Name: op.name,
-			When: op.when,
-			Apply: func(t *fuzztape.T, s *parserState) {
-				op.apply(t.Tape, s, func(msg string) { t.Fatalf("%s", msg) })
-			},
-		}
-	}
-	return ops
-}
-
+// parserMachine is the one decoder for both engines: go test runs it
+// through Machine.Run and Machine.Fuzz, and libFuzzer through
+// FuzzTapeOneInput, which calls Machine.Exec. A tape found by either
+// therefore names the same op sequence under both.
+//
+// The order of Ops is part of the corpus encoding: appending an op keeps
+// saved tapes decoding as they did, and reordering or inserting does not.
 var parserMachine = fuzztape.Machine[*parserState]{
 	Name: "FuzzParser",
 	Init: func(t *fuzztape.T) *parserState {
 		return new(parserState)
 	},
-	Ops: machineOps(),
-	// No Check. The invariant that stood here — len(s.buf) > maxBuffer —
-	// could not fail: append clamps to maxBuffer-len(s.buf), so the
-	// bound and the clamp are the same constant and the machine was
-	// asserting the harness against itself. The parser is observed by
-	// the ops now, which is where an oracle over C belongs. An absent
-	// Check is honest; one that cannot fail is the thing this example
-	// is about.
+	Ops: []fuzztape.Op[*parserState]{
+		{Name: "reset", Apply: func(t *fuzztape.T, s *parserState) {
+			s.buf = s.buf[:0]
+		}},
+		fuzztape.NewRecordedOp("append_raw", func(t *fuzztape.Tape) []byte { return t.Bytes(32) }, hexArg,
+			func(t *fuzztape.T, s *parserState, b []byte) {
+				s.append(b)
+			}),
+		{Name: "parse_buffered", When: func(s *parserState) bool { return len(s.buf) > 0 },
+			Apply: func(t *fuzztape.T, s *parserState) {
+				checkParse(t, s.buf)
+			}},
+		fuzztape.NewRecordedOp("parse_packet", genPacket, packetArg,
+			func(t *fuzztape.T, s *parserState, p packet) {
+				checkPacket(t, p)
+			}),
+		fuzztape.NewRecordedOp("parse_corrupt", genCorrupt, hexArg,
+			func(t *fuzztape.T, s *parserState, b []byte) {
+				checkParse(t, b)
+			}),
+	},
+	// No Check: the oracle over C is in the ops, and parserState has no
+	// invariant to assert. A bound on len(s.buf) could not fail, because
+	// append clamps to the same bound.
 	MaxOps: maxOps,
 }
 
-// execTape decodes and runs input against parserOps using the exact
-// When-filtered op selection of fuzztape.Machine.runOps. If trace is
-// non-nil, each applied op name is appended to *trace.
-func execTape(input []byte, fail func(string), trace *[]string) {
-	t := fuzztape.New(input)
-	s := new(parserState)
-	var enabled [5]int
-
-	for range maxOps {
-		if t.Done() {
-			break
-		}
-		n := 0
-		for i := range parserOps {
-			if parserOps[i].when == nil || parserOps[i].when(s) {
-				enabled[n] = i
-				n++
-			}
-		}
-		if n == 0 {
-			break
-		}
-		op := parserOps[enabled[t.IntN(n)]]
-		op.apply(t, s, fail)
-		if trace != nil {
-			*trace = append(*trace, op.name)
-		}
-	}
-}
-
-// FuzzTapeOneInput is the Go half of the libFuzzer entry point. It shares
-// parserOps and execTape with parserMachine so a tape found under either
-// engine decodes to the same op sequence and runs the same oracle checks.
+// FuzzTapeOneInput is the Go half of the libFuzzer entry point. It runs
+// the input through parserMachine.Exec, so libFuzzer and go test share
+// one decoder and one set of oracle checks.
 //
-// A disagreement panics, because a crash is what libFuzzer records and
-// saves an input for.
+// Exec reports a failure in its Result instead of crashing; a failure
+// panics here, because a crash is what libFuzzer records and saves an
+// input for.
 //
 //export FuzzTapeOneInput
 func FuzzTapeOneInput(data *C.uint8_t, size C.size_t) C.int {
@@ -341,12 +278,15 @@ func FuzzTapeOneInput(data *C.uint8_t, size C.size_t) C.int {
 	if size > 0 {
 		input = unsafe.Slice((*byte)(unsafe.Pointer(data)), int(size))
 	}
-	execTape(input, func(msg string) { panic(msg) }, nil)
+	if f := parserMachine.Exec(input).Failure; f != nil {
+		panic(f.Message)
+	}
 	return 0
 }
 
-// runFuzzTapeOneInput invokes the exported libFuzzer entry point from Go tests.
-func runFuzzTapeOneInput(input []byte) {
+// callFuzzTapeOneInput calls FuzzTapeOneInput as c/fuzz_driver.c does. It
+// is for tests, which cannot use cgo types.
+func callFuzzTapeOneInput(input []byte) {
 	var p *C.uint8_t
 	if len(input) != 0 {
 		p = (*C.uint8_t)(unsafe.Pointer(unsafe.SliceData(input)))
