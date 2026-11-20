@@ -26,6 +26,13 @@ type Options struct {
 // ErrClosed reports an operation on a closed [Store].
 var ErrClosed = errors.New("walstore: store is closed")
 
+// Test hooks for negative-control canaries; always false in production.
+var (
+	skipTailTruncate bool
+	skipRollSync     bool
+	skipShortRepair  bool
+)
+
 // A Store is a key-value store backed by a write-ahead log. It is not
 // safe for concurrent use.
 type Store struct {
@@ -86,7 +93,7 @@ func Open(vol Volume, opts *Options) (*Store, error) {
 		if err != nil {
 			return nil, err
 		}
-		if last && off < size {
+		if last && off < size && !skipTailTruncate {
 			if err := vol.Truncate(name, off); err != nil {
 				return nil, fmt.Errorf("walstore: repair %s: %w", name, err)
 			}
@@ -183,8 +190,10 @@ func (s *Store) append(r record) error {
 		err = io.ErrShortWrite
 	}
 	if err != nil {
-		if rerr := s.repair(name, n); rerr != nil {
-			return rerr
+		if !skipShortRepair {
+			if rerr := s.repair(name, n); rerr != nil {
+				return rerr
+			}
 		}
 		return fmt.Errorf("walstore: append to %s: %w", name, err)
 	}
@@ -221,19 +230,21 @@ func (s *Store) repair(name string, n int) error {
 
 // roll seals the active segment and starts a new one.
 func (s *Store) roll() error {
-	if s.seg != nil {
+	if s.seg != nil && !skipRollSync {
 		if err := s.seg.Sync(); err != nil {
 			return fmt.Errorf("walstore: sync %s: %w", s.segs[len(s.segs)-1], err)
 		}
-		if err := s.seg.Close(); err != nil {
-			return fmt.Errorf("walstore: close %s: %w", s.segs[len(s.segs)-1], err)
-		}
-		s.seg = nil
 	}
 	name := segmentName(s.next)
 	seg, err := s.vol.Append(name)
 	if err != nil {
 		return fmt.Errorf("walstore: create %s: %w", name, err)
+	}
+	if s.seg != nil {
+		if err := s.seg.Close(); err != nil {
+			seg.Close()
+			return fmt.Errorf("walstore: close %s: %w", s.segs[len(s.segs)-1], err)
+		}
 	}
 	s.seg, s.size = seg, 0
 	s.segs = append(s.segs, name)

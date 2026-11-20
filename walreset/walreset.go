@@ -1,66 +1,100 @@
 package walreset
 
-import "github.com/tmc/fuzztape/sched"
+import (
+	"slices"
 
-// store is the part of a WAL implementation relevant to the WAL-reset
-// bug. Backfill is the WAL-index's claim about the number of frames
-// copied to the database. Copied is the number actually copied from the
-// current WAL generation.
+	"github.com/tmc/fuzztape/sched"
+)
+
+// numPages is the number of database pages modeled by the store.
+const numPages = 4
+
+// A frame is one committed WAL entry overwriting a single database page.
+type frame struct {
+	page int
+	val  int
+}
+
+// store models the WAL frame log, database page array, and WAL-index
+// backfill mark involved in SQLite's WAL-reset bug.
+//
+// Each write appends a frame with a monotonically increasing value to
+// wal; when backfill equals len(wal), a writer may reset the WAL and
+// begin a new generation. A checkpoint copies unbackfilled frames from
+// wal into db and advances backfill.
 type store struct {
 	sched *sched.Scheduler
 
 	generation int
-	frames     int
+	wal        []frame
+	db         [numPages]int
 	backfill   int
-	copied     int
+	nextVal    int
 	buggy      bool
 }
 
-// newStore returns a store whose first checkpoint has completed. The WAL has
-// one frame, and the next writer may reset it. With buggy true,
-// Checkpoint models SQLite before the WAL-reset fix.
+// newStore returns a store whose first checkpoint has completed. The
+// WAL holds one frame in generation 1, already copied to db[0], so the
+// next writer may reset it. With buggy true, checkpoint models SQLite
+// before the WAL-reset fix.
 func newStore(s *sched.Scheduler, buggy bool) *store {
-	return &store{
+	st := &store{
 		sched:      s,
 		generation: 1,
-		frames:     1,
+		wal:        []frame{{page: 0, val: 1}},
 		backfill:   1,
-		copied:     1,
+		nextVal:    1,
 		buggy:      buggy,
 	}
+	st.db[0] = 1
+	return st
 }
 
-// checkpoint starts a checkpoint. It takes its view of the WAL, then
-// yields at the point where a concurrent writer can reset the WAL.
+func (s *store) yield() {
+	if s.sched != nil {
+		s.sched.Yield()
+	}
+}
+
+// checkpoint copies committed WAL frames to db and advances backfill.
+// It snapshots the current WAL generation and frames, then yields at
+// the point where a concurrent writer can reset the WAL or another
+// checkpoint can advance backfill.
 func (s *store) checkpoint() {
-	generation, frames := s.generation, s.frames
-	s.sched.Yield()
-	if !s.buggy && generation != s.generation {
+	gen := s.generation
+	frames := slices.Clone(s.wal)
+	s.yield()
+	if !s.buggy && gen != s.generation {
 		return
 	}
-
-	// Before the fix, this update used the old WAL's frame count even
-	// if a writer had reset the WAL while the checkpoint was starting.
-	// The fixed path rejects that stale view above.
-	s.backfill = frames
-	if generation == s.generation {
-		s.copied = min(frames, s.frames)
+	if gen == s.generation {
+		if len(frames) <= s.backfill {
+			return
+		}
+		for _, f := range frames[s.backfill:] {
+			s.db[f.page] = f.val
+		}
 	}
+
+	// Before the fix, a checkpoint that woke after a WAL reset wrote
+	// the previous generation's frame count into the new WAL-index's
+	// backfill mark without having copied the new generation's frames
+	// to db. The fixed path rejects that stale view above.
+	s.backfill = len(frames)
 }
 
-// write commits one frame. A complete checkpoint permits a writer to
-// reuse the WAL from frame zero, which starts a new generation.
-func (s *store) write() {
-	if s.backfill == s.frames {
+// write commits one frame for page. A complete checkpoint permits a
+// writer to reuse the WAL from frame zero, starting a new generation.
+// It yields between checking backfill == len(wal) and performing the
+// reset/append so concurrent checkpoints and writers can interleave.
+func (s *store) write(page int) {
+	canReset := s.backfill == len(s.wal)
+	s.yield()
+	if canReset && s.backfill == len(s.wal) {
 		s.generation++
-		s.frames, s.backfill, s.copied = 0, 0, 0
+		s.wal = nil
+		s.backfill = 0
 	}
-	s.frames++
+	s.nextVal++
+	s.wal = append(s.wal, frame{page: page, val: s.nextVal})
 }
-
-// claimedBackfill returns the WAL-index backfill mark.
-func (s *store) claimedBackfill() int { return s.backfill }
-
-// copiedBackfill returns the frames physically copied from this WAL
-// generation.
-func (s *store) copiedBackfill() int { return s.copied }

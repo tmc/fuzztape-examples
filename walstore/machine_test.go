@@ -127,9 +127,10 @@ func genKeyValue(t *fuzztape.Tape) keyValue {
 // both were opened with. The store is a field rather than the state
 // itself because reopening replaces it.
 type storeUnderTest struct {
-	vol   *walstore.MemVolume
-	store *walstore.Store
-	opts  walstore.Options
+	vol     *walstore.MemVolume
+	store   *walstore.Store
+	opts    walstore.Options
+	lastCut int64
 }
 
 // reopen replaces the store with one opened afresh on the same
@@ -200,54 +201,26 @@ var storeMachine = fuzztape.Machine[pair]{
 				p.Model.sync()
 			},
 		},
-		{
-			// delete_live draws a key the same way delete does and
-			// then abandons the op when the key is not there, so
-			// that the draws that survive are the ones that remove
-			// something: a tombstone written over a live key, which
-			// is the record a crash can strand between the write it
-			// hides and the Sync that would have made it durable.
-			//
-			// Reject rather than OpOver or a When gate, and the
-			// reason is the tape. OpOver would draw from the live
-			// set, so the same byte would mean a different key
-			// depending on how many keys happened to be live, and a
-			// saved input would stop meaning what it meant when it
-			// was saved. genKey always draws from the same four
-			// keys, so the tape decodes identically whatever the
-			// state is, and applicability is settled after the draw
-			// instead of before it. A When gate cannot help either:
-			// which key is coming is not known until it is drawn.
-			//
-			// The cost is that a rejected op has still consumed its
-			// byte, so a run where most keys are absent spends most
-			// of this op's draws on nothing. That is what the stats
-			// report in TestStatsOpFrequency is there to measure.
-			Name: "delete_live",
-			Apply: func(t *fuzztape.T, p pair) {
-				key := genKey(t.Tape)
-				if _, ok := p.Model.live[key]; !ok {
-					t.Reject("key %q is not live", key)
-				}
+		// delete_live picks from the keys currently present in the
+		// model, so it is enabled only when at least one key is live
+		// and always logs a real tombstone over a live key.
+		fuzztape.OpOver("delete_live",
+			func(p pair) []string { return slices.Sorted(maps.Keys(p.Model.live)) },
+			func(t *fuzztape.T, p pair, key string) {
 				if err := p.SUT.store.Delete(key); err != nil {
 					t.Fatalf("delete %q: %v", key, err)
 				}
 				p.Model.delete(key)
 			},
-		},
+		),
 		{
-			// A crash cuts the active segment back to a point the
-			// tape chooses, no earlier than its durable prefix, and
-			// the store comes back without ever having been closed.
+			// A crash cuts every segment with unsynced bytes back to a
+			// point the tape chooses in [SyncedSize, Size], optionally
+			// drops empty unsynced trailing segments, and reopens the
+			// store without ever having closed it.
 			Name: "crash",
 			Apply: func(t *fuzztape.T, p pair) {
-				segs := p.SUT.store.Segments()
-				name := segs[len(segs)-1]
-				lo, hi := p.SUT.vol.SyncedSize(name), p.SUT.vol.Size(name)
-				cut := lo + int64(t.IntN(int(hi-lo)+1))
-				if err := p.SUT.vol.Crash(name, cut); err != nil {
-					t.Fatalf("crash: %v", err)
-				}
+				p.SUT.lastCut = crashVolume(t, p.SUT.vol)
 				p.SUT.reopen(t)
 				p.Model.recover(t, p.SUT.store.Snapshot())
 			},
@@ -261,6 +234,43 @@ var storeMachine = fuzztape.Machine[pair]{
 }
 
 func (s *storeUnderTest) snapshot() map[string]string { return s.store.Snapshot() }
+
+// crashVolume simulates power loss across every segment on vol.
+// Any segment whose SyncedSize is smaller than its Size is cut to a
+// tape-chosen offset in [SyncedSize, Size], and any trailing unsynced
+// segments left empty may be removed. It returns the number of bytes
+// discarded across all segments.
+func crashVolume(t *fuzztape.T, vol *walstore.MemVolume) int64 {
+	segs, err := vol.List()
+	if err != nil {
+		t.Fatalf("list segments: %v", err)
+	}
+	var cutTotal int64
+	for _, name := range segs {
+		lo, hi := vol.SyncedSize(name), vol.Size(name)
+		if lo >= hi {
+			continue
+		}
+		cut := lo + int64(t.IntN(int(hi-lo)+1))
+		if err := vol.Crash(name, cut); err != nil {
+			t.Fatalf("crash %s: %v", name, err)
+		}
+		cutTotal += hi - cut
+	}
+	for i := len(segs) - 1; i >= 0; i-- {
+		name := segs[i]
+		if vol.Size(name) > 0 || vol.SyncedSize(name) > 0 {
+			break
+		}
+		if !t.Bool() {
+			break
+		}
+		if err := vol.Remove(name); err != nil {
+			t.Fatalf("remove unsynced segment %s: %v", name, err)
+		}
+	}
+	return cutTotal
+}
 
 // errString renders an error for comparison against the model, which
 // never fails.

@@ -5,32 +5,41 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/tmc/fuzztape"
 	"github.com/tmc/fuzztape/stats"
 )
 
-// TestStatsOpFrequency asserts that the store machine's ops all
-// reach the store, and that the one op that can decline to apply —
-// delete_live, which rejects a key that is not there — is not
-// declining nearly all of the time.
-//
-// The reason to assert rather than just log is that a stateful test
-// fails silently in one direction only. If the machine is wrong it
-// says so; if the machine has quietly stopped reaching the code it
-// claims to cover it says nothing at all, and every run is green. The
-// vacuous fault machine this package used to have is the exact shape:
-// its put op wrote a probe byte that consumed the armed fault before
-// the store could hit one, so over 200 cases it swallowed 240 faults
-// and the store returned an error 0 times. Nothing failed. A count of
-// how often each op actually applied is what would have shown it, and
-// it is the only thing that would have.
-//
-// The bound below is a floor on reach, not a target. It is loose
-// enough that ordinary variation in how the tape draws keys will not
-// trip it, and tight enough that an op which has stopped applying —
-// a gate that always holds, a parameter generator that has drifted
-// out of range — is caught rather than logged.
+// TestStatsOpFrequency asserts that storeMachine's ops all reach the
+// store, that OpOver-based delete_live applies without rejections, and
+// that the random cases genuinely exercise multi-segment rollover and
+// non-empty crash cuts.
 func TestStatsOpFrequency(t *testing.T) {
-	wrapped, report := stats.Wrap(storeMachine.Ops)
+	var rollovers, nonEmptyCuts int
+
+	ops := make([]fuzztape.Op[pair], len(storeMachine.Ops))
+	copy(ops, storeMachine.Ops)
+	for i := range ops {
+		orig := ops[i].Apply
+		switch ops[i].Name {
+		case "put", "delete", "delete_live":
+			ops[i].Apply = func(ft *fuzztape.T, p pair) {
+				before := len(p.SUT.store.Segments())
+				orig(ft, p)
+				if len(p.SUT.store.Segments()) > before {
+					rollovers++
+				}
+			}
+		case "crash":
+			ops[i].Apply = func(ft *fuzztape.T, p pair) {
+				orig(ft, p)
+				if p.SUT.lastCut > 0 {
+					nonEmptyCuts++
+				}
+			}
+		}
+	}
+
+	wrapped, report := stats.Wrap(ops)
 	m := storeMachine
 	m.Ops = wrapped
 	m.Name = "" // count only the random cases, not the saved corpus
@@ -42,30 +51,59 @@ func TestStatsOpFrequency(t *testing.T) {
 	}
 	report.Log(t)
 
-	// delete_live is the op that can reject, and it rejects most of
-	// the time: about one draw in six applies, because a key drawn
-	// from four is usually not among the ones currently live. That
-	// is the price of settling applicability after the draw, and it
-	// is worth knowing rather than assuming — the op still reaches
-	// Delete some hundreds of times in this run, which is what
-	// matters.
-	//
-	// The floor is one in ten, below the measured rate with enough
-	// room that the ordinary variation between runs will not reach
-	// it. An op that starts rejecting nine draws in ten is no longer
-	// exercising the path it exists for, whatever the machine says
-	// about its own correctness.
 	applied, rejected := counts(t, report, "delete_live")
-	if applied*10 < rejected {
-		t.Errorf("delete_live applied %d, rejected %d: rejections dominate, the op barely reaches Delete", applied, rejected)
+	if applied == 0 {
+		t.Errorf("delete_live never applied in 2000 cases")
+	}
+	if rejected != 0 {
+		t.Errorf("delete_live rejected %d times; OpOver should avoid rejections", rejected)
+	}
+	t.Logf("rollovers=%d non_empty_crash_cuts=%d", rollovers, nonEmptyCuts)
+	if rollovers == 0 {
+		t.Errorf("multi-segment rollover never occurred in 2000 cases")
+	}
+	if nonEmptyCuts == 0 {
+		t.Errorf("non-empty crash truncation never occurred in 2000 cases")
+	}
+}
+
+// TestStatsFaultMachine asserts that faultMachine exercises every op
+// and that armed faults actually trigger non-zero store errors across
+// write, read (including mid-record), sync, append, and truncate paths.
+func TestStatsFaultMachine(t *testing.T) {
+	var fc faultCounts
+	m := faultMachineWithCounts(&fc)
+	wrapped, report := stats.Wrap(m.Ops)
+	m.Ops = wrapped
+	m.Name = ""
+
+	m.Run(t, 500)
+
+	if missing := report.Missing(); len(missing) > 0 {
+		t.Errorf("faultMachine ops never applied in 500 cases: %v", missing)
+	}
+	report.Log(t)
+	t.Logf("fault errors: write=%d read=%d (mid=%d) sync=%d append=%d truncate=%d",
+		fc.writeErrs, fc.readErrs, fc.midReadErrs, fc.syncErrs, fc.appendErrs, fc.truncateErrs)
+
+	if fc.writeErrs == 0 {
+		t.Errorf("faultMachine triggered 0 write errors")
+	}
+	if fc.readErrs == 0 || fc.midReadErrs == 0 {
+		t.Errorf("faultMachine triggered read=%d midRead=%d errors, want both > 0", fc.readErrs, fc.midReadErrs)
+	}
+	if fc.syncErrs == 0 {
+		t.Errorf("faultMachine triggered 0 sync errors")
+	}
+	if fc.appendErrs == 0 {
+		t.Errorf("faultMachine triggered 0 append errors")
+	}
+	if fc.truncateErrs == 0 {
+		t.Errorf("faultMachine triggered 0 truncate errors")
 	}
 }
 
 // counts pulls one op's applied and rejected counts out of a report.
-//
-// Report offers Missing, Log, and String, and only String carries the
-// numbers, so this parses them back out of it. A per-op accessor
-// upstream would remove the need.
 func counts(t *testing.T, r *stats.Report, name string) (applied, rejected int) {
 	t.Helper()
 	for _, f := range strings.Fields(r.String()) {

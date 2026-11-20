@@ -3,10 +3,12 @@
 // A walstore.Store is not safe for concurrent use, so the obvious way
 // to share one is a mutex. The obvious optimization on top of that is
 // a read cache: readers take the live keys out of an atomic pointer
-// and never touch the lock at all. Publishing that snapshot is where
-// the interesting mistakes live, and getting it wrong is not a state
-// any single-threaded invariant can see — every read returns a value
-// some write really did store, and only the order rules it out.
+// and never touch the lock at all. Publishing that snapshot outside
+// the lock is where the interesting mistakes live: two concurrent
+// writers can publish snapshots out of order, leaving the cache with
+// an older view than a write that has already returned. No
+// single-threaded test can see that bug — every sequential call leaves
+// the cache up to date.
 //
 // The package exists to be checked for linearizability. Its
 // operations are yield-instrumented for a fuzztape scheduler, so the

@@ -17,6 +17,14 @@ const (
 // crcLen is the length of the trailing checksum.
 const crcLen = 4
 
+// maxRecordSize is the largest key+value payload a record may declare.
+// It bounds allocation even if a segment's size is large and a corrupt
+// varint claims a huge length before the checksum can be verified.
+const maxRecordSize = 64 << 20
+
+// skipRecordLenCheck is a test hook for the allocation-budget canary.
+var skipRecordLenCheck bool
+
 // A record is one logged mutation: a key set to a value, or a key
 // deleted. A delete is logged rather than applied in place because
 // the log is append-only, and a key deleted in a newer segment must
@@ -99,9 +107,26 @@ func (r *logReader) next() (record, error) {
 		return record{}, err
 	}
 
+	if !skipRecordLenCheck {
+		rem := r.size - r.off - int64(len(head))
+		if rem < crcLen {
+			return record{}, errTorn
+		}
+		avail := uint64(rem - crcLen)
+		if keyLen > avail || valLen > avail-keyLen {
+			return record{}, errTorn
+		}
+		if keyLen > maxRecordSize || valLen > maxRecordSize-keyLen {
+			return record{}, errCorrupt
+		}
+	}
+
 	body := make([]byte, keyLen+valLen+crcLen)
 	if _, err := io.ReadFull(r.br, body); err != nil {
-		return record{}, errTorn
+		if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
+			return record{}, errTorn
+		}
+		return record{}, err
 	}
 
 	crc := crc32.NewIEEE()
@@ -132,7 +157,10 @@ func readUvarint(br *bufio.Reader, head []byte) (uint64, []byte, error) {
 	for i := 0; ; i++ {
 		b, err := br.ReadByte()
 		if err != nil {
-			return 0, head, errTorn
+			if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
+				return 0, head, errTorn
+			}
+			return 0, head, err
 		}
 		head = append(head, b)
 		if b < 0x80 {

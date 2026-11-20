@@ -12,17 +12,15 @@ import (
 // guarded by a mutex, and reads are served from a snapshot of the live
 // keys published in an atomic pointer.
 //
-// With racy set, put publishes the snapshot one write late — it hands
-// the cache the snapshot the previous put held back and holds its own
-// for next time. That is the shape of a publication bug: a store that
-// writes the log and the cache under the same lock, but in an order
-// that lets a reader see the older of the two.
-//
-// Note what it is not. A read that races a concurrent write may
-// legally return either value; both orders explain it. This one is
-// illegal in a way no order repairs — a read called strictly after a
-// put returned observes the value that put replaced, and real time
-// forbids placing the read first.
+// With racy set, put and delete release the mutex after taking the
+// snapshot and yield before storing it into cache. Single-threaded
+// callers never observe a stale value, because each write publishes its
+// own snapshot before returning. Under concurrency, however, a slower
+// writer can resume after a faster writer has committed and returned,
+// overwriting cache with an older snapshot that omits the faster
+// writer's update. A subsequent read that begins strictly after the
+// faster write returned then misses that update, violating
+// linearizability.
 type store struct {
 	sched *sched.Scheduler
 
@@ -31,18 +29,19 @@ type store struct {
 	cache atomic.Pointer[map[string]string]
 
 	racy bool
-	held map[string]string // racy: the snapshot not yet published
 }
 
-// newStore returns a store over vol. With racy true, put publishes the
-// read cache one write late.
-func newStore(s *sched.Scheduler, vol walstore.Volume, racy bool) (*store, error) {
-	log, err := walstore.Open(vol, nil)
+// newStore returns a store over vol. If s is nil, scheduling yields are
+// no-ops (useful for single-threaded tests). With racy true, writes
+// publish the read cache after releasing the mutex.
+func newStore(s *sched.Scheduler, vol walstore.Volume, opts *walstore.Options, racy bool) (*store, error) {
+	log, err := walstore.Open(vol, opts)
 	if err != nil {
 		return nil, err
 	}
-	st := &store{sched: s, log: log, racy: racy, held: map[string]string{}}
-	st.publish(log.Snapshot())
+	st := &store{sched: s, log: log, racy: racy}
+	snap := log.Snapshot()
+	st.cache.Store(&snap)
 	return st, nil
 }
 
@@ -53,49 +52,58 @@ func (s *store) close() error {
 	return s.log.Close()
 }
 
-// publish makes m the snapshot readers see. The caller holds the lock;
-// the racy path swaps in the snapshot held back from the last call, so
-// the cache trails the log by one mutation.
-func (s *store) publish(m map[string]string) {
-	if s.racy {
-		m, s.held = s.held, m
+func (s *store) yield() {
+	if s.sched != nil {
+		s.sched.Yield()
 	}
-	s.cache.Store(&m)
+}
+
+// mutate runs fn under the mutex and publishes the updated snapshot.
+//
+// Yields happen only outside the mutex: a goroutine parked while
+// holding s.mu would block the next writer on a lock the scheduler
+// cannot release, which is a harness deadlock rather than a store bug.
+//
+// Both paths yield before taking s.mu and after releasing it. On the
+// fixed path, cache.Store runs under s.mu before the post-unlock yield,
+// so snapshots are published strictly in log order. On the racy path,
+// cache.Store runs after the post-unlock yield, letting two concurrent
+// writers publish snapshots out of order.
+func (s *store) mutate(fn func() error) error {
+	s.yield()
+	s.mu.Lock()
+	if err := fn(); err != nil {
+		s.mu.Unlock()
+		return err
+	}
+	snap := s.log.Snapshot()
+	if !s.racy {
+		s.cache.Store(&snap)
+		s.mu.Unlock()
+		s.yield()
+		return nil
+	}
+	s.mu.Unlock()
+	s.yield()
+	s.cache.Store(&snap)
+	return nil
 }
 
 // put sets key to value and republishes the read cache.
-//
-// The yield is before the lock rather than inside it: a goroutine that
-// parked holding the mutex would leave the next one blocked on a lock
-// the scheduler cannot release, which is a deadlock in the harness
-// rather than a finding about the store.
 func (s *store) put(key, value string) error {
-	s.sched.Yield()
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if err := s.log.Put(key, value); err != nil {
-		return err
-	}
-	s.publish(s.log.Snapshot())
-	return nil
+	return s.mutate(func() error { return s.log.Put(key, value) })
 }
 
 // delete removes key and republishes the read cache.
 func (s *store) delete(key string) error {
-	s.sched.Yield()
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if err := s.log.Delete(key); err != nil {
-		return err
-	}
-	s.publish(s.log.Snapshot())
-	return nil
+	return s.mutate(func() error { return s.log.Delete(key) })
 }
 
-// get returns the value of key, or "" if it is not set. It reads the
+// get returns the value of key and whether it is present. It reads the
 // published snapshot and never takes the lock, which is the whole
 // reason the cache is there.
-func (s *store) get(key string) string {
-	s.sched.Yield()
-	return (*s.cache.Load())[key]
+func (s *store) get(key string) (string, bool) {
+	s.yield()
+	v, ok := (*s.cache.Load())[key]
+	return v, ok
 }
