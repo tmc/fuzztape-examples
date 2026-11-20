@@ -4,6 +4,9 @@
 //
 //	magic | version | payload length | flags | payload | checksum
 //
+// Building with -DPARSER_BUG drops the checksum test, which is the
+// planted bug TestParserBugCanary requires the oracle to find.
+//
 // It has several ordinary parser branches for libFuzzer's sanitizer coverage
 // to find. It accepts malformed packets and never retains data from Go.
 int
@@ -39,8 +42,10 @@ parser_parse(const uint8_t *data, size_t size)
 		if (version == 2 && (b & 0xf0) == 0xa0)
 			sum ^= 0x5a;
 	}
+#ifndef PARSER_BUG
 	if (sum != data[size - 1])
 		return 0;
+#endif
 
 	return flags & 2 ? 2 : 1;
 }

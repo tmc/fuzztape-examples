@@ -23,7 +23,7 @@ Each sidecar build requires:
 - the exact source revision or a source-tree digest;
 - Clang version and complete command line used for the instrumented target;
 - sanitizer guard identity data, and an address/PC associated with each guard;
-- the recorder's bucket count and hash function.
+- the recorder's bucket count and guard-ID masking rule.
 
 On this host, `dwarfdump --uuid` is available to display per-architecture UUIDs.
 `atos` accepts a dSYM/object via `-o`, an architecture via `-arch`, a runtime
@@ -68,7 +68,7 @@ architecture.
 
 Neither design may put dSYM lookup, string allocation, file I/O, or Go calls in
 `__sanitizer_cov_trace_pc_guard`. The existing callback is deliberately only a
-hash-and-increment operation ([recorder.c](../internal/ccover/recorder.c)).
+mask-and-increment operation over sequential guard IDs ([recorder.c](../internal/ccover/recorder.c)).
 
 ## Export to covutil
 
@@ -85,16 +85,15 @@ sidecar_digest=<digest>
 ```
 
 `covutil`'s current synthetic tracker creates one coverable unit and counter
-per tracked location (observed in the neighboring local checkout at
-[tracker.go](../../../covutil/synthetic/tracker.go), lines 186-224). A C
+per tracked location (observed in `covutil/synthetic/tracker.go`, lines 186-224). A C
 exporter will likely need a small dedicated writer rather than
 forcing all locations through the tracker's line-string API. That writer must
 be proposed and tested in `covutil`; it is not present today.
 
 Multiple guards may map to the same source line. Preserve individual guard IDs
 in sidecar evidence, but aggregate at line display only when the consumer asks
-for it. A hashed feedback bucket must never be used as the reporting identity:
-collisions make it ambiguous.
+for it. A masked feedback bucket must never be used as the reporting identity:
+collisions once guards exceed the bucket count make it ambiguous.
 
 ## Acceptance tests
 

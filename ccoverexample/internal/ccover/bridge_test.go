@@ -112,3 +112,85 @@ func TestRecorderMetrics(t *testing.T) {
 		t.Fatalf("occupied=%d exceeds guards=%d", occupied, guards)
 	}
 }
+
+func TestResetCoveragePreservesMachineState(t *testing.T) {
+	Reset()
+	Step(1)
+	Step(2)
+	Step(3)
+	if got := Phase(); got != 3 {
+		t.Fatalf("Phase = %d, want 3", got)
+	}
+	if got := Occupied(); got == 0 {
+		t.Fatal("expected nonzero C coverage before ResetCoverage")
+	}
+
+	ResetCoverage()
+	if got := Occupied(); got != 0 {
+		t.Fatalf("Occupied after ResetCoverage = %d, want 0", got)
+	}
+	if got := Phase(); got != 3 {
+		t.Fatalf("Phase after ResetCoverage = %d, want 3 (machine state was reset)", got)
+	}
+	if got := Depth(); got != 3 {
+		t.Fatalf("Depth after ResetCoverage = %d, want 3 (machine state was reset)", got)
+	}
+
+	Step(1)
+	if got := Occupied(); got == 0 {
+		t.Fatal("expected nonzero C coverage after Step")
+	}
+	ResetMachine()
+	if got := Phase(); got != 0 {
+		t.Fatalf("Phase after ResetMachine = %d, want 0", got)
+	}
+	if got := Occupied(); got == 0 {
+		t.Fatal("ResetMachine unexpectedly cleared C coverage counters")
+	}
+}
+
+func TestHandleAllocatorMonotonicIDs(t *testing.T) {
+	ResetHandles()
+	h1 := AcquireHandle(0)
+	h2 := AcquireHandle(1)
+	if h1 != 1 || h2 != 2 {
+		t.Fatalf("initial handles = (%d, %d), want (1, 2)", h1, h2)
+	}
+	if !ReleaseHandle(h1) {
+		t.Fatalf("ReleaseHandle(%d) = false, want true", h1)
+	}
+	h3 := AcquireHandle(2)
+	if h3 != 3 {
+		t.Fatalf("third handle after non-LIFO release = %d, want 3 (duplicate ID regression)", h3)
+	}
+	if got := ActiveHandles(); got != 2 {
+		t.Fatalf("ActiveHandles = %d, want 2", got)
+	}
+	if ReleaseHandle(h1) {
+		t.Fatalf("double ReleaseHandle(%d) = true, want false", h1)
+	}
+	if !ReleaseHandle(h2) || !ReleaseHandle(h3) {
+		t.Fatal("failed to release remaining handles")
+	}
+	if got := ActiveHandles(); got != 0 {
+		t.Fatalf("ActiveHandles after full release = %d, want 0", got)
+	}
+
+	// Exhaust capacity and confirm the next acquire fails cleanly.
+	var ids []uint32
+	for i := range MaxHandles {
+		id := AcquireHandle(byte(i))
+		if id == 0 {
+			t.Fatalf("AcquireHandle #%d returned 0 before capacity %d", i+1, MaxHandles)
+		}
+		ids = append(ids, id)
+	}
+	if id := AcquireHandle(0); id != 0 {
+		t.Fatalf("AcquireHandle past capacity returned %d, want 0", id)
+	}
+	for _, id := range ids {
+		if !ReleaseHandle(id) {
+			t.Fatalf("ReleaseHandle(%d) = false, want true", id)
+		}
+	}
+}

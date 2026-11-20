@@ -38,11 +38,20 @@ if [ "$mode" = profile ]; then
     "$go_tool" build -o "$build/replay" ./cmd/replay
     for arm in shallow deep; do
         input=09090909
-        [ "$arm" != deep ] || input=81a650c3
-        if ! LLVM_PROFILE_FILE="$build/$arm.profraw" "$build/replay" "$input"; then
+        want_phase=0
+        if [ "$arm" = deep ]; then
+            input=81a650c3
+            want_phase=4
+        fi
+        if ! got_phase=$(LLVM_PROFILE_FILE="$build/$arm.profraw" "$build/replay" "$input"); then
             echo "UNMEASURED: $arm replay or profile flush failed" >&2
             exit 1
         fi
+        if [ "$got_phase" != "phase=$want_phase" ]; then
+            echo "FAIL: $arm replay reported '$got_phase', want 'phase=$want_phase'" >&2
+            exit 1
+        fi
+        printf '%s: %s\n' "$arm" "$got_phase"
         test -s "$build/$arm.profraw" || { echo "UNMEASURED: missing $arm profile" >&2; exit 1; }
         xcrun llvm-profdata merge -sparse "$build/$arm.profraw" -o "$build/$arm.profdata"
         xcrun llvm-cov export "$build/libswiftcover.dylib" -instr-profile="$build/$arm.profdata" > "$build/$arm.json"
@@ -55,7 +64,11 @@ if [ "$#" = 0 ]; then set -- -count=1 -v ./...; fi
 if [ "${SWIFTCOVER_OVERLAY:-0}" = 1 ]; then
     export CCOVER_PINNED_GO="$go_tool" CCOVER_OVERLAY_OUT="$build/overlay.json"
     "$root/../ccoverexample/scripts/make-overlay.sh"
-    "$go_tool" test -overlay="$build/overlay.json" -tags="swiftcoveroverlay${SWIFTCOVER_ZERO:+,swiftcoverzero}" "$@"
+    tags=swiftcoveroverlay
+    if [ "${SWIFTCOVER_ZERO:-0}" = 1 ]; then
+        tags=swiftcoveroverlay,swiftcoverzero
+    fi
+    "$go_tool" test -overlay="$build/overlay.json" -tags="$tags" "$@"
 else
     "$go_tool" test "$@"
 fi

@@ -1,3 +1,5 @@
+//go:build darwin
+
 // Command replay runs hex-encoded bytes through Swift and flushes source coverage.
 package main
 
@@ -21,7 +23,11 @@ func run(args []string) error {
 	for _, b := range input {
 		swiftcover.Step(b)
 	}
-	return swiftcover.WriteProfile()
+	if err := swiftcover.WriteProfile(); err != nil {
+		return err
+	}
+	fmt.Printf("phase=%d\n", swiftcover.Phase())
+	return nil
 }
 
 func main() {

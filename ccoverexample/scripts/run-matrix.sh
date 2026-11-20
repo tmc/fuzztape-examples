@@ -74,10 +74,10 @@ run_arm() {
 	reset_corpus
 	set +e
 	if [ "$use_overlay" = yes ]; then
-		(cd "$run" && CGO_LDFLAGS="$out/lib$arm.a$quiet" GOWORK=off GOCACHE="$cache" GODEBUG="fuzzseed=$seed" \
+		(cd "$run" && CGO_LDFLAGS="$out/lib$arm.a$quiet" GOWORK=off GOCACHE="$cache" CCOVER_CANARY=1 GODEBUG="fuzzseed=$seed" \
 			"$go_tool" test -overlay="$overlay" -tags="$tags" -run='^$' -fuzz=FuzzMachine -fuzztime="$fuzztime" -parallel=1 .) >"$out/$arm.log" 2>&1
 	else
-		(cd "$run" && CGO_LDFLAGS="$out/lib$arm.a$quiet" GOWORK=off GOCACHE="$cache" GODEBUG="fuzzseed=$seed" \
+		(cd "$run" && CGO_LDFLAGS="$out/lib$arm.a$quiet" GOWORK=off GOCACHE="$cache" CCOVER_CANARY=1 GODEBUG="fuzzseed=$seed" \
 			"$go_tool" test -run='^$' -fuzz=FuzzMachine -fuzztime="$fuzztime" -parallel=1 .) >"$out/$arm.log" 2>&1
 	fi
 	status=$?
@@ -129,7 +129,7 @@ replay_canary() {
 		[ -n "$canary" ] || continue
 		name=$(basename "$canary")
 		set +e
-		(cd "$run" && CGO_LDFLAGS="$out/lib$arm.a$quiet" GOWORK=off GOCACHE="$cache" "$go_tool" test -overlay="$overlay" -tags=ccoveroverlay -run="^FuzzMachine/$name$" .) >"$out/replay-$arm.log" 2>&1
+		(cd "$run" && CGO_LDFLAGS="$out/lib$arm.a$quiet" GOWORK=off GOCACHE="$cache" CCOVER_CANARY=1 "$go_tool" test -overlay="$overlay" -tags=ccoveroverlay -run="^FuzzMachine/$name$" .) >"$out/replay-$arm.log" 2>&1
 		status=$?
 		set -e
 		[ "$status" -ne 0 ] || { note "replay=$arm status=unexpected-pass input=$canary log=$out/replay-$arm.log"; return 1; }
@@ -198,10 +198,25 @@ for seed in $seeds; do
 	printf '%s\n' "complete-s$seed" >>"$out/complete-arms"
 done
 
+check_recorder_unregistered() {
+	log="$out/recorder-unregistered.log"
+	if ! grep -q 'gathering baseline coverage' "$log"; then
+		note "recorder_unregistered_go_coverage=missing reason=no-baseline-coverage log=$log"
+		return 1
+	fi
+	n=$(grep -Eo 'new interesting: [0-9]+' "$log" | tail -n 1 | awk '{print $3}' || true)
+	if [ -z "$n" ] || [ "$n" -le 0 ]; then
+		note "recorder_unregistered_go_coverage=inactive new_interesting=${n:-unknown} log=$log"
+		return 1
+	fi
+	note "recorder_unregistered_go_coverage=active new_interesting=$n log=$log"
+}
+
 # Mechanism controls: C instrumented but its counters never reach the engine,
 # reach it as constant zeros, or describe a target with the bug compiled out.
 first_seed=$(printf '%s\n' $seeds | head -n 1)
 run_arm recorder-unregistered '-fsanitize-coverage=trace-pc-guard' '' yes "$first_seed"
+check_recorder_unregistered
 run_arm provider-zeros '-fsanitize-coverage=trace-pc-guard' 'ccoveroverlay ccoverzero' yes "$first_seed"
 run_arm branch-removed '-fsanitize-coverage=trace-pc-guard -DCCOVER_DISABLE_REVOKED_COMMIT' 'ccoveroverlay' yes "$first_seed"
 

@@ -1,4 +1,4 @@
-//go:build !swiftcoverzero
+//go:build darwin && !swiftcoverzero
 
 package swiftcover
 

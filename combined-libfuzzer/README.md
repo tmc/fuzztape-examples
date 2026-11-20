@@ -17,6 +17,13 @@ is the example succeeding. Replay it with:
 
 	build/fuzz-machine build/crash-<hash>
 
+Or replay the shrunk crash bytes directly in Go via `go test ./...`
+(which also runs the `model.Pair` differential test, tape-parity checks,
+and both enabled and `-DCOMBINED_DISABLE_REVOKED_COMMIT` negative-control
+checks on `testdata/crash-canary`):
+
+	go test -v ./...
+
 ## How it works
 
 Three mechanisms, one per build step:
@@ -28,10 +35,12 @@ Three mechanisms, one per build step:
    implementations in the runtime are behind the `libfuzzer` build
    tag, so `-tags=libfuzzer` is also required; without it the build
    fails at link with `undefined builtin "runtime.libfuzzerTraceConstCmp8"`.
-   `-buildmode=c-archive` turns the harness into a C library exporting
-   `LLVMFuzzerTestOneInput`:
+   Adding `libfuzzer_carchive` excludes `machine_cgo.go` so `build/harness.a`
+   contains no uninstrumented copy of `c/machine.c`. `-buildmode=c-archive`
+   turns the harness into a C library exporting `LLVMFuzzerTestOneInput`:
 
-		go build -tags=libfuzzer -gcflags=all=-d=libfuzzer \
+		go build -tags=libfuzzer,libfuzzer_carchive \
+			-gcflags=all=-d=libfuzzer \
 			-buildmode=c-archive -o build/harness.a .
 
 2. **Clang instruments the C the same way.** `-fsanitize=fuzzer`
@@ -45,22 +54,23 @@ Three mechanisms, one per build step:
    engine via `__sanitizer_cov_8bit_counters_init`. libFuzzer then
    retains any input that makes progress in either language:
 
-		INFO: Loaded 2 modules (5408 inline 8-bit counters): 20 [...], 5388 [...]
+		INFO: Loaded 2 modules   (5378 inline 8-bit counters): 21 [...], 5357 [...]
 
-   20 counters are the C machine; the rest are the Go harness and
+   21 counters are the C machine; the rest are the Go harness and
    runtime. `make verify` asserts this line. The harness also exports
    `LLVMFuzzerInitialize` to force the Go runtime (which bootstraps
    asynchronously in c-archive mode) to finish starting before
    libFuzzer begins; without that barrier the registration races the
    banner, though counters register and guide fuzzing either way.
 
-The harness decodes each input with a
-[fuzztape](https://github.com/tmc/fuzztape) tape rather than passing
-bytes straight through. Tape reads are strictly front-to-back, so
-libFuzzer's byte-level minimizer shrinks the decoded operation
-sequence without knowing it exists — the crash artifact for this bug
-minimizes to the five required transitions plus at most a stray
-no-op byte.
+The harness decodes each input with the same 2-byte-per-step
+[fuzztape](https://github.com/tmc/fuzztape) `Machine` op layout as
+[../ccoverexample](../ccoverexample) (`IntN(1)` op selector + step input
+byte). Tape reads are strictly front-to-back, so libFuzzer's byte-level
+minimizer shrinks the decoded operation sequence without knowing it
+exists, and crash tapes (`testdata/crash-canary`:
+`\x00\x01\x00\x02\x00\x03\x00\x01\x00\x02`) are cross-engine portable
+between `combined-libfuzzer` and `ccoverexample` without translation.
 
 ## Requirements
 
@@ -78,7 +88,8 @@ This arrangement gives up the native `go test -fuzz` UX: there is no
 `testing.F`, no typed `f.Fuzz` arguments, and no `testdata/fuzz`
 corpus management — the entry point is a raw `LLVMFuzzerTestOneInput`
 and corpus/crash handling is libFuzzer's. The sibling
-`ccoverexample` explores the other direction: keeping the native Go
-fuzzer and feeding it C counters, which today requires overlaying two
-files of `internal/fuzz` on a pinned toolchain. See
-`../docs/fuzzing-c-libraries.md` for how the arrangements compare.
+[../ccoverexample](../ccoverexample) explores the other direction:
+keeping the native Go fuzzer and feeding it C counters, which today
+requires overlaying two files of `internal/fuzz` on a pinned toolchain.
+See [../docs/fuzzing-c-libraries.md](../docs/fuzzing-c-libraries.md)
+for how the arrangements compare.

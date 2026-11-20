@@ -23,7 +23,7 @@ import (
 var ladder = fuzztape.Machine[pair]{
 	Init: model.Init(
 		func(t *fuzztape.T) *sutState {
-			ccover.Reset()
+			ccover.ResetMachine()
 			return new(sutState)
 		},
 		func(t *fuzztape.T) *refModel {

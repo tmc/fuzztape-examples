@@ -7,11 +7,24 @@ import "C"
 
 import "unsafe"
 
-const Buckets = int(C.fuzztape_cov_buckets)
+const (
+	Buckets    = int(C.fuzztape_cov_buckets)
+	MaxHandles = int(C.ccover_max_handles)
+)
 
 // Reset clears the recorder and the target state before one tape runs.
 func Reset() {
 	C.ccover_machine_reset()
+	C.fuzztape_cov_reset()
+}
+
+// ResetMachine clears only the C state machine, leaving coverage counters untouched.
+func ResetMachine() {
+	C.ccover_machine_reset()
+}
+
+// ResetCoverage clears only the C coverage counters, leaving target state untouched.
+func ResetCoverage() {
 	C.fuzztape_cov_reset()
 }
 

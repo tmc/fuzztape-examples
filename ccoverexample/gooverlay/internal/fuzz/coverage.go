@@ -156,7 +156,10 @@ var (
 
 func init() {
 	// A linkname caller can register before this package's init function runs.
-	// Preserve the resized snapshot it installed in that case.
+	// Preserve the true coverageEnabled and resized snapshot it installed.
+	if len(coverage()) > 0 {
+		coverageEnabled = true
+	}
 	if coverageSnapshot == nil {
 		coverageSnapshot = make([]byte, len(coverage()))
 	}

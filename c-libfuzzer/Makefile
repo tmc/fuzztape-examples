@@ -17,11 +17,13 @@ FUZZ_FLAGS ?= -O1 -g -fsanitize=fuzzer,address,undefined
 
 all: $(FUZZER)
 
-$(ARCHIVE) $(HEADER): harness.go parser.h | $(BUILD)
-	go build -buildmode=c-archive -o $(ARCHIVE) .
+# libfuzzer_carchive excludes parser_cgo.go so fuzztape.a contains no
+# uninstrumented copy of c/parser.c.
+$(ARCHIVE) $(HEADER): harness.go go.mod c/parser.h | $(BUILD)
+	go build -tags=libfuzzer_carchive -buildmode=c-archive -o $(ARCHIVE) .
 
-$(FUZZER): $(ARCHIVE) $(HEADER) c/fuzz_driver.c parser.c parser.h
-	$(CLANG) $(FUZZ_FLAGS) -I$(BUILD) -I. c/fuzz_driver.c parser.c $(ARCHIVE) -o $@
+$(FUZZER): $(ARCHIVE) $(HEADER) c/fuzz_driver.c c/parser.c c/parser.h
+	$(CLANG) $(FUZZ_FLAGS) -I$(BUILD) -I. -Ic c/fuzz_driver.c c/parser.c $(ARCHIVE) -o $@
 
 $(BUILD):
 	mkdir -p $@
@@ -29,7 +31,7 @@ $(BUILD):
 # Compile both halves without requiring libFuzzer's link-time runtime. This is
 # useful on Apple toolchains that ship Clang but omit libclang_rt.fuzzer.
 check: $(ARCHIVE)
-	$(CLANG) -fsyntax-only -I$(BUILD) -I. c/fuzz_driver.c parser.c
+	$(CLANG) -fsyntax-only -I$(BUILD) -I. -Ic c/fuzz_driver.c c/parser.c
 
 # Run a bounded smoke fuzz. Pass FUZZ_ARGS='-max_total_time=60' for a longer run.
 fuzz: $(FUZZER)
@@ -37,34 +39,41 @@ fuzz: $(FUZZER)
 
 run: fuzz
 
-# MC/DC coverage of parser.c over a corpus. DO-178B Level A asks for
+# MC/DC coverage of c/parser.c over a corpus. DO-178B Level A asks for
 # modified condition/decision coverage: every condition in a decision
 # shown to independently change the outcome. Clang measures it, but
-# only with -fcoverage-mcdc at compile time and --show-mcdc-summary at
+# only with -fcoverage-mcdc at compile time and -show-mcdc-summary at
 # report time; llvm-cov's default report has no MC/DC column, so a run
 # without that flag reports branch coverage under another name.
 #
-# CORPUS defaults to the checked-in seeds. Point it at a libFuzzer
-# corpus directory to see what fuzzing adds:
+# CORPUS defaults to raw binary seeds extracted from testdata/seeds
+# (which uses Go's "go test fuzz v1" ASCII format). Point CORPUS at a
+# libFuzzer corpus directory to see what fuzzing adds:
 #	make mcdc CORPUS=corpus
 MCDC := $(BUILD)/mcdc
-CORPUS ?= testdata/seeds
-LLVM_BIN := $(if $(BREW_LLVM_PREFIX),$(BREW_LLVM_PREFIX)/bin/,)
+SEED_CORPUS := $(BUILD)/seeds
+CORPUS ?= $(SEED_CORPUS)
+CLANG_DIR := $(dir $(CLANG))
+LLVM_BIN := $(if $(filter ./,$(CLANG_DIR)),,$(CLANG_DIR))
 MCDC_FLAGS := -O1 -g -fsanitize=fuzzer -fprofile-instr-generate -fcoverage-mapping -fcoverage-mcdc
 
-$(MCDC): $(ARCHIVE) $(HEADER) c/fuzz_driver.c parser.c parser.h
-	$(CLANG) $(MCDC_FLAGS) -I$(BUILD) -I. c/fuzz_driver.c parser.c $(ARCHIVE) -o $@
+$(SEED_CORPUS): $(wildcard testdata/seeds/*) scripts/extract_seeds.go | $(BUILD)
+	rm -rf $@
+	go run scripts/extract_seeds.go testdata/seeds $@
 
-mcdc: $(MCDC)
+$(MCDC): $(ARCHIVE) $(HEADER) c/fuzz_driver.c c/parser.c c/parser.h
+	$(CLANG) $(MCDC_FLAGS) -I$(BUILD) -I. -Ic c/fuzz_driver.c c/parser.c $(ARCHIVE) -o $@
+
+mcdc: $(MCDC) $(if $(filter $(SEED_CORPUS),$(CORPUS)),$(SEED_CORPUS))
 	rm -f $(BUILD)/mcdc.profraw $(BUILD)/mcdc.profdata
 	LLVM_PROFILE_FILE=$(BUILD)/mcdc.profraw $(MCDC) -runs=0 $(CORPUS)
 	$(LLVM_BIN)llvm-profdata merge -sparse $(BUILD)/mcdc.profraw -o $(BUILD)/mcdc.profdata
 	$(LLVM_BIN)llvm-cov report $(MCDC) -instr-profile=$(BUILD)/mcdc.profdata \
-		-show-mcdc-summary parser.c
+		-show-mcdc-summary c/parser.c
 	@echo
 	@echo "Per-condition detail (independence pairs):"
 	$(LLVM_BIN)llvm-cov show $(MCDC) -instr-profile=$(BUILD)/mcdc.profdata \
-		-show-mcdc parser.c | grep -E '^ *[0-9]+\||Pair' | grep -i pair || true
+		-show-mcdc c/parser.c | grep -E 'MC/DC Decision Region|Condition C[0-9]|C[0-9]+-Pair' || true
 
 clean:
 	rm -rf $(BUILD)

@@ -1,10 +1,13 @@
+//go:build darwin
+
 package swiftcover
 
 /*
-#include "../../../ccoverexample/internal/ccover/bridge.h"
+#include "recorder.h"
 void swiftcover_reset(void);
 void swiftcover_step(uint8_t input);
 int32_t swiftcover_phase(void);
+void swiftcover_set_bug(int32_t enabled);
 */
 import "C"
 
@@ -22,6 +25,16 @@ func Step(b byte) { C.swiftcover_step(C.uint8_t(b)) }
 
 // Phase returns the target state for assertions outside coverage measurement.
 func Phase() int { return int(C.swiftcover_phase()) }
+
+// SetBug enables or disables the gated phase-4 transition bug in Swift.
+// Callers that enable it should restore SetBug(false) when done.
+func SetBug(enabled bool) {
+	if enabled {
+		C.swiftcover_set_bug(1)
+		return
+	}
+	C.swiftcover_set_bug(0)
+}
 
 // Snapshot returns a copy of the raw counters without calling Swift.
 func Snapshot() [Buckets]byte {

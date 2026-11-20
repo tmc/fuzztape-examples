@@ -1,3 +1,5 @@
+//go:build darwin
+
 package swiftcover
 
 import (
@@ -14,6 +16,7 @@ func Example() {
 }
 
 func TestCoverage(t *testing.T) {
+	SetBug(false)
 	if n := GuardCount(); n == 0 || n > Buckets {
 		t.Fatalf("guard count = %d, want 1..%d", n, Buckets)
 	}
@@ -22,8 +25,15 @@ func TestCoverage(t *testing.T) {
 	if got := Snapshot(); got != [Buckets]byte{} {
 		t.Fatal("reset left nonzero counters")
 	}
-	var previous [Buckets]byte
-	for i, input := range [][]byte{{9, 9, 9, 9}, {0x81, 9, 9, 9}, {0x81, 0xa6, 9, 9}, {0x81, 0xa6, 0x50, 9}, {0x81, 0xa6, 0x50, 0xc3}} {
+	var seen [Buckets]byte
+	inputs := [][]byte{
+		{9, 9, 9, 9},
+		{0x81, 9, 9, 9},
+		{0x81, 0xa6, 9, 9},
+		{0x81, 0xa6, 0x50, 9},
+		{0x81, 0xa6, 0x50, 0xc3},
+	}
+	for i, input := range inputs {
 		Reset()
 		for _, b := range input {
 			Step(b)
@@ -35,12 +45,12 @@ func TestCoverage(t *testing.T) {
 		if i > 0 {
 			newEdge := false
 			for j, n := range got {
-				if n != 0 && previous[j] == 0 {
+				if n != 0 && seen[j] == 0 {
 					newEdge = true
 				}
 			}
 			if !newEdge {
-				t.Fatalf("phase %d added no Swift edge", i)
+				t.Fatalf("phase %d added no previously unseen Swift edge", i)
 			}
 		}
 		if phase := Phase(); phase != i {
@@ -53,7 +63,50 @@ func TestCoverage(t *testing.T) {
 		if Snapshot() != got {
 			t.Fatal("replay counters differ")
 		}
-		previous = got
+		for j, n := range got {
+			if n != 0 {
+				seen[j] = 1
+			}
+		}
+	}
+
+	// Verify input 0x00 resets Swift state to phase 0 and exercises its own edge.
+	Reset()
+	for _, b := range []byte{0x81, 0xa6, 0x00} {
+		Step(b)
+	}
+	got := Snapshot()
+	newEdge := false
+	for j, n := range got {
+		if n != 0 && seen[j] == 0 {
+			newEdge = true
+		}
+	}
+	if !newEdge {
+		t.Fatal("input 0x00 reset added no previously unseen Swift edge")
+	}
+	if phase := Phase(); phase != 0 {
+		t.Fatalf("phase after 0x00 reset = %d, want 0", phase)
+	}
+}
+
+func TestSetBug(t *testing.T) {
+	t.Cleanup(func() { SetBug(false) })
+	SetBug(true)
+	Reset()
+	for _, b := range []byte{0x81, 0xa6, 0x50, 0xc3} {
+		Step(b)
+	}
+	if got := Phase(); got != 0 {
+		t.Fatalf("phase with bug enabled = %d, want 0", got)
+	}
+	SetBug(false)
+	Reset()
+	for _, b := range []byte{0x81, 0xa6, 0x50, 0xc3} {
+		Step(b)
+	}
+	if got := Phase(); got != 4 {
+		t.Fatalf("phase with bug disabled = %d, want 4", got)
 	}
 }
 
@@ -72,6 +125,17 @@ func ExampleStep() {
 
 func ExamplePhase() {
 	Reset()
+	fmt.Println(Phase())
+	// Output: 0
+}
+
+func ExampleSetBug() {
+	SetBug(true)
+	defer SetBug(false)
+	Reset()
+	for _, b := range []byte{0x81, 0xa6, 0x50, 0xc3} {
+		Step(b)
+	}
 	fmt.Println(Phase())
 	// Output: 0
 }

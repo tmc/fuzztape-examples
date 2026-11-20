@@ -2,7 +2,7 @@ package ccoverexample
 
 import (
 	"os"
-	"os/exec"
+	"slices"
 	"strings"
 	"testing"
 
@@ -18,90 +18,104 @@ type handleState struct {
 
 func (s *handleState) acquire(t *fuzztape.T, flags byte) {
 	id := ccover.AcquireHandle(flags)
-	if id != 0 {
-		s.handles = append(s.handles, id)
-		s.ledger.Acquire("handle")
-	}
-}
-
-func (s *handleState) release(t *fuzztape.T) {
-	if len(s.handles) == 0 {
+	if id == 0 {
+		if len(s.handles) < ccover.MaxHandles {
+			t.Fatalf("AcquireHandle returned 0 with only %d/%d handles active", len(s.handles), ccover.MaxHandles)
+		}
 		return
 	}
-	id := s.handles[len(s.handles)-1]
-	s.handles = s.handles[:len(s.handles)-1]
+	if slices.Contains(s.handles, id) {
+		t.Fatalf("AcquireHandle returned duplicate id %d (active=%v)", id, s.handles)
+	}
+	s.handles = append(s.handles, id)
+	s.ledger.Acquire("handle")
+}
+
+func (s *handleState) releaseID(id uint32) {
+	if idx := slices.Index(s.handles, id); idx >= 0 {
+		s.handles = slices.Delete(s.handles, idx, idx+1)
+	}
 	if ccover.ReleaseHandle(id) {
 		s.ledger.Release("handle")
 	}
 }
 
-func budgetMachine(leakOnError bool) fuzztape.Machine[*handleState] {
-	return fuzztape.Machine[*handleState]{
-		Name: "FuzzHandleBudget",
-		Init: func(t *fuzztape.T) *handleState {
-			budget.Alloc(t, 256, 32768)
-			ccover.ResetHandles()
-			s := new(handleState)
-			t.Cleanup(func() {
-				s.ledger.Balanced(t)
-			})
-			return s
-		},
-		Ops: []fuzztape.Op[*handleState]{
-			{
-				Name: "scoped_handle",
-				Apply: func(t *fuzztape.T, s *handleState) {
-					flags := t.Byte()
-					s.acquire(t, flags)
-					// Planted bug: error path (flags == 0xff) skips release
-					if leakOnError && flags == 0xff {
-						return
-					}
-					s.release(t)
-				},
-			},
-			{
-				Name: "acquire_and_release_pair",
-				Apply: func(t *fuzztape.T, s *handleState) {
-					count := fuzztape.IntRange(1, 3)(t.Tape)
-					for range count {
-						s.acquire(t, t.Byte())
-					}
-					for range count {
-						s.release(t)
-					}
-				},
-			},
-		},
-		Check: func(t *fuzztape.T, s *handleState) {
-			if got, want := ccover.ActiveHandles(), len(s.handles); got != want {
-				t.Fatalf("active handle count mismatch: C=%d, Go=%d", got, want)
+var budgetMachine = fuzztape.Machine[*handleState]{
+	Name: "FuzzHandleBudget",
+	Init: func(t *fuzztape.T) *handleState {
+		budget.Alloc(t, 256, 32768)
+		ccover.ResetHandles()
+		s := new(handleState)
+		// Register Balanced first so it runs after the cleanup drain (LIFO).
+		s.ledger.Balanced(t)
+		t.Cleanup(func() {
+			for len(s.handles) > 0 {
+				s.releaseID(s.handles[len(s.handles)-1])
 			}
+		})
+		return s
+	},
+	Ops: []fuzztape.Op[*handleState]{
+		{
+			Name:   "acquire",
+			Weight: 3,
+			Apply: func(t *fuzztape.T, s *handleState) {
+				// IntN(256) skews toward boundary bytes including 0 and 0xff.
+				flags := byte(t.IntN(256))
+				s.acquire(t, flags)
+			},
 		},
-		MaxOps: 16,
-	}
+		fuzztape.OpOver("release",
+			func(s *handleState) []uint32 { return s.handles },
+			func(t *fuzztape.T, s *handleState, id uint32) {
+				s.releaseID(id)
+			},
+		),
+	},
+	Check: func(t *fuzztape.T, s *handleState) {
+		if got, want := ccover.ActiveHandles(), len(s.handles); got != want {
+			t.Fatalf("active handle count mismatch: C=%d, Go=%d", got, want)
+		}
+	},
+	MaxOps: 28,
+}
+
+func FuzzHandleBudget(f *testing.F) {
+	f.Add([]byte{0, 1, 0, 2, 1, 0})
+	budgetMachine.Fuzz(f)
 }
 
 func TestBudgetMachineBalanced(t *testing.T) {
-	m := budgetMachine(false)
-	m.Run(t, 200)
+	peak := 0
+	m := budgetMachine
+	origCheck := m.Check
+	m.Check = func(t *fuzztape.T, s *handleState) {
+		if origCheck != nil {
+			origCheck(t, s)
+		}
+		if n := len(s.handles); n > peak {
+			peak = n
+		}
+	}
+	m.Run(t, 500)
+	if peak < ccover.MaxHandles {
+		t.Fatalf("handle budget test reached peak=%d active handles, want %d (CCOVER_MAX_HANDLES)", peak, ccover.MaxHandles)
+	}
 }
 
 func TestBudgetLeakCanary(t *testing.T) {
 	if os.Getenv("BUDGET_LEAK_CANARY") == "1" {
-		m := budgetMachine(true)
-		// Op 0 (scoped_handle) with flag 0xff takes the leaking error branch
-		m.Replay(t, []byte{0, 0xff})
+		m := budgetMachine
+		m.Name = ""
+		m.Run(t, 2000)
 		return
 	}
 
-	cmd := exec.Command(os.Args[0], "-test.run=^TestBudgetLeakCanary$")
-	cmd.Env = append(os.Environ(), "BUDGET_LEAK_CANARY=1")
-	out, err := cmd.CombinedOutput()
+	out, err := runMutatedTest(t, "-DCCOVER_HANDLE_LEAK", "TestBudgetLeakCanary", "BUDGET_LEAK_CANARY")
 	if err == nil {
-		t.Fatalf("handle leak was not caught by budget.Ledger; output:\n%s", out)
+		t.Fatalf("C handle leak was not caught by budget.Ledger; output:\n%s", out)
 	}
-	if !strings.Contains(string(out), "handle") {
+	if !strings.Contains(out, "budget:") || !strings.Contains(out, "handle") {
 		t.Fatalf("unexpected failure output from budget.Ledger:\n%s", out)
 	}
 }

@@ -20,18 +20,22 @@ never-zero property. The reset and snapshot functions are marked
 `no_sanitize("coverage")`; they clear and copy the entire array in C
 ([recorder.c](../internal/ccover/recorder.c)).
 
-The Go bridge clears target state before C counters and exposes a size-checked
-raw snapshot ([bridge.go](../internal/ccover/bridge.go)). The overlay appends
-the external bytes after Go's counter bytes, then applies Go's existing
-power-of-two bucketization to the C suffix
+The Go bridge separates target-state reset (`ResetMachine`) from C counter reset
+(`ResetCoverage`) and exposes a size-checked raw snapshot ([bridge.go](../internal/ccover/bridge.go)).
+The overlay appends the external bytes after Go's counter bytes, then applies Go's
+existing power-of-two bucketization to the C suffix
 ([coverage.go](../gooverlay/internal/fuzz/coverage.go)). The coordinator uses
 the resulting `coverageSize`, rather than the linker-owned Go counter section
 length ([fuzz.go](../gooverlay/internal/fuzz/fuzz.go)).
 
-The tests presently prove recorder reset, snapshot-size rejection, deterministic
-replay, and a disabled-reset contamination control
-([bridge_test.go](../internal/ccover/bridge_test.go)). They do not prove the
-overlaid native-fuzz lifecycle.
+The deterministic tests prove recorder reset, counter/state reset decoupling,
+snapshot-size rejection, deterministic replay, a disabled-reset contamination
+control, and monotonic handle allocation ([bridge_test.go](../internal/ccover/bridge_test.go)),
+plus model-based differential testing with C mutants ([machine_test.go](../machine_test.go)),
+resource-budget leak detection ([budget_test.go](../budget_test.go)),
+corpus ladder measurement ([ladder_test.go](../ladder_test.go)), and
+generated trace replay ([regression_test.go](../regression_test.go)).
+They do not by themselves prove the overlaid native-fuzz lifecycle; `scripts/run-matrix.sh` does.
 
 ## Feedback contract
 
@@ -136,12 +140,10 @@ commit.
 
 `covutil` can be a reporting sink after an input has finished. Its current
 `synthetic.BasicTracker` accepts an artifact/location hit and generates a pod;
-it is not a per-edge native fuzzing API (observed in the neighboring local
-checkout at [tracker.go](../../../covutil/synthetic/tracker.go), lines 115-224).
-Its published toolkit
-design also describes non-Go data as stored coverage pods, not as an in-process
-fuzzer callback (observed in [toolkit overview](../../../covutil/design/toolkit-overview.md),
-lines 11-23).
+it is not a per-edge native fuzzing API (observed in `covutil/synthetic/tracker.go`,
+lines 115-224). Its published toolkit design also describes non-Go data as
+stored coverage pods, not as an in-process fuzzer callback (observed in
+`covutil/design/toolkit-overview.md`, lines 11-23).
 
 Therefore the split is deliberate:
 
@@ -169,9 +171,11 @@ in the hot loop.
 The demonstration target includes a deliberately planted bug: a staged
 privileged write may commit after the capability is revoked. Its C-only path
 requires five Fuzztape operations with the values `1`, `2`, `3`, `1`, and `2`;
-operation selectors are separate tape bytes. The Go oracle
-fails only after the final C transition. `TestRevokedCommitCanary` proves that
-the oracle detects the known replay input in a child process.
+operation selectors are separate tape bytes. The Go oracle is armed by
+`CCOVER_CANARY=1` (so default `go test -fuzz=FuzzMachine` runs without
+poisoning `testdata/fuzz/FuzzMachine/`) and fails only after the final C
+transition. `TestRevokedCommitCanary` proves that the oracle detects the known
+replay input in a child process.
 
 The seed opens the transaction but does not authenticate, stage, revoke, or
 commit. An accepted coverage experiment must show that only the complete

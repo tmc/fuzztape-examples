@@ -15,8 +15,9 @@ FUZZ_FLAGS ?= -O1 -g -fsanitize=fuzzer
 
 # -gcflags=all=-d=libfuzzer makes the Go compiler emit libFuzzer-compatible
 # counters; -tags=libfuzzer compiles the runtime's hook implementations that
-# the instrumented code calls. Both are required.
-GO_LIBFUZZER_FLAGS := -tags=libfuzzer -gcflags=all=-d=libfuzzer
+# the instrumented code calls. libfuzzer_carchive excludes machine_cgo.go so
+# harness.a contains no uninstrumented copy of c/machine.c.
+GO_LIBFUZZER_FLAGS := -tags=libfuzzer,libfuzzer_carchive -gcflags=all=-d=libfuzzer
 
 .PHONY: all check verify fuzz clean
 

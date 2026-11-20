@@ -8,5 +8,5 @@ import _ "unsafe"
 func registerExternalCoverage(size int, reset func(), snapshot func([]byte))
 
 func init() {
-	registerExternalCoverage(Buckets, Reset, func(dst []byte) { clear(dst) })
+	registerExternalCoverage(Buckets, ResetCoverage, func(dst []byte) { clear(dst) })
 }

@@ -4,7 +4,10 @@
 #include <stddef.h>
 #include <stdint.h>
 
-enum { fuzztape_cov_buckets = 256 };
+enum {
+	fuzztape_cov_buckets = 256,
+	ccover_max_handles = 16,
+};
 
 void fuzztape_cov_reset(void);
 void fuzztape_cov_snapshot(uint8_t *dst, size_t n);

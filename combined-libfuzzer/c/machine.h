@@ -5,6 +5,7 @@
 
 void machine_reset(void);
 void machine_step(uint8_t input);
+int machine_phase(void);
 int machine_revoked_commit(void);
 
 #endif
