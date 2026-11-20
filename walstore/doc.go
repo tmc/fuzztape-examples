@@ -7,11 +7,10 @@ the log at [Open]. It is the shape of Redis AOF or Bitcask, small
 enough to read in one sitting and complete enough to have the bugs
 that shape real ones.
 
-The package exists to be tested. It is the system under test of the
-fuzztape machines in the parent module, and its git history is a
-walkthrough of the bugs those machines found: each was introduced by
-an ordinary-looking commit, reproduced by a corpus file the fuzzer
-shrank, and fixed by the commit after it.
+The package exists to be tested. Its tests are fuzztape machines, and
+its git history is a walkthrough of the bugs they found: each was
+introduced by an ordinary-looking commit, reproduced by a corpus file
+the fuzzer shrank, and fixed by the commit after it.
 
 # Durability
 
@@ -30,8 +29,23 @@ partial record is cut away rather than left in the log, where every
 later Open would stop at it and the records after it — Sync or no
 Sync — would be gone.
 
-That prefix property is the whole contract, and it is what the
-fuzztape machine checks. Anything weaker admits the bug where a
-recovered log keeps a record but loses the one before it.
+That prefix property is the whole contract. Anything weaker admits the
+bug where a recovered log keeps a record but loses the one before it.
+
+# Testing
+
+The tests check the contract three ways:
+
+  - against a reference map that, after a crash, accepts exactly the
+    states some prefix of the unsynced records would leave
+    (machine_test.go);
+  - against testdata/WAL.tla, a TLA+ specification that states the same
+    contract as a set of allowed states (spec_test.go);
+  - under injected write, short-write, read, sync, create and truncate
+    faults (faults_test.go).
+
+Canaries plant each fixed bug back into the store and require the
+machines to find it on their own (canary_test.go). README.md walks
+through the machines, the bugs and the output they produce.
 */
 package walstore

@@ -3,10 +3,13 @@ package transferledger
 import (
 	"context"
 	"errors"
+	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"reflect"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -26,6 +29,10 @@ type ledgerModel struct {
 
 type transfer struct {
 	from, to, amount int
+}
+
+func (v transfer) String() string {
+	return fmt.Sprintf("%d, %d, %d", v.from, v.to, v.amount)
 }
 
 type createResult struct {
@@ -106,10 +113,24 @@ var genTransfer fuzztape.Gen[transfer] = func(t *fuzztape.Tape) transfer {
 	return transfer{genAccount(t), genAccount(t), genAmount(t)}
 }
 
-func machine(buggy bool) fuzztape.Machine[model.Pair[*ledger, *ledgerModel]] {
-	createOp := model.Op(
+type pair = model.Pair[*ledger, *ledgerModel]
+
+// recordedOp is model.Op with the drawn argument recorded, so that
+// Machine.Exec reports transfer(0, 1, 1) rather than a bare transfer.
+// model.Op draws its argument internally and cannot record it.
+func recordedOp[A any, R comparable](name string, g fuzztape.Gen[A], render func(A) string, sut func(*ledger, A) R, ref func(*ledgerModel, A) R) fuzztape.Op[pair] {
+	return fuzztape.NewRecordedOp(name, g, render, func(t *fuzztape.T, p pair, v A) {
+		if got, want := sut(p.SUT, v), ref(p.Model, v); got != want {
+			t.Fatalf("%s(%s) = %v, model returned %v", name, render(v), got, want)
+		}
+	})
+}
+
+func machine(buggy bool) fuzztape.Machine[pair] {
+	createOp := recordedOp(
 		"create",
 		genBalance,
+		strconv.Itoa,
 		func(l *ledger, balance int) createResult {
 			id, err := l.create(balance)
 			return createResult{id: id, err: err}
@@ -118,30 +139,26 @@ func machine(buggy bool) fuzztape.Machine[model.Pair[*ledger, *ledgerModel]] {
 	)
 	createOp.Weight = 1
 
-	transferOp := model.Op(
+	transferOp := recordedOp(
 		"transfer",
 		genTransfer,
-		func(l *ledger, v transfer) error {
-			return l.transfer(v.from, v.to, v.amount)
-		},
+		transfer.String,
+		func(l *ledger, v transfer) error { return l.transfer(v.from, v.to, v.amount) },
 		(*ledgerModel).transfer,
 	)
 	transferOp.Weight = 4
 
 	checkEqual := model.Equal(snapshot, (*ledgerModel).snapshot)
 
-	return fuzztape.Machine[model.Pair[*ledger, *ledgerModel]]{
+	return fuzztape.Machine[pair]{
 		Name:   "FuzzTransfers",
 		MaxOps: 24,
 		Init: model.Init(
 			func(*fuzztape.T) *ledger { return &ledger{buggy: buggy} },
 			func(*fuzztape.T) *ledgerModel { return new(ledgerModel) },
 		),
-		Ops: []fuzztape.Op[model.Pair[*ledger, *ledgerModel]]{
-			createOp,
-			transferOp,
-		},
-		Check: func(t *fuzztape.T, p model.Pair[*ledger, *ledgerModel]) {
+		Ops: []fuzztape.Op[pair]{createOp, transferOp},
+		Check: func(t *fuzztape.T, p pair) {
 			if len(p.SUT.accounts) != p.Model.count {
 				t.Errorf("account count = %d, want %d", len(p.SUT.accounts), p.Model.count)
 			}
@@ -163,6 +180,15 @@ func machine(buggy bool) fuzztape.Machine[model.Pair[*ledger, *ledgerModel]] {
 	}
 }
 
+// calls renders an execution's records as name(args) calls.
+func calls(r fuzztape.Result) []string {
+	var out []string
+	for _, rec := range r.Records {
+		out = append(out, rec.Name+"("+rec.Args+")")
+	}
+	return out
+}
+
 func TestTransfers(t *testing.T) {
 	m := machine(false)
 	ops, rep := stats.Wrap(m.Ops)
@@ -178,193 +204,178 @@ func FuzzTransfers(f *testing.F) { machine(false).Fuzz(f) }
 
 func TestTransferCorpusAudit(t *testing.T) {
 	dir := filepath.Join("testdata", "fuzz", "FuzzTransfers")
-	if findings := corpus.Audit(t, machine(false), dir); len(findings) > 0 {
-		for _, f := range findings {
-			t.Errorf("corpus audit: %s", f)
-		}
+	for _, f := range corpus.Audit(t, machine(false), dir) {
+		t.Errorf("corpus audit: %s", f)
 	}
 }
 
+func readSeed(t *testing.T, name string) []byte {
+	t.Helper()
+	data, err := corpus.ReadFile(filepath.Join("testdata", "fuzz", "FuzzTransfers", name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
+}
+
+// TestTransferReplay pins what each committed seed means: its calls with
+// their arguments, and the model state the fixed ledger ends in.
 func TestTransferReplay(t *testing.T) {
 	for _, tt := range []struct {
 		name         string
-		wantTrace    []string
+		wantCalls    []string
 		wantBalances [maxAccounts]int
 		wantCount    int
 	}{
 		{
 			name:         "missing-destination",
-			wantTrace:    []string{"create", "transfer"},
+			wantCalls:    []string{"create(1)", "transfer(0, 4, 1)"},
 			wantBalances: [maxAccounts]int{1},
 			wantCount:    1,
 		},
 		{
 			name:         "capacity",
-			wantTrace:    []string{"create", "create", "transfer"},
+			wantCalls:    []string{"create(9)", "create(9)", "transfer(0, 1, 1)"},
 			wantBalances: [maxAccounts]int{9, 9},
 			wantCount:    2,
 		},
 		{
-			name:         "create-errors",
-			wantTrace:    []string{"create", "create", "create", "create", "create", "create", "create"},
+			name: "create-errors",
+			wantCalls: []string{
+				"create(-1)", "create(10)",
+				"create(0)", "create(1)", "create(2)", "create(3)",
+				"create(0)",
+			},
 			wantBalances: [maxAccounts]int{0, 1, 2, 3},
 			wantCount:    4,
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			data, err := corpus.ReadFile(filepath.Join("testdata", "fuzz", "FuzzTransfers", tt.name))
-			if err != nil {
-				t.Fatal(err)
-			}
 			m := machine(false)
 			init := m.Init
-			var got model.Pair[*ledger, *ledgerModel]
-			m.Init = func(t *fuzztape.T) model.Pair[*ledger, *ledgerModel] {
+			var got pair
+			m.Init = func(t *fuzztape.T) pair {
 				got = init(t)
 				return got
 			}
-			if !m.Replay(t, data) {
-				return
+			r := m.Exec(readSeed(t, tt.name))
+			if r.Failure != nil {
+				t.Fatalf("fixed ledger failed %q: %s", calls(r), r.Failure.Message)
+			}
+			if c := calls(r); !slices.Equal(c, tt.wantCalls) {
+				t.Errorf("calls = %q, want %q", c, tt.wantCalls)
 			}
 			if got.Model.count != tt.wantCount || got.Model.balances != tt.wantBalances {
-				t.Fatalf("final model = (count=%d, balances=%v), want (count=%d, balances=%v)",
+				t.Errorf("final model = (count=%d, balances=%v), want (count=%d, balances=%v)",
 					got.Model.count, got.Model.balances, tt.wantCount, tt.wantBalances)
-			}
-			if trace := m.Trace(t, data); !reflect.DeepEqual(trace, tt.wantTrace) {
-				t.Fatalf("trace = %v, want %v", trace, tt.wantTrace)
 			}
 		})
 	}
 }
 
-// Only this test's child process selects the mutant. The fuzz target
-// always uses the fixed implementation, regardless of the environment.
+const canaryEnv = "TRANSFERLEDGER_CANARY"
+
+// TestTransferCanary checks that the machine catches the planted bug: the
+// committed seeds fail against the mutant, and a pinned Machine.Run finds
+// and shrinks it from random inputs. Only the child process started by
+// the discover subtest runs the mutant under Run; the fuzz target always
+// uses the fixed ledger.
 func TestTransferCanary(t *testing.T) {
-	const (
-		modeEnv = "TRANSFERLEDGER_CANARY"
-		seedEnv = "TRANSFERLEDGER_CANARY_SEED_FILE"
-	)
-	switch os.Getenv(modeEnv) {
-	case "replay":
-		data, err := corpus.ReadFile(os.Getenv(seedEnv))
-		if err != nil {
-			t.Fatal(err)
-		}
-		machine(true).Replay(t, data)
+	if os.Getenv(canaryEnv) == "discover" {
+		machine(true).Run(t, 500)
 		return
-	case "discover":
-		m := machine(true)
-		m.Name = ""
-		m.Run(t, 500)
-		return
-	case "":
-	default:
-		t.Fatalf("unknown canary mode %q", os.Getenv(modeEnv))
 	}
 
 	for _, tt := range []struct {
-		name      string
-		wantOps   string
-		wantTotal string
+		name    string
+		wantMsg string
 	}{
-		{
-			name:      "missing-destination",
-			wantOps:   "op sequence (2 ops):\ncreate\ntransfer",
-			wantTotal: "balance conservation violated: total=0, want 1",
-		},
-		{
-			name:      "capacity",
-			wantOps:   "op sequence (3 ops):\ncreate\ncreate\ntransfer",
-			wantTotal: "balance conservation violated: total=17, want 18",
-		},
+		{"missing-destination", "balance conservation violated: total=0, want 1"},
+		{"capacity", "balance conservation violated: total=17, want 18"},
 	} {
 		t.Run("replay/"+tt.name, func(t *testing.T) {
-			seedPath, err := filepath.Abs(filepath.Join("testdata", "fuzz", "FuzzTransfers", tt.name))
-			if err != nil {
-				t.Fatal(err)
-			}
-			dir := t.TempDir()
-			out := runCanaryChild(t, dir, []string{"-test.run=^TestTransferCanary$", "-test.v"}, map[string]string{
-				modeEnv: "replay",
-				seedEnv: seedPath,
-			})
-			for _, want := range []string{
-				tt.wantTotal,
-				"state diverged:",
-			} {
-				if !strings.Contains(out, want) {
-					t.Fatalf("replay canary output missing %q:\n%s", want, out)
-				}
-			}
-			if !strings.Contains(normalizedLines(out), tt.wantOps) {
-				t.Fatalf("replay canary output missing %q:\n%s", tt.wantOps, out)
+			r := checkConservationFailure(t, readSeed(t, tt.name))
+			if r.Failure.Message != tt.wantMsg {
+				t.Errorf("failure = %q, want %q", r.Failure.Message, tt.wantMsg)
 			}
 		})
 	}
 
 	t.Run("discover", func(t *testing.T) {
 		dir := t.TempDir()
-		out := runCanaryChild(t, dir, []string{
-			"-test.run=^TestTransferCanary$",
-			"-test.v",
-			"-fuzztape.seed=1",
-		}, map[string]string{
-			modeEnv: "discover",
-		})
-		for _, want := range []string{
-			"balance conservation violated:",
-			"state diverged:",
-			"fuzztape: shrunk failing input",
-		} {
-			if !strings.Contains(out, want) {
-				t.Fatalf("discover canary output missing %q:\n%s", want, out)
+		runCanaryChild(t, dir, "-test.run=^TestTransferCanary$", "-fuzztape.seed=1")
+
+		// Run saves the shrunk input under the child's working
+		// directory, and nothing else may appear there.
+		var files []string
+		err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+			if err == nil && !d.IsDir() {
+				files = append(files, path)
 			}
+			return err
+		})
+		if err != nil {
+			t.Fatal(err)
 		}
-		if !strings.Contains(normalizedLines(out), "op sequence (2 ops):\ncreate\ntransfer") {
-			t.Fatalf("discover canary did not shrink to create/transfer:\n%s", out)
+		if len(files) != 1 || filepath.Dir(files[0]) != filepath.Join(dir, "testdata", "fuzz", "FuzzTransfers") {
+			t.Fatalf("discover canary wrote %q, want one seed in testdata/fuzz/FuzzTransfers", files)
 		}
-		if entries, err := os.ReadDir(dir); err != nil || len(entries) != 0 {
-			t.Fatalf("discover canary left stray files in temp dir: entries=%v err=%v", entries, err)
+		data, err := corpus.ReadFile(files[0])
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		r := checkConservationFailure(t, data)
+		t.Logf("shrunk to %d bytes: %q: %s", len(data), calls(r), r.Failure.Message)
+		var names []string
+		for _, rec := range r.Records {
+			names = append(names, rec.Name)
+		}
+		if want := []string{"create", "transfer"}; !slices.Equal(names, want) {
+			t.Errorf("shrunk ops = %q, want %q", names, want)
 		}
 	})
 }
 
-func runCanaryChild(t *testing.T, dir string, args []string, overrides map[string]string) string {
+// checkConservationFailure checks that data fails the mutant the way the
+// planted bug fails, with the Check after the final transfer seeing money
+// disappear, and that the fixed ledger passes it. It returns the mutant's
+// result.
+func checkConservationFailure(t *testing.T, data []byte) fuzztape.Result {
+	t.Helper()
+	if r := machine(false).Exec(data); r.Failure != nil {
+		t.Fatalf("fixed ledger failed %q: %s", calls(r), r.Failure.Message)
+	}
+	r := machine(true).Exec(data)
+	f := r.Failure
+	if f == nil {
+		t.Fatalf("mutant passed: %q", calls(r))
+	}
+	last := len(r.Records) - 1
+	if f.Phase != fuzztape.Check || f.Op != last || r.Records[last].Name != "transfer" {
+		t.Fatalf("failure in %s after op %d of %q, want check after the final transfer", f.Phase, f.Op, calls(r))
+	}
+	if !strings.HasPrefix(f.Message, "balance conservation violated:") {
+		t.Fatalf("failure = %q, want balance conservation violation", f.Message)
+	}
+	return r
+}
+
+// runCanaryChild reruns this test binary in dir with canaryEnv set to
+// discover and requires that it fail as a test.
+func runCanaryChild(t *testing.T, dir string, args ...string) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, os.Args[0], args...)
 	cmd.Dir = dir
-	cmd.Env = replaceEnv(os.Environ(), overrides)
+	cmd.Env = append(os.Environ(), canaryEnv+"=discover")
 	out, err := cmd.CombinedOutput()
 	if ctx.Err() != nil {
 		t.Fatalf("canary timed out: %v\n%s", ctx.Err(), out)
 	}
 	var exit *exec.ExitError
 	if !errors.As(err, &exit) || exit.ExitCode() != 1 {
-		t.Fatalf("canary did not fail as a test: %v\n%s", err, out)
+		t.Fatalf("canary: got %v, want test failure exit 1\n%s", err, out)
 	}
-	return string(out)
-}
-
-func replaceEnv(env []string, overrides map[string]string) []string {
-	out := make([]string, 0, len(env)+len(overrides))
-	for _, entry := range env {
-		key, _, _ := strings.Cut(entry, "=")
-		if _, drop := overrides[key]; !drop {
-			out = append(out, entry)
-		}
-	}
-	for k, v := range overrides {
-		out = append(out, k+"="+v)
-	}
-	return out
-}
-
-func normalizedLines(s string) string {
-	lines := strings.Split(s, "\n")
-	for i := range lines {
-		lines[i] = strings.TrimSpace(lines[i])
-	}
-	return strings.Join(lines, "\n")
 }

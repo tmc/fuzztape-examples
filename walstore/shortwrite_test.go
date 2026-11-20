@@ -2,32 +2,22 @@ package walstore_test
 
 import (
 	"errors"
+	"io"
 	"testing"
 
 	"github.com/tmc/ftusageexample/walstore"
+	"github.com/tmc/fuzztape/faults"
 )
 
-// A shortVolume is a volume whose next segment write can be armed to
-// write only part of the record and report an error, the way a file
-// write does when the disk fills or the device fails.
-//
-// It is here rather than in fuzztape/faults because a
-// faults.ReadWriter write is all or nothing: it either passes the
-// whole buffer through or returns (0, err). A short write — the one
-// that leaves a partial record behind on the log — is the case that
-// package cannot express.
+// A shortVolume is a volume whose segment writes go through a
+// faults.ReadWriter, so that a test can arm the next one to fall
+// short: to write part of the record and report an error, the way a
+// file write does when the disk fills or the device fails. A short
+// write is the fault that leaves a partial record on the log, which a
+// write that fails outright (FailWrite) does not.
 type shortVolume struct {
 	*walstore.MemVolume
-
-	armed bool  // arm the next write to fall short
-	short int   // bytes of the record to write
-	err   error // error to report along with them
-}
-
-// arm arms the next write to write n bytes of the record and report
-// err.
-func (v *shortVolume) arm(n int, err error) {
-	v.armed, v.short, v.err = true, n, err
+	rw faults.ReadWriter
 }
 
 func (v *shortVolume) Append(name string) (walstore.Segment, error) {
@@ -35,25 +25,25 @@ func (v *shortVolume) Append(name string) (walstore.Segment, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &shortSegment{Segment: seg, vol: v}, nil
+	return shortSegment{seg, v}, nil
 }
 
+// A shortSegment writes through its volume's faults.ReadWriter.
 type shortSegment struct {
 	walstore.Segment
 	vol *shortVolume
 }
 
-func (s *shortSegment) Write(p []byte) (int, error) {
-	if !s.vol.armed {
-		return s.Segment.Write(p)
-	}
-	s.vol.armed = false
-	n := min(s.vol.short, len(p))
-	if _, err := s.Segment.Write(p[:n]); err != nil {
-		return 0, err
-	}
-	return n, s.vol.err
+func (s shortSegment) Write(p []byte) (int, error) {
+	s.vol.rw.RW = writeOnly{s.Segment}
+	return s.vol.rw.Write(p)
 }
+
+// writeOnly adapts a segment to the io.ReadWriter faults.ReadWriter
+// wraps. Nothing reads through it.
+type writeOnly struct{ io.Writer }
+
+func (writeOnly) Read([]byte) (int, error) { return 0, io.EOF }
 
 var errDisk = errors.New("simulated disk failure")
 
@@ -74,7 +64,7 @@ func TestShortWriteKeepsSyncedRecords(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	vol.arm(3, errDisk)
+	vol.rw.ShortWrite(3, errDisk)
 	if err := s.Put("b", "2"); err == nil {
 		t.Fatal(`Put("b") after a short write = nil, want an error`)
 	}
@@ -117,7 +107,7 @@ func TestShortWriteThenRoll(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	vol.arm(2, errDisk)
+	vol.rw.ShortWrite(2, errDisk)
 	if err := s.Put("a", "1"); err == nil {
 		t.Fatal(`Put("a") after a short write = nil, want an error`)
 	}

@@ -1,59 +1,96 @@
 # leasepool
 
+## Contract
+
 A sequential pool lends three reusable resource identities, `0`, `1`, and
-`2`. Opening a lease acquires the lowest free identity, calls `onAcquire(id)`,
-and then initializes it. Failed initialization must return the acquired
-identity via `onRelease(id)`. Closing a lease returns it once, including
-when an already-closed lease is closed again after its identity is reused.
+`2`. Opening a lease takes the lowest free identity, calls `acquire`,
+marks the identity held, calls `onAcquire(id)`, and then calls
+`initialize(id)`. If initialization fails, the pool must give the identity
+back through `onRelease(id)`. Closing a lease releases it once; closing it
+again succeeds and does nothing, even after its identity has been reused.
+An exhausted pool calls neither callback, and a failed `acquire` skips
+`initialize`.
 
-Production code (`pool.go`) has no dependency on `fuzztape/budget`. Instead,
-`newPool(onAcquire, onRelease)` accepts lifecycle hooks, and the test harness
-wires `budget.Ledger.Acquire` and `Release` through those hooks under names
-such as `resource/0`.
+## Hooks, not dependencies
 
-The machine has six operations:
+`pool.go` imports only `errors` and `fmt`. `newPool(onAcquire, onRelease)`
+takes lifecycle hooks, and the tests wire `budget.Ledger.Acquire` and
+`Release` through them under names such as `resource/0`. The production
+code needs no fuzztape import to be checked for leaks.
 
-- `open`: acquires and initializes a lease, verifying exact callback ordering
-  (`acquire` then `initialize`), the `id` passed to `initialize(id)`, and
-  that the resource is outstanding during initialization.
-- `close`: closes a currently live lease via `fuzztape.OpOver`.
-- `close_stale`: re-closes an already-closed lease via `fuzztape.OpOver` to
-  exercise idempotent close and reuse isolation.
-- `fail_acquire`: arms a one-shot acquisition failure (`When: !failAcquire`).
-- `fail_init`: arms a one-shot initialization failure (`When: !failInit`).
-- `close_all`: closes all retained leases (`When: len(live) > 0`).
+## Model and oracle
 
-Exhaustion invokes neither callback, and an acquisition failure leaves an
-armed initialization failure intact. After each operation, `Check` compares
-`pool.live()` and fault-arming state against the reference model. At sequence
-end, cleanup closes reachable leases and `budget.Ledger.Balanced` checks for
-leaks or unmatched releases.
+`liveModel` predicts each `open` from the ops alone: the identity it
+returns, its error, and the callbacks it makes. The `open` op checks the
+callback order, the `id` passed to `initialize`, and that the resource is
+outstanding in the ledger during initialization. After every op, `Check`
+compares `pool.live()` and the armed faults with the model. At the end of
+the sequence, a cleanup closes every lease still reachable and
+`budget.Ledger.Balanced` reports anything still outstanding, or released
+without being acquired.
 
-The planted bug (`leakOnInitError`) clears `p.held[id]` on initialization
-failure without invoking `onRelease(id)`. The pool's own `live()` view stays
-consistent with the reference model, so `Check` passes and
-`budget.Ledger.Balanced` is genuinely what catches the leak:
+## Ops
+
+- `open`: opens a lease and checks it against the model.
+- `close`: closes a live lease, chosen with `fuzztape.OpOver`.
+- `close_stale`: closes an already closed lease again (`OpOver`), testing
+  idempotent close and isolation from the identity's next owner.
+- `fail_acquire` (`When: !failAcquire`): arms a one-shot acquire failure.
+- `fail_init` (`When: !failInit`): arms a one-shot initialize failure.
+- `close_all` (`When: len(live) > 0`): closes every retained lease.
+
+`TestLeasePool` wraps the ops with `stats.Wrap` and fails if any never
+runs.
+
+## Corpus
+
+The seeds in `testdata/fuzz/FuzzLeasePool/` are shared by `Machine.Run`
+and `FuzzLeasePool`. `TestLeasePoolRegression` executes each with
+`Machine.Exec` against the fixed pool and pins its op sequence:
+
+- `init-error`: `fail_init`, `open`.
+- `lifecycle`: both faults, reuse, `close`, `close_stale`, and
+  `close_all` (12 ops).
+- `pending-faults`: both faults armed while the pool is exhausted, then
+  consumed one at a time (11 ops).
+
+For the two longer seeds it also requires a ledger peak of 1 for every
+identity. `TestLeasePoolCorpusAudit` requires zero `corpus.Audit`
+findings.
+
+## Planted bug
+
+With `leakOnInitError` set, a failed initialization clears `held[id]`
+without calling `onRelease(id)`. The pool's own `live()` stays consistent
+with the model, so every `Check` passes. Only the ledger sees the leak.
+
+`TestLeasePoolCanary` asserts on `Machine.Exec` results, not log text. For
+each failing input it requires a failure in the `cleanup` phase (so no
+`Check` failed first), an empty `pool.live()`, and `resource/0`
+outstanding once in the ledger. The fixed pool must pass the same input.
+
+- `replay` runs the `init-error` seed against the mutant.
+- `discover` reruns the test binary in `t.TempDir()` with
+  `-fuzztape.seed=1`, where `Machine.Run` finds the leak in random inputs,
+  shrinks it, and saves it under the child's `testdata/fuzz/FuzzLeasePool/`.
+  The parent requires that this saved seed is the only file written, then
+  executes it and requires the ops `fail_init`, `open`.
+
+With `-fuzztape.seed=1`, the first random case (353 bytes, 27 ops) leaks
+`resource/0` twice. It shrinks to 10 bytes:
 
 ```text
-budget: resources outstanding at end of sequence: resource/0 x1
+shrunk to 10 bytes: ["fail_init" "open"]: budget: resources outstanding at end of sequence: resource/0 x1
 ```
 
-All regression seeds live on disk in `testdata/fuzz/FuzzLeasePool/`
-(`init-error`, `lifecycle`, `pending-faults`) with no duplicate `f.Add`
-calls. `TestLeasePoolCorpusAudit` audits them with `corpus.Audit`, and
-`TestLeasePool` wraps the ops with `stats.Wrap` to assert every op runs.
+The committed `init-error` seed is the same sequence in 2 bytes. The
+shrunk input is longer because the first op selector reads a whole
+`uint64`, and value bisection lowers bytes but does not shorten that
+read.
 
-`TestLeasePoolCanary` runs two child-process checks in `t.TempDir()`:
+## Run
 
-- `replay` replays `testdata/fuzz/FuzzLeasePool/init-error` (`fail_init`,
-  `open`) against the mutant and requires the `budget:` diagnostic without
-  any `live-resource model` mismatch.
-- `discover` runs `Machine.Run` organically (`m.Name = ""`, pinned
-  `-fuzztape.seed`) against the mutant and requires that it discovers the
-  leak, shrinks it to `fail_init` followed by `open`, and leaves zero files
-  in the temp directory.
-
-Run from the module root:
+From the module root:
 
 ```sh
 go test -race -count=1 ./leasepool
@@ -61,6 +98,8 @@ go test -count=1 ./leasepool -run '^TestLeasePoolCanary$' -v
 go test -count=1 ./leasepool -run '^$' -fuzz '^FuzzLeasePool$' -fuzztime=5s -parallel=1
 ```
 
+## Limits
+
 This tests sequential ownership of a fixed set of in-memory identities.
-It does not establish concurrent pool safety, real connection cleanup,
-throughput, or exhaustive fault coverage.
+It does not test concurrent use, real connection cleanup, throughput, or
+faults other than one failed acquire and one failed initialize at a time.

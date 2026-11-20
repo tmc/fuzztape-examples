@@ -23,23 +23,34 @@ the example cannot recover the actual progress of a misbehaving endpoint.
 The machine has five operations:
 
 - `append` draws up to 65 bytes, including one length that must be rejected.
-- `flush` consumes an armed write fault if present, or chooses full progress,
-  short progress with or without error, zero progress without error, or full
-  progress with error. A later `flush` is the retry.
-- `read` consumes an armed read fault if present, or chooses a chunk size of
-  1–8 bytes and a fault offset of 0–3 `Read` calls inside `reader.read()`'s
-  loop: ordinary reads, zero progress, `(0, err)`, `(n > 0, err)`, or
-  `(n > 0, io.EOF)` (including frame completion alongside `io.EOF`).
+  It is a `fuzztape.NewRecordedOp`, so `Machine.Exec` reports the message,
+  as in `append("A")`.
+- `flush` consumes an armed `fail_write` error if present. Otherwise it draws
+  a limit of 0–66 bytes and one of three outcomes for its single `Write`:
+  the whole queue; a partial write injected with
+  `faults.ReadWriter.ShortWrite` that returns `io.ErrClosedPipe` or
+  `io.ErrShortWrite` (a limit past the queue makes it a whole write with a
+  trailing error); or an endpoint that accepts the limit and returns a nil
+  error, which breaks the `io.Writer` contract and covers `(0, nil)`. A
+  later `flush` is the retry.
+- `read` consumes an armed `fail_read` error if present, or chooses a chunk
+  size of 1–8 bytes and a fault offset of 0–3 `Read` calls inside
+  `reader.read()`'s loop: ordinary reads, zero progress, `(0, err)`,
+  `(n > 0, err)`, or `(n > 0, io.EOF)` (including frame completion alongside
+  `io.EOF`).
 - `fail_write` (`faults.FailWriteOp`) arms a one-shot write error on
   `faults.ReadWriter` when pending bytes are queued.
 - `fail_read` (`faults.FailReadOp`) arms a one-shot read error on
   `faults.ReadWriter`.
 
-`fuzztape/faults.ReadWriter` supplies first-class one-shot read and write error
-ops. Its v0.2.0 API does not supply partial byte counts or mid-loop `(n, err)`
-faults, so a scripted endpoint supplies those. Fault choices come from the
-operation's tape before I/O begins; the number of internal read calls does not
-change tape decoding.
+`fuzztape/faults.ReadWriter` supplies every fault that keeps the `io.Writer`
+contract: one-shot errors, and since v0.3.0 short writes that put a prefix
+on the wire and return an error. It cannot return a short count with a nil
+error, since `ShortWrite` turns that into `io.ErrShortWrite`, and its reads
+can fail only with `(0, err)` on the next call. A scripted endpoint under
+`faults.ReadWriter` supplies those cases: `(n, nil)` writes and the mid-loop
+read faults. Fault choices come from the operation's tape before I/O begins;
+the number of internal read calls does not change tape decoding.
 
 The reference independently encodes accepted messages and predicts the
 delivered byte count from each requested write. After every operation, the
@@ -47,19 +58,50 @@ wire must equal the delivered prefix and the queue must equal the remaining
 suffix. Read expectations use the original messages and their boundaries,
 independent of the reader's frame parser. The checks also compare read offsets,
 retained partial bytes, and slice aliasing (returned messages are mutated after
-comparison and checked across later reads).
+comparison and checked across later reads). Failure messages name the last
+operation and the outcome it drew, such as
+`flush(short_write 1, io: read/write on closed pipe)`.
 
-`TestShortWriteRegression` replays a constructed 36-byte tape: append `"A"`,
-write one byte with an error, retry, and decode `"A"`. It checks the operation
-trace and progress counts. The textual seed is retained under
-`testdata/fuzz/FuzzFramedStream/short-write`.
+`TestShortWriteRegression` runs a constructed 38-byte tape with
+`Machine.Exec`: `append("A")`, a flush that `ShortWrite` tears after one
+header byte with `io.ErrClosedPipe`, a flush that retries the 2-byte suffix,
+and a read that decodes `"A"`. It checks the calls, the progress counts, the
+wire, and that `Machine.Splits` ends at the end of the input, so no
+operation decoded from zeros past the end. The tape is retained as
+`testdata/fuzz/FuzzFramedStream/short-write`; the test requires the file and
+the commented `shortWriteTape` literal to match. It replaces the v0.2.0 tape,
+whose short write came from the scripted endpoint. To change it, edit the
+literal and write the file in Go's corpus format,
+`"go test fuzz v1\n[]byte(%q)\n"`.
 
 `TestShortWriteCanary` runs the planted bug (discard the whole queue after a
-positive short write) in isolated `t.TempDir()` subprocesses: `replay` verifies
-the exact diagnostic and two-operation trace on the retained tape, and
-`discover` runs `Machine.Run` with `Name: ""` and a pinned seed to prove
-organic discovery and shrinking without writing to the corpus. Normal tests and
-fuzzing use the fixed implementation.
+positive short write) two ways. `replay` executes the seed with
+`Machine.Exec` and requires `append("A"), flush` with this failure in the
+`Check` phase:
+
+```text
+byte conservation violated after flush(short_write 1, io: read/write on closed pipe): wire=00 pending=, want wire=00 pending=0141
+```
+
+`discover` runs `Machine.Run` in a subprocess in an empty `t.TempDir()`,
+with `Name: ""` so nothing is saved, and `-fuzztape.seed=1`. It takes the
+shrunk input from the child's log, runs it again with `Machine.Exec` in the
+parent, and requires an `append, flush` sequence whose flush fails either its
+error check or byte conservation, and that the child wrote no files. With
+fuzztape v0.3.0 the parent logs:
+
+```text
+mutant discovered and shrunk to 102 bytes:
+	append("\x00\x00\x00\x00\x00\x00\x00\x00"... (64 bytes))
+	flush
+apply after op 1: flush error after flush(endpoint 17, nil): got <nil>, want short write
+```
+
+The endpoint accepted 17 of 66 bytes with a nil error. The mutant then
+dropped the rest and reported success. For seed 1, shrinking did not reduce the message
+below 64 bytes. The child's `op sequence` log shows the unshrunk input, so the
+parent's `Exec` output is the one to read. Normal tests and fuzzing use the
+fixed implementation.
 
 Run from the module root:
 
@@ -70,10 +112,12 @@ go test -count=1 -run '^Test(ShortWrite(Regression|Canary)|FramedStreamCorpusAud
 go test -run '^$' -fuzz '^FuzzFramedStream$' -fuzztime=5s -parallel=1 ./framedstream
 ```
 
-`TestFramedStream` runs 300 `Machine.Run` cases plus the saved corpus, wraps
+`TestFramedStream` runs 1,000 `Machine.Run` cases plus the saved corpus, wraps
 the ops with `stats.Wrap`, and verifies that every op and key fault branch
-(`errPendingFull`, short writes, partial-read errors, complete-frame-with-error,
-and multi-`Read` loop faults) executed. Each input executes at most 32
+(`errPendingFull`, short writes, whole writes with a trailing error,
+partial-read errors, complete-frame-with-error, and multi-`Read` loop faults)
+executed. `TestFaultShortWriteRetry` checks flush and retry under each
+`faults.ReadWriter.ShortWrite` shape directly. Each input executes at most 32
 operations.
 
 This is a sequential in-memory example. It does not test concurrent calls,

@@ -26,19 +26,19 @@ type faultCounts struct {
 // A faultVolume wraps a MemVolume with one-shot fault injection across
 // writes, short writes, reads (both start-of-segment and mid-record),
 // syncs, segment creation (Append), and truncation (Truncate).
+//
+// Writes and reads go through a faults.ReadWriter. The control
+// operations — Sync, Append, Truncate — and the mid-record read, which
+// needs to deliver some bytes before failing, are armed by hand.
 type faultVolume struct {
 	*walstore.MemVolume
 
-	rw  faults.ReadWriter // armed by faults.FailWriteOp / faults.FailReadOp
-	seg walstore.Segment  // segment rw.Write writes to
-	rd  io.Reader         // reader rw.Read reads from
-
-	// short arms the next write to write only shortN bytes of the
-	// record and report shortErr, which faults.ReadWriter cannot
-	// express: its writes are all or nothing.
-	short    bool
-	shortN   int
-	shortErr error
+	// rw is armed by the faults package's ops: a failed write, a
+	// short write that leaves part of the record on the segment, or
+	// a failed read.
+	rw  faults.ReadWriter
+	seg walstore.Segment // segment rw.Write writes to
+	rd  io.Reader        // reader rw.Read reads from
 
 	// midRead arms a read error after delivering midReadAfter bytes in
 	// a short chunk so that bufio.NewReader refills mid-record, landing
@@ -80,7 +80,6 @@ func (v *faultVolume) clearFired() {
 }
 
 func (v *faultVolume) clearArmed() {
-	v.short = false
 	v.midReadErr = nil
 	v.syncErr = nil
 	v.appendErr = nil
@@ -151,18 +150,6 @@ type faultSegment struct {
 
 func (s *faultSegment) Write(p []byte) (int, error) {
 	s.vol.seg = s.Segment
-	if s.vol.short {
-		s.vol.short = false
-		s.vol.writeFaultFired = true
-		if s.vol.counts != nil {
-			s.vol.counts.writeErrs++
-		}
-		n := min(s.vol.shortN, len(p))
-		if _, err := s.Segment.Write(p[:n]); err != nil {
-			return 0, err
-		}
-		return n, s.vol.shortErr
-	}
 	n, err := s.vol.rw.Write(p)
 	if err != nil {
 		s.vol.writeFaultFired = true
@@ -225,20 +212,6 @@ func (r faultReader) Read(p []byte) (int, error) {
 }
 
 func (r faultReader) Close() error { return r.rc.Close() }
-
-// shortWriteOp arms the next segment write to write 1 to max-1 bytes
-// of the record and report an error: the fault that leaves a partial
-// record in the middle of the log.
-func shortWriteOp(name string, max int) fuzztape.Op[faultPair] {
-	errs := []error{io.ErrShortWrite, errors.New("simulated partial disk write")}
-	return fuzztape.Op[faultPair]{
-		Name: name,
-		Apply: func(t *fuzztape.T, p faultPair) {
-			v := p.SUT.vol
-			v.short, v.shortN, v.shortErr = true, 1+t.IntN(max-1), fuzztape.Pick(t.Tape, errs)
-		},
-	}
-}
 
 // midReadOp arms a transient read error after 1..max bytes have been
 // returned, forcing bufio.Reader to refill mid-record so errors land
@@ -409,7 +382,11 @@ func faultMachineWithCounts(counts *faultCounts) fuzztape.Machine[faultPair] {
 				return &p.SUT.vol.rw
 			}, errors.New("simulated disk read error"), errors.New("simulated network read error")),
 			midReadOp("mid_read", 12),
-			shortWriteOp("short_write", 8),
+			// A record is at least 8 bytes, so a prefix of 0 to 7
+			// always leaves it incomplete.
+			faults.ShortWriteOp("short_write", func(p faultPair) *faults.ReadWriter {
+				return &p.SUT.vol.rw
+			}, 7, io.ErrShortWrite, errors.New("simulated partial disk write")),
 			failSyncOp("fail_sync"),
 			failAppendOp("fail_append"),
 			failTruncateOp("fail_truncate"),

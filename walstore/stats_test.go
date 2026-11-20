@@ -1,8 +1,7 @@
 package walstore_test
 
 import (
-	"strconv"
-	"strings"
+	"math/rand/v2"
 	"testing"
 
 	"github.com/tmc/fuzztape"
@@ -10,9 +9,8 @@ import (
 )
 
 // TestStatsOpFrequency asserts that storeMachine's ops all reach the
-// store, that OpOver-based delete_live applies without rejections, and
-// that the random cases genuinely exercise multi-segment rollover and
-// non-empty crash cuts.
+// store, and that the random cases genuinely exercise multi-segment
+// rollover and non-empty crash cuts.
 func TestStatsOpFrequency(t *testing.T) {
 	var rollovers, nonEmptyCuts int
 
@@ -51,13 +49,6 @@ func TestStatsOpFrequency(t *testing.T) {
 	}
 	report.Log(t)
 
-	applied, rejected := counts(t, report, "delete_live")
-	if applied == 0 {
-		t.Errorf("delete_live never applied in 2000 cases")
-	}
-	if rejected != 0 {
-		t.Errorf("delete_live rejected %d times; OpOver should avoid rejections", rejected)
-	}
 	t.Logf("rollovers=%d non_empty_crash_cuts=%d", rollovers, nonEmptyCuts)
 	if rollovers == 0 {
 		t.Errorf("multi-segment rollover never occurred in 2000 cases")
@@ -103,22 +94,27 @@ func TestStatsFaultMachine(t *testing.T) {
 	}
 }
 
-// counts pulls one op's applied and rejected counts out of a report.
-func counts(t *testing.T, r *stats.Report, name string) (applied, rejected int) {
-	t.Helper()
-	for _, f := range strings.Fields(r.String()) {
-		got, nums, ok := strings.Cut(f, ":")
-		if !ok || got != name {
-			continue
+// TestStoreNeverRejects replays random inputs through Machine.Exec
+// and checks every record's outcome: no op of storeMachine rejects,
+// and delete_live, whose When gate hides it while no key is live, is
+// still selected and applied.
+func TestStoreNeverRejects(t *testing.T) {
+	rng := rand.NewChaCha8([32]byte{})
+	applied := make(map[string]int)
+	for range 2000 {
+		data := make([]byte, 16+int(rng.Uint64()%496))
+		rng.Read(data)
+		for _, r := range storeMachine.Exec(data).Records {
+			switch r.Outcome {
+			case fuzztape.Applied:
+				applied[r.Name]++
+			case fuzztape.Rejected:
+				t.Fatalf("%s rejected (%s) in input %q", r.Name, r.Reason, data)
+			}
 		}
-		a, rj, ok := strings.Cut(nums, "/")
-		if !ok {
-			break
-		}
-		applied, _ = strconv.Atoi(a)
-		rejected, _ = strconv.Atoi(rj)
-		return applied, rejected
 	}
-	t.Fatalf("no counts for op %q in %q", name, r.String())
-	return 0, 0
+	t.Logf("applied: %v", applied)
+	if applied["delete_live"] == 0 {
+		t.Error("delete_live never applied in 2000 inputs")
+	}
 }

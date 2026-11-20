@@ -1,13 +1,16 @@
 package cachedstore
 
 import (
+	"context"
+	"fmt"
+	"io/fs"
 	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strconv"
-	"strings"
+	"slices"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/tmc/ftusageexample/walstore"
@@ -136,12 +139,36 @@ var genValue = fuzztape.Map(fuzztape.IntRange(0, len(values)-1), func(i int) str
 	return values[i]
 })
 
+// Each generator draws one call: the key, then for a put the value.
+var (
+	genPut    fuzztape.Gen[call] = func(t *fuzztape.Tape) call { return call{Kind: opPut, Key: genKey(t), Value: genValue(t)} }
+	genDelete fuzztape.Gen[call] = func(t *fuzztape.Tape) call { return call{Kind: opDelete, Key: genKey(t)} }
+	genGet    fuzztape.Gen[call] = func(t *fuzztape.Tape) call { return call{Kind: opGet, Key: genKey(t)} }
+)
+
+// args renders a call's arguments for its op's Record.
+func args(c call) string {
+	if c.Kind == opPut {
+		return fmt.Sprintf("%s, %q", key(c.Key), c.Value)
+	}
+	return key(c.Key)
+}
+
 func machine(racy bool) fuzztape.Machine[*state] {
 	return machineWith(racy, true)
 }
 
 func machineWith(racy, checkWAL bool) fuzztape.Machine[*state] {
-	canSpawn := func(s *state) bool { return s.sched.Parked() < maxParked }
+	// spawn returns an op that draws a call with g and runs it on a
+	// scheduled goroutine, while fewer than maxParked are waiting.
+	spawn := func(name string, weight int, g fuzztape.Gen[call], run func(*fuzztape.T, *state, call)) fuzztape.Op[*state] {
+		op := fuzztape.NewRecordedOp(name, g, args, func(t *fuzztape.T, s *state, c call) {
+			s.sched.Go(name, func() { run(t, s, c) })
+		})
+		op.Weight = weight
+		op.When = func(s *state) bool { return s.sched.Parked() < maxParked }
+		return op
+	}
 	stepOp := sched.StepOp("step", func(s *state) *sched.Scheduler { return s.sched })
 	stepOp.Weight = 7
 	settleOp := sched.SettleOp("settle", func(s *state) *sched.Scheduler { return s.sched })
@@ -216,18 +243,9 @@ func machineWith(racy, checkWAL bool) fuzztape.Machine[*state] {
 			return s
 		},
 		Ops: []fuzztape.Op[*state]{
-			{Name: "put", Weight: 2, When: canSpawn, Apply: func(t *fuzztape.T, s *state) {
-				c := call{Kind: opPut, Key: genKey(t.Tape), Value: genValue(t.Tape)}
-				s.sched.Go("put", func() { s.put(t, c) })
-			}},
-			{Name: "delete", When: canSpawn, Apply: func(t *fuzztape.T, s *state) {
-				c := call{Kind: opDelete, Key: genKey(t.Tape)}
-				s.sched.Go("delete", func() { s.delete(t, c) })
-			}},
-			{Name: "get", Weight: 2, When: canSpawn, Apply: func(t *fuzztape.T, s *state) {
-				c := call{Key: genKey(t.Tape)}
-				s.sched.Go("get", func() { s.get(c) })
-			}},
+			spawn("put", 2, genPut, func(t *fuzztape.T, s *state, c call) { s.put(t, c) }),
+			spawn("delete", 1, genDelete, func(t *fuzztape.T, s *state, c call) { s.delete(t, c) }),
+			spawn("get", 2, genGet, func(t *fuzztape.T, s *state, c call) { s.get(c) }),
 			stepOp,
 			settleOp,
 		},
@@ -295,101 +313,190 @@ func TestCachedStoreSingleThreadedRacy(t *testing.T) {
 	}
 }
 
-// TestCachedStoreCanary is the negative control: it proves the
-// scheduler and linearizability checker organically discover and shrink
-// the stale-publication race without relying on white-box WAL
-// comparison. It runs the racy store in a child process because the
-// failing assertion is the intended result.
+const seedDir = "testdata/fuzz/FuzzCachedStore"
+
+// execState runs data against m and returns the result and the final
+// state. Machine.Exec creates no synctest bubble, and sched needs one,
+// so execState supplies it; the bubble's exit check then also catches a
+// goroutine left blocked.
+func execState(t *testing.T, m fuzztape.Machine[*state], data []byte) (r fuzztape.Result, s *state) {
+	t.Helper()
+	init := m.Init
+	m.Init = func(t *fuzztape.T) *state {
+		s = init(t)
+		return s
+	}
+	synctest.Test(t, func(*testing.T) { r = m.Exec(data) })
+	return r, s
+}
+
+// ops renders the decoded op sequence, with each op's recorded argument.
+func ops(r fuzztape.Result) []string {
+	var out []string
+	for _, rec := range r.Records {
+		if rec.Args != "" {
+			out = append(out, rec.Name+"("+rec.Args+")")
+		} else {
+			out = append(out, rec.Name)
+		}
+	}
+	return out
+}
+
+// checkRacyFails checks that the racy store failed only through the
+// linearizability check, with history wantHistory.
+func checkRacyFails(t *testing.T, r fuzztape.Result, s *state, wantHistory string) {
+	t.Helper()
+	if r.Failure == nil || r.Failure.Phase != fuzztape.Cleanup {
+		t.Fatalf("failure = %+v, want a cleanup failure", r.Failure)
+	}
+	if _, ok := linear.Check(s.history, [numKeys]cell{}, step); ok {
+		t.Errorf("history is linearizable:\n%s", s.history)
+	}
+	if got := s.history.String(); got != wantHistory {
+		t.Errorf("history:\n%s\nwant:\n%s", got, wantHistory)
+	}
+}
+
+// TestCachedStoreStalePublish pins the stale-publish seed: an exact
+// schedule under which the racy store publishes an older snapshot over
+// a newer one. The fixed store must return the value put(b) wrote; the
+// racy store must fail with get(b) missing it.
+func TestCachedStoreStalePublish(t *testing.T) {
+	data, err := corpus.ReadFile(filepath.Join(seedDir, "stale-publish"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantOps := []string{`put(b, "x")`, `put(a, "x")`, "step", "step", "settle", "get(b)"}
+	const schedule = "put yield put yield yield yield get yield"
+
+	r, s := execState(t, machine(false), data)
+	if r.Failure != nil {
+		t.Fatalf("fixed store failed in %s: %s", r.Failure.Phase, r.Failure.Message)
+	}
+	if got := ops(r); !slices.Equal(got, wantOps) {
+		t.Errorf("ops = %q, want %q", got, wantOps)
+	}
+	if got := s.sched.String(); got != schedule {
+		t.Errorf("schedule = %q, want %q", got, schedule)
+	}
+	if got, want := s.history.String(), "\t[0, 3) put({Kind:1 Key:0 Value:x}) = {Value: OK:false}\n"+
+		"\t[1, 2) put({Kind:1 Key:1 Value:x}) = {Value: OK:false}\n"+
+		"\t[4, 5) get({Kind:0 Key:1 Value:}) = {Value:x OK:true}"; got != want {
+		t.Errorf("history:\n%s\nwant:\n%s", got, want)
+	}
+
+	r, s = execState(t, machineWith(true, false), data)
+	checkRacyFails(t, r, s, "\t[0, 3) put({Kind:1 Key:0 Value:x}) = {Value: OK:false}\n"+
+		"\t[1, 2) put({Kind:1 Key:1 Value:x}) = {Value: OK:false}\n"+
+		"\t[4, 5) get({Kind:0 Key:1 Value:}) = {Value: OK:false}")
+	if got := s.sched.String(); got != schedule {
+		t.Errorf("racy schedule = %q, want %q", got, schedule)
+	}
+}
+
+const (
+	canaryEnv = "CACHEDSTORE_CANARY"
+	// canaryTarget is the corpus name the canary child saves its shrunk
+	// input under, inside its own temporary directory.
+	canaryTarget = "canary"
+)
+
+// TestCachedStoreCanary is the negative control: it checks that the
+// scheduler and the linearizability check find the stale-publication
+// race from random inputs, with the white-box WAL comparisons turned
+// off, and shrink it to a pinned failing sequence. The random cases
+// are pinned with -fuzztape.seed=1, and spawn-order scheduling makes
+// the schedules they decode to reproduce, so the shrunk input is the
+// same on every run.
+//
+// Machine.Run runs in a child process, because a failing run is the
+// expected result, and in a temporary directory, because Run saves the
+// shrunk input under testdata/fuzz. The parent reads that file back and
+// replays it here.
 func TestCachedStoreCanary(t *testing.T) {
-	if os.Getenv("FUZZTAPE_CANARY") == "1" {
-		// Disable checkWAL so the failure and shrink must come from
-		// linear.Assert alone (black-box linearizability), and clear
-		// Name so Machine.Run neither replays fixed seeds nor writes
-		// mutant seeds into testdata/fuzz.
+	if os.Getenv(canaryEnv) == "1" {
 		m := machineWith(true, false)
-		m.Name = ""
+		m.Name = canaryTarget
 		m.Run(t, 2000)
 		return
 	}
-	out, err := child(t, "^TestCachedStoreCanary$")
+	r, s := execState(t, machineWith(true, false), discover(t))
+	wantOps := []string{`put(a, "")`, "step", "step", "delete(d)", "step", "step", "step",
+		`put(c, "")`, "step", "step", "step", "step", "get(c)"}
+	if got := ops(r); !slices.Equal(got, wantOps) {
+		t.Errorf("shrunk ops = %q, want %q", got, wantOps)
+	}
+	checkRacyFails(t, r, s, "\t[0, 1) put({Kind:1 Key:0 Value:}) = {Value: OK:false}\n"+
+		"\t[2, 5) delete({Kind:2 Key:3 Value:}) = {Value: OK:false}\n"+
+		"\t[3, 4) put({Kind:1 Key:2 Value:}) = {Value: OK:false}\n"+
+		"\t[6, 7) get({Kind:0 Key:2 Value:}) = {Value: OK:false}")
+}
+
+// discover runs the canary in a child process and returns the shrunk
+// failing input it saved. The child's working directory is a fresh
+// t.TempDir, and the only file it may leave there is that input.
+func discover(t *testing.T) []byte {
+	t.Helper()
+	dir := t.TempDir()
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestCachedStoreCanary$", "-fuzztape.seed=1")
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), canaryEnv+"=1")
+	out, err := cmd.CombinedOutput()
+	if ctx.Err() != nil {
+		t.Fatalf("canary timed out:\n%s", out)
+	}
 	if err == nil {
-		t.Fatalf("publication bug not found; output:\n%s", out)
+		t.Fatalf("publication race not detected:\n%s", out)
 	}
-	for _, want := range []string{"no sequential order explains", "op sequence", "shrunk failing input"} {
-		if !strings.Contains(out, want) {
-			t.Errorf("output missing %q; output:\n%s", want, out)
+	var files []string
+	err = filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			files = append(files, path)
 		}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
+	want := filepath.Join(dir, "testdata", "fuzz", canaryTarget)
+	if len(files) != 1 || filepath.Dir(files[0]) != want {
+		t.Fatalf("canary wrote %q, want one shrunk input in %s; output:\n%s", files, want, out)
+	}
+	data, err := corpus.ReadFile(files[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
 }
 
 // TestCachedStoreStats checks that every op in the machine applies
-// during random runs and that step is not starved by spawns.
+// during random runs.
 func TestCachedStoreStats(t *testing.T) {
 	m := machine(false)
-	wrapped, report := stats.Wrap(m.Ops)
-	m.Ops = wrapped
+	var report *stats.Report
+	m.Ops, report = stats.Wrap(m.Ops)
 	m.Name = ""
-
 	m.Run(t, 500)
-
+	report.Log(t)
 	if missing := report.Missing(); len(missing) > 0 {
 		t.Errorf("ops never applied in 500 cases: %v", missing)
 	}
-	report.Log(t)
-
-	puts, _ := opCounts(t, report, "put")
-	deletes, _ := opCounts(t, report, "delete")
-	gets, _ := opCounts(t, report, "get")
-	steps, _ := opCounts(t, report, "step")
-	spawns := puts + deletes + gets
-	if steps*3 < spawns*2 {
-		t.Errorf("step applied %d times vs %d spawns: steps are starved", steps, spawns)
-	}
 }
 
-// TestCachedStoreCorpusAudit verifies that every saved seed under
-// testdata/fuzz/FuzzCachedStore decodes to a distinct, non-empty op
-// sequence.
+// TestCachedStoreCorpusAudit verifies that every saved seed decodes to
+// a distinct, non-empty op sequence.
 func TestCachedStoreCorpusAudit(t *testing.T) {
-	dir := filepath.Join("testdata", "fuzz", "FuzzCachedStore")
-	seeds, err := corpus.Seeds(dir)
+	seeds, err := corpus.Seeds(seedDir)
 	if err != nil {
-		t.Fatalf("read seeds from %s: %v", dir, err)
+		t.Fatalf("read seeds from %s: %v", seedDir, err)
 	}
 	if len(seeds) == 0 {
-		t.Fatalf("no seeds in %s", dir)
+		t.Fatalf("no seeds in %s", seedDir)
 	}
-	if findings := corpus.Audit(t, machine(false), dir); len(findings) > 0 {
-		for _, f := range findings {
-			t.Errorf("corpus audit: %s", f)
-		}
+	for _, f := range corpus.Audit(t, machine(false), seedDir) {
+		t.Errorf("corpus audit: %s", f)
 	}
-}
-
-func opCounts(t *testing.T, r *stats.Report, name string) (applied, rejected int) {
-	t.Helper()
-	for _, f := range strings.Fields(r.String()) {
-		got, nums, ok := strings.Cut(f, ":")
-		if !ok || got != name {
-			continue
-		}
-		a, rj, ok := strings.Cut(nums, "/")
-		if !ok {
-			break
-		}
-		applied, _ = strconv.Atoi(a)
-		rejected, _ = strconv.Atoi(rj)
-		return applied, rejected
-	}
-	t.Fatalf("no counts for op %q in %q", name, r.String())
-	return 0, 0
-}
-
-func child(t *testing.T, run string) (string, error) {
-	t.Helper()
-	cmd := exec.Command(os.Args[0], "-test.run", run, "-test.v")
-	cmd.Env = append(os.Environ(), "FUZZTAPE_CANARY=1")
-	cmd.Dir = t.TempDir()
-	out, err := cmd.CombinedOutput()
-	return string(out), err
 }

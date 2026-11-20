@@ -18,36 +18,72 @@ that both agree on every key's presence and value, that `pending` holds no due
 or past expirations, and that `len(entries)` matches the number of live keys. An
 older expiration must not remove a replacement whose deadline has not arrived.
 
+Every operation is built with `fuzztape.NewRecordedOp`, so `Machine.Exec`
+reports each call with its drawn arguments, such as `put("a", "x", 2)`, and
+the tests compare those calls rather than bare op names.
+
 The fixed cache deletes an entry only if the expiration event still refers to
 that entry. The deliberately faulty variant skips this identity check and
 deletes whichever entry currently has the same key. An old event can therefore
 remove a refreshed value. The constructed regression tape is retained in
-[`testdata/fuzz/FuzzCache/refresh`](testdata/fuzz/FuzzCache/refresh). Its first
-four operations reproduce the mistake:
+[`testdata/fuzz/FuzzCache/refresh`](testdata/fuzz/FuzzCache/refresh). It is 94
+bytes and decodes to 12 whole operations ending at clock 4:
 
-| Clock | Operation | Expected state of `a` |
+| Clock | Operation | Expected state |
 | --- | --- | --- |
-| 0 | `put("a", "x", 2)` | `x`, expiring at 2 |
-| 1 | `advance(1)` | `x`, expiring at 2 |
-| 1 | `update("a", "y", 3)` | `y`, expiring at 4 |
-| 2 | `advance(1)` | `y`, expiring at 4 |
+| 0 | `put("a", "x", 2)` | `a` = `x`, expiring at 2 |
+| 1 | `advance(1)` | `a` = `x`, expiring at 2 |
+| 1 | `update("a", "y", 3)` | `a` = `y`, expiring at 4 |
+| 2 | `advance(1)` | `a` = `y`; the old expiration fires |
+| 2 | `get("a")` | `y` |
+| 3 | `advance(1)` | `a` = `y` |
+| 3 | `get("a")` | `y` |
+| 4 | `advance(1)` | `a` expires at its new deadline |
+| 4 | `get("a")` | absent |
+| 4 | `put("b", "z", 2)` | `b` = `z`, expiring at 6 |
+| 4 | `delete("b")` | `b` absent |
+| 4 | `get("b")` | absent |
 
-The rest of the tape checks reads before and at the new deadline and exercises
-delete. `TestCacheRefreshReplay` requires all 12 operations and a final clock
-of 4. `TestCacheCanary` runs the faulty variant in isolated `t.TempDir()`
-subprocesses: `replay` checks the exact four-operation trace and mismatch
-diagnostic on the retained seed, and `discover` runs `Machine.Run` with
-`Name: ""` and a pinned seed to prove organic discovery and shrinking without
-writing to the corpus.
+`TestCacheRefreshReplay` runs the fixed cache on the seed with `Machine.Exec`
+and requires exactly these calls, the value of `a` and `b` after each one, and
+a `Machine.Splits` terminal offset at the end of the input, which shows that
+no operation decoded from zeros past the end. The seed's byte values decode
+the same way under v0.2.0 and v0.3.0.
+
+`TestCacheCanary` runs the faulty variant two ways. `replay` executes the
+seed with `Machine.Exec` and requires the failure in the `Check` phase after
+the fourth call, with this message:
 
 ```text
 cache mismatch after advance(1) at now=2 key="a": got ("", false), want ("y", true)
 ```
 
+`discover` runs `Machine.Run` in a subprocess in an empty `t.TempDir()`, with
+`Name: ""` so nothing is saved, and `-fuzztape.seed=1`. It takes the shrunk
+input from the child's log, runs it again with `Machine.Exec` in the parent,
+and requires a `put, put, advance` sequence failing the oracle after the
+advance. It also requires that the child wrote no files. With fuzztape v0.3.0
+the parent logs:
+
+```text
+mutant discovered and shrunk to 89 bytes:
+	put("b", "", 4)
+	put("b", "", 6)
+	advance(5)
+check after op 2: cache mismatch after advance(5) at now=5 key="b": got ("", false), want ("", true)
+```
+
+The second `put` replaces `b` with a deadline of 6; the first one's expiration
+at 4 then removes it. The canary checks the operation names, the phase, and
+the start of the message, not the arguments, which depend on how far
+shrinking gets. The shrinker does not trim the 7 bytes after the last
+operation, and the child's `op sequence` log shows the 12 operations of the
+unshrunk input, so the parent's `Exec` output is the one to read.
+
 `TestCache`, `TestCacheRefreshReplay`, `TestCacheCorpusAudit`, and `FuzzCache`
 use the fixed variant. `TestCache` wraps the operations with `stats.Wrap` and
 asserts every operation executed, including live-key updates and empty-string
-values.
+values. `TestCacheCorpusAudit` runs `corpus.Audit` over the seed directory.
 
 From the repository root:
 

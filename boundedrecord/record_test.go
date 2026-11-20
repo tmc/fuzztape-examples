@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"runtime"
 	"testing"
 	"testing/iotest"
 )
@@ -162,4 +163,46 @@ func TestReadStream(t *testing.T) {
 	if !bytes.Equal(got, []byte{0xaa}) {
 		t.Fatalf("trailing bytes: got %x, want aa", got)
 	}
+}
+
+// TestReadOversizedAllocation checks that Read rejects an oversized length
+// without allocating its payload, at every length from 257 up. budget.Alloc
+// in the machine cannot: its ceiling grows with the tape, so an oversized
+// payload of a few kilobytes fits under it. Averaging over many calls
+// keeps allocations by other goroutines from tipping the comparison, and
+// the mutant rows show the measurement sees the planted bug.
+func TestReadOversizedAllocation(t *testing.T) {
+	for _, n := range []int{maxPayload + 1, 300, 4096, 16384, 65535} {
+		header := binary.BigEndian.AppendUint16(nil, uint16(n))
+		for _, lateCheck := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%d/lateCheck=%v", n, lateCheck), func(t *testing.T) {
+				var r bytes.Reader
+				got := allocBytes(func() {
+					r.Reset(header)
+					if _, err := read(&r, lateCheck); !errors.Is(err, errTooLarge) {
+						t.Fatalf("read: got error %v, want %v", err, errTooLarge)
+					}
+				})
+				switch {
+				case !lateCheck && got >= float64(n):
+					t.Errorf("read allocated %.0f bytes per call, want fewer than %d", got, n)
+				case lateCheck && got < float64(n):
+					t.Errorf("mutant allocated %.0f bytes per call, want at least %d", got, n)
+				}
+			})
+		}
+	}
+}
+
+// allocBytes returns the mean bytes allocated by a call to f.
+func allocBytes(f func()) float64 {
+	const runs = 1000
+	f()
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	for range runs {
+		f()
+	}
+	runtime.ReadMemStats(&after)
+	return float64(after.TotalAlloc-before.TotalAlloc) / runs
 }

@@ -3,6 +3,7 @@ package walstore
 import (
 	"encoding/binary"
 	"errors"
+	"fmt"
 	"io"
 	"maps"
 	"math"
@@ -172,7 +173,7 @@ func (t *trackingReader) Close() error { return t.er.Close() }
 func TestOpenTransientReadErrorDoesNotTruncate(t *testing.T) {
 	transient := errors.New("simulated transient read error")
 	for _, after := range []int{0, 1, 2, 3, 5, 10} {
-		t.Run("after_"+string(rune('0'+after/10))+string(rune('0'+after%10)), func(t *testing.T) {
+		t.Run(fmt.Sprintf("after_%d", after), func(t *testing.T) {
 			vol := new(MemVolume)
 			opts := &Options{SegmentSize: 1 << 20}
 			s, err := Open(vol, opts)

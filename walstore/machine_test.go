@@ -133,13 +133,31 @@ type storeUnderTest struct {
 	lastCut int64
 }
 
-// reopen replaces the store with one opened afresh on the same
-// volume, which is the only way to observe what the log actually
-// holds.
-func (s *storeUnderTest) reopen(t *fuzztape.T) {
+// newStoreUnderTest opens a store on an empty volume, with a segment
+// size drawn from the tape. A small segment size reaches the rollover
+// boundary in a handful of operations instead of a million.
+func newStoreUnderTest(t *fuzztape.T) *storeUnderTest {
+	s := &storeUnderTest{
+		vol:  new(walstore.MemVolume),
+		opts: walstore.Options{SegmentSize: int64(fuzztape.IntRange(8, 48)(t.Tape))},
+	}
 	store, err := walstore.Open(s.vol, &s.opts)
 	if err != nil {
-		t.Fatalf("reopen: %v", err)
+		t.Fatalf("open: %v", err)
+	}
+	s.store = store
+	t.Cleanup(func() { s.store.Close() })
+	return s
+}
+
+// reopen replaces the store with one opened afresh on the same
+// volume, which is the only way to observe what the log actually
+// holds. The event names what happened to the old store, a close or a
+// crash, so that a failure to open says which one it followed.
+func (s *storeUnderTest) reopen(t *fuzztape.T, event string) {
+	store, err := walstore.Open(s.vol, &s.opts)
+	if err != nil {
+		t.Fatalf("open after %s: %v", event, err)
 	}
 	s.store = store
 }
@@ -157,21 +175,7 @@ var storeMachine = fuzztape.Machine[pair]{
 	// the fuzztape.T, which the bubble runs before its exit check.
 	Bubble: true,
 	Init: model.Init(
-		func(t *fuzztape.T) *storeUnderTest {
-			// A small segment size reaches the rollover boundary in a
-			// handful of operations instead of a million.
-			s := &storeUnderTest{
-				vol:  new(walstore.MemVolume),
-				opts: walstore.Options{SegmentSize: int64(fuzztape.IntRange(8, 48)(t.Tape))},
-			}
-			store, err := walstore.Open(s.vol, &s.opts)
-			if err != nil {
-				t.Fatalf("open: %v", err)
-			}
-			s.store = store
-			t.Cleanup(func() { s.store.Close() })
-			return s
-		},
+		newStoreUnderTest,
 		func(t *fuzztape.T) *logModel { return newLogModel() },
 	),
 	Ops: []fuzztape.Op[pair]{
@@ -197,7 +201,7 @@ var storeMachine = fuzztape.Machine[pair]{
 				if err := p.SUT.store.Close(); err != nil {
 					t.Fatalf("close: %v", err)
 				}
-				p.SUT.reopen(t)
+				p.SUT.reopen(t, "close")
 				p.Model.sync()
 			},
 		},
@@ -221,7 +225,7 @@ var storeMachine = fuzztape.Machine[pair]{
 			Name: "crash",
 			Apply: func(t *fuzztape.T, p pair) {
 				p.SUT.lastCut = crashVolume(t, p.SUT.vol)
-				p.SUT.reopen(t)
+				p.SUT.reopen(t, "crash")
 				p.Model.recover(t, p.SUT.store.Snapshot())
 			},
 		},

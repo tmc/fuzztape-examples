@@ -1,10 +1,11 @@
-// Package workqueue demonstrates linearizability testing of a bounded
-// concurrent FIFO using fuzztape's scheduler and sequential specification.
+// Package workqueue is a bounded concurrent FIFO, checked for
+// linearizability with fuzztape's sched and linear packages.
 //
-// The queue holds three integers. Enqueue reports whether an item fits;
-// dequeue returns the oldest item or reports an empty queue. Tests compare
-// completed concurrent histories with a small, comparable reference state.
-// A deterministic canary proves that the specification rejects a planted
-// newest-first ordering bug. The implementation types are kept private
-// because this package is a testing example.
+// The queue holds three integers. Enqueue reports whether an item fit;
+// dequeue returns the oldest item or reports an empty queue. The tests
+// compare completed concurrent histories with a small reference FIFO.
+// Two planted mutants serve as negative controls. One returns the
+// newest item. The other splits dequeue into two critical sections,
+// and fails only when calls interleave. The types are private because
+// the package exists to be tested.
 package workqueue

@@ -321,3 +321,42 @@ func TestFaultReadWriterRetry(t *testing.T) {
 		t.Fatalf("retry read = %x, %v, want hello and nil", msg, err)
 	}
 }
+
+func TestFaultShortWriteRetry(t *testing.T) {
+	errWrite := errors.New("write failed")
+	frame := []byte{0, 3, 'a', 'b', 'c'}
+	for _, tt := range []struct {
+		name string
+		n    int
+		err  error
+		want error
+	}{
+		{"torn header", 1, errWrite, errWrite},
+		{"torn body", 3, errWrite, errWrite},
+		{"short without error", 3, nil, io.ErrShortWrite},
+		{"nothing written", 0, nil, io.ErrShortWrite},
+		{"whole with trailing error", len(frame), errWrite, errWrite},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			var wire bytes.Buffer
+			fault := faults.ReadWriter{RW: &wire}
+			w := writer{dst: &fault}
+			if err := w.append([]byte("abc")); err != nil {
+				t.Fatal(err)
+			}
+			fault.ShortWrite(tt.n, tt.err)
+			if err := w.flush(); !errors.Is(err, tt.want) {
+				t.Fatalf("torn flush = %v, want %v", err, tt.want)
+			}
+			if !bytes.Equal(wire.Bytes(), frame[:tt.n]) || !bytes.Equal(w.pending, frame[tt.n:]) {
+				t.Fatalf("torn flush: wire = %x, pending = %x, want %x and %x", wire.Bytes(), w.pending, frame[:tt.n], frame[tt.n:])
+			}
+			if err := w.flush(); err != nil {
+				t.Fatalf("retry flush: %v", err)
+			}
+			if !bytes.Equal(wire.Bytes(), frame) {
+				t.Fatalf("after retry: wire = %x, want %x", wire.Bytes(), frame)
+			}
+		})
+	}
+}

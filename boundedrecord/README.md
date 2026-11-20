@@ -1,63 +1,142 @@
-# Bounded records
+# boundedrecord
+
+## Contract
 
 `Read(io.Reader)` consumes a two-byte big-endian length and its payload.
-Payloads from 0 through 256 bytes are accepted. The length check precedes
-allocation; oversized records stop after the header. An empty stream ends
-with `io.EOF`, while incomplete headers or bodies return
-`io.ErrUnexpectedEOF`. Errors wrap these values. Trailing bytes belong to
-the next record and remain unread.
+Payloads from 0 through 256 bytes are accepted. An oversized length is
+rejected with `errTooLarge` before its payload is allocated or read. An
+empty stream ends with `io.EOF`; an incomplete header or body returns
+`io.ErrUnexpectedEOF`. Errors wrap these values, the payload is nil on
+error, and bytes after a complete record stay unread.
 
-The fuzztape machine runs at most 24 operations per tape:
+## Model and oracle
 
-- `build`: replaces the frame with a valid record whose length is drawn from
-  `fuzztape.IntRange(0, 256)` and whose payload is synthesized from a 2-byte
-  pattern (`seed + i*step`), avoiding tape exhaustion on large payloads while
-  covering every length in `0..256`.
-- `mutate` (`When: len(frame) >= 2`): overwrites the frame's two-byte length
-  header with a value drawn from `fuzztape.IntRange(0, 65535)`.
-- `truncate` (`When: len(frame) > 0`): shortens the frame to a strict prefix.
-- `append_record` (`When: len(frame) <= 512`): appends another valid record
-  to exercise multi-record streams.
-- `decode`: reads consecutive records from the frame through a tape-selected
-  reader (`bytes.NewReader`, `iotest.OneByteReader`, `iotest.DataErrReader`,
-  or a mid-stream injected-error reader) and compares every record's payload,
-  error class, and byte consumption against an independent byte-slice
-  reference parser (`referenceAt`).
+`referenceAt` describes a record directly from the frame's bytes. It
+shares no length decoding, reader calls, or allocation with `Read`. The
+`decode` op reads consecutive records until one fails, and `Check`
+compares every record's payload, error, and, for readers that expose it,
+bytes consumed with the reference.
 
-`TestRecordMachine` wraps the ops with `stats.Wrap` and asserts that every op
-is exercised. All regression seeds (`length-order`, `truncation`,
-`multi-record`) live in `testdata/fuzz/FuzzRecord/` and are audited by
-`TestRecordCorpusAudit` using `corpus.Audit`.
+`budget.Alloc(t, 16, 16384)`, registered from `Init`, fails a sequence
+that allocated more than 16 bytes per tape byte plus 16384 bytes of
+overhead. The overhead covers harness allocations and `-race`.
 
-`budget.Alloc(t, 16, 16384)` checks cumulative process allocation at the end
-of each sequence. It detects an allocation bug after it happens; the
-decoder's length check prevents it. The planted variant (`lateCheck`) moves
-the 256-byte check after `make`. Its two-byte wire length still bounds each
-requested payload buffer to 65535 bytes, and the 16384-byte overhead leaves
-headroom for harness allocations and `-race` shadow state. As a result, a
-single oversized decode whose length lies below the per-tape ceiling
-(`16384 + 16*len(tape)`, roughly 16–24 KB on random tapes) stays under budget
-and is not caught individually, whereas larger oversized lengths (including
-`32768` and `65535`) trip the ceiling immediately.
+## Ops
 
-`TestRecordAllocationCanary` runs two child-process checks in `t.TempDir()`:
+At most 24 ops per tape. Ops with an argument use
+`fuzztape.NewRecordedOp`, so `Machine.Exec` records show it:
 
-- `replay` loads `testdata/fuzz/FuzzRecord/length-order` via `corpus.ReadFile`
-  and replays it against the mutant, requiring the `budget:` diagnostic and
-  the `build`/`mutate`/`decode` sequence with no semantic oracle mismatch.
-- `discover` runs `Machine.Run` organically (`m.Name = ""`, pinned
-  `-fuzztape.seed`) against the mutant, requiring that it discovers and
-  shrinks the bug to `build`, `mutate`, `decode` and leaves zero files in
-  the temp directory.
+- `build(n, seed, step)`: replaces the frame with a valid record of
+  length `n` in `0..256` whose payload is `seed + i*step`, so every length
+  is covered without running the tape dry.
+- `mutate(n)` (`When: len(frame) >= 2`): overwrites the length header with
+  `n` in `0..65535`.
+- `truncate` (`When: len(frame) > 0`): cuts the frame to a strict prefix.
+- `append_record(n, seed, step)` (`When: len(frame) <= 512`): appends
+  another valid record.
+- `decode(reader)`: decodes through `bytes` (`bytes.Reader`), `one-byte`
+  (`iotest.OneByteReader`), `data-err` (`iotest.DataErrReader`), or
+  `err-after` (an injected error after a tape-chosen cut).
 
-Run from the module root:
+`TestRecordMachine` wraps the ops with `stats.Wrap` and fails if any never
+runs.
+
+## Corpus
+
+The seeds in `testdata/fuzz/FuzzRecord/` are shared by `Machine.Run` and
+`FuzzRecord`. `TestRecordReplay` pins each seed's calls, arguments
+included, along with two boundary tapes. A decoding change that changes a
+seed's meaning fails the test.
+
+| Input | Calls |
+|-------|-------|
+| `length-order` | `build(0, 0x00, 0x00)`, `mutate(65535)`, `decode(bytes)` |
+| `truncation` | `build(1, 0x78, 0x00)`, `decode(bytes)`, `truncate`, `decode(one-byte)` |
+| `multi-record` | `build(1, 0x61, 0x01)`, `append_record(1, 0x62, 0x02)`, `decode(one-byte)` |
+| `boundary-255` | `build(255, 0x55, 0x03)`, `decode(bytes)` |
+| `boundary-256` | `build(256, 0x55, 0x03)`, `decode(one-byte)` |
+
+`TestRecordCorpusAudit` requires zero `corpus.Audit` findings.
+
+## Planted bug
+
+`read(r, true)` checks the length after `make([]byte, n)`. It still
+returns `errTooLarge` without reading the payload, so its results match
+the reference exactly. Only the allocation differs.
+
+`TestRecordAllocationCanary` asserts on `Machine.Exec` results, not log
+text. For each failing input it requires that the ops start with `build`,
+`mutate`, `decode`, and that the last `decode` saw one oversized record
+and passed `Check`. Any later ops may only be `build`. The failure must
+come in the `cleanup` phase, where `budget.Alloc` reports. The fixed
+decoder must pass the same input.
+
+- `replay` runs the `length-order` seed (`mutate(65535)`) against the
+  mutant.
+- `discover` reruns the test binary in `t.TempDir()` with
+  `-fuzztape.seed=1`, where `Machine.Run` finds the bug in random inputs,
+  shrinks it, and saves it under the child's `testdata/fuzz/FuzzRecord/`.
+  The parent requires that this saved seed is the only file written, then
+  executes it.
+
+With `-fuzztape.seed=1`, the first random case (353 bytes, 19 ops)
+allocates 207448 bytes against a 22032-byte ceiling. It shrinks to 46
+bytes:
+
+```text
+shrunk to 46 bytes: ["build(0, 0x00, 0x00)" "mutate(16128)" "decode(bytes)" "build(0, 0x00, 0x00)" "build(0, 0x00, 0x00)"]: budget: 46-byte input allocated 17912 bytes, over the 17120-byte ceiling (16/byte + 16384)
+```
+
+Under `-race` the same input allocates 18152 bytes. The byte counts in
+this README were measured with go1.27.0 on darwin/arm64 and shift with
+the toolchain; the tests assert only the comparisons. Two things in this
+output come from the shrinker, not from the example:
+
+- The trailing `build` ops remain because fuzztape v0.3.0 removes ops
+  before it lowers byte values. Those bytes became zero-length builds
+  only after op removal had finished. The first 40 bytes alone still
+  fail.
+- `mutate(16128)` is the smallest length value bisection reached that
+  still breaks the budget. Halving its high byte gives 7936, whose
+  8192-byte buffer fits under the ceiling. The margin is about 800 bytes
+  (about 1000 under `-race`).
+
+## Limits of budget.Alloc
+
+`budget.Alloc` measures the process's cumulative allocation once, at the
+end of the sequence, against a ceiling of 16384 bytes plus 16 per tape
+byte. An oversized length from 257 up to that ceiling, less about 1 KB
+of harness allocation, stays under it, so the machine does not catch the
+planted bug for those lengths. For a 16-byte `build`, `mutate(n)`,
+`decode` tape, `n = 14000` passes and `n = 15000` fails. A 512-byte tape
+raises the ceiling to 24576. Lengths of `32768` and above, including
+`65535`, always fail.
+
+`TestReadOversizedAllocation` covers the rest. For lengths 257, 300,
+4096, 16384, and 65535 it measures the mean bytes allocated by 1000
+rejected reads and requires fewer than `n`. It requires the mutant to
+allocate at least `n`, which shows the measurement detects the bug.
+Rejected reads allocate about 96 bytes (about 190 under `-race`). The
+mutant allocates `n` rounded up to a size class, plus that.
+
+The counter is process-wide, so none of these tests run in parallel, and
+`TestMain` sets `GOMAXPROCS(1)`. With more than one P, reading the counter
+stops and restarts the world. That wakes idle Ps, and the runtime starts an
+OS thread for each one. Each new thread allocates 10–35 KB of runtime state
+(`runtime.allocm`), and that lands in whichever sequence is being measured.
+Replaying one 8-op input 5000 times in each of six processes in parallel,
+the fixed decoder's median was 4088 bytes but the maximum reached 39 KB,
+about 13 times per process. That broke an 18736-byte ceiling under
+`-race`, and the same flake occurs on v0.2.0. With one P the maximum was
+6.5 KB.
+`Read` on a blocking reader still needs its caller to arrange a deadline.
+
+## Run
+
+From the module root:
 
 ```sh
 go test -race -count=1 ./boundedrecord
 go test -count=1 ./boundedrecord -run '^TestRecordAllocationCanary$' -v
 go test ./boundedrecord -run '^$' -fuzz '^FuzzRecord$' -fuzztime=5s -parallel=1
 ```
-
-The allocation counter measures the whole test process; these tests do not
-run in parallel. A blocking reader still requires its caller to arrange a
-deadline.

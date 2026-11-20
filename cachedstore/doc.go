@@ -12,6 +12,6 @@
 //
 // The package exists to be checked for linearizability. Its
 // operations are yield-instrumented for a fuzztape scheduler, so the
-// interleaving is a tape decision and a violation shrinks to the
-// shortest schedule that causes it; see machine_test.go.
+// interleaving is a tape decision, and a violation reproduces from its
+// corpus file; see machine_test.go and README.md.
 package cachedstore

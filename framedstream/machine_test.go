@@ -3,11 +3,15 @@ package framedstream
 import (
 	"bytes"
 	"context"
+	"encoding/hex"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"os/exec"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -35,13 +39,15 @@ const (
 	readErrData
 )
 
+// readModes names readOp's modes for diagnostics.
+var readModes = [...]string{"no fault", "(0, nil)", "(0, closed pipe)", "(n, closed pipe)", "(n, EOF)"}
+
 // endpoint keeps all accepted bytes so the oracle can inspect the wire even
 // after reads. Fault decisions are drawn by operations, never by I/O calls.
 type endpoint struct {
 	wire        []byte
 	off         int
 	writeLimit  int
-	writeErr    error
 	readChunk   int
 	readFault   readFaultKind
 	readFaultAt int
@@ -55,7 +61,7 @@ func (e *endpoint) Write(p []byte) (int, error) {
 		n = min(n, e.writeLimit)
 	}
 	e.wire = append(e.wire, p[:n]...)
-	return n, e.writeErr
+	return n, nil
 }
 
 func (e *endpoint) Read(p []byte) (int, error) {
@@ -112,9 +118,11 @@ type streamState struct {
 	armedReadErr    error
 	ref             reference
 	returned        []returnedMsg
+	last            string // the last operation, for diagnostics
 	appends         int
 	flushes         int
 	shortWrites     int
+	fullWithErr     int
 	reads           int
 	pendingFull     int
 	partialReadErr  int
@@ -129,6 +137,7 @@ func streamMachine(mutant bool) fuzztape.Machine[*streamState] {
 	}
 	applyFailWrite := failWrite.Apply
 	failWrite.Apply = func(t *fuzztape.T, s *streamState) {
+		s.last = "fail_write"
 		applyFailWrite(t, s)
 		s.armedWriteErr = io.ErrClosedPipe
 	}
@@ -137,6 +146,7 @@ func streamMachine(mutant bool) fuzztape.Machine[*streamState] {
 	failRead.When = func(s *streamState) bool { return s.armedReadErr == nil }
 	applyFailRead := failRead.Apply
 	failRead.Apply = func(t *fuzztape.T, s *streamState) {
+		s.last = "fail_read"
 		applyFailRead(t, s)
 		s.armedReadErr = io.ErrClosedPipe
 	}
@@ -152,7 +162,7 @@ func streamMachine(mutant bool) fuzztape.Machine[*streamState] {
 			return s
 		},
 		Ops: []fuzztape.Op[*streamState]{
-			{Name: "append", Weight: 3, Apply: appendOp},
+			appendOp,
 			{Name: "flush", Weight: 3, Apply: flushOp},
 			{Name: "read", Weight: 3, Apply: readOp},
 			failWrite,
@@ -162,76 +172,107 @@ func streamMachine(mutant bool) fuzztape.Machine[*streamState] {
 	}
 }
 
-func appendOp(t *fuzztape.T, s *streamState) {
-	p := t.Bytes(maxMessage + 1) // includes one rejected length
-	var want error
-	if len(p) > maxMessage {
-		want = errMessageTooLarge
-	} else if len(s.ref.stream)-s.ref.sent+2+len(p) > s.w.pendingLimit() {
-		want = errPendingFull
-		s.pendingFull++
+// appendOp draws up to maxMessage+1 bytes, so one length must be rejected. It
+// records the message so that Machine.Exec reports append("A").
+var appendOp = func() fuzztape.Op[*streamState] {
+	draw := func(t *fuzztape.Tape) []byte { return t.Bytes(maxMessage + 1) }
+	render := func(p []byte) string {
+		if len(p) > 8 {
+			return fmt.Sprintf("%q... (%d bytes)", p[:8], len(p))
+		}
+		return strconv.Quote(string(p))
 	}
-	if got := s.w.append(p); got != want {
-		t.Fatalf("append error: got %v, want %v", got, want)
-	}
-	if want == nil {
-		// Deliberately independent of the writer's binary encoder.
-		s.ref.stream = append(s.ref.stream, byte(len(p)/256), byte(len(p)%256))
-		s.ref.stream = append(s.ref.stream, p...)
-		message := make([]byte, len(p))
-		copy(message, p)
-		s.ref.messages = append(s.ref.messages, message)
-		s.appends++
-	}
-	// Queuing must copy the caller's bytes, including on a later retry.
-	for i := range p {
-		p[i] ^= 0xff
-	}
-}
+	op := fuzztape.NewRecordedOp("append", draw, render, func(t *fuzztape.T, s *streamState, p []byte) {
+		s.last = "append(" + render(p) + ")"
+		var want error
+		if len(p) > maxMessage {
+			want = errMessageTooLarge
+		} else if len(s.ref.stream)-s.ref.sent+2+len(p) > s.w.pendingLimit() {
+			want = errPendingFull
+			s.pendingFull++
+		}
+		if got := s.w.append(p); got != want {
+			t.Fatalf("append error: got %v, want %v", got, want)
+		}
+		if want == nil {
+			// Deliberately independent of the writer's binary encoder.
+			s.ref.stream = append(s.ref.stream, byte(len(p)/256), byte(len(p)%256))
+			s.ref.stream = append(s.ref.stream, p...)
+			s.ref.messages = append(s.ref.messages, bytes.Clone(p))
+			s.appends++
+		}
+		// Queuing must copy the caller's bytes, including on a later retry.
+		for i := range p {
+			p[i] ^= 0xff
+		}
+	})
+	op.Weight = 3
+	return op
+}()
 
-// flush modes when no faults.ReadWriter write error is armed: full, short nil,
-// short error, zero nil, and full progress with error. Each flush is an
-// explicit retry opportunity.
+// flushOp consumes an armed fail_write error if one is pending. Otherwise it
+// draws one of three ways for the next Write to go:
+//
+//	0: the whole queue reaches the wire.
+//	1: faults.ReadWriter.ShortWrite passes a limit-byte prefix to the wire
+//	   and returns io.ErrClosedPipe or nil; nil on a short count becomes
+//	   io.ErrShortWrite, and a limit past the queue is a whole write
+//	   with a trailing error.
+//	2: the endpoint itself accepts limit bytes and returns a nil error,
+//	   breaking the io.Writer contract, which flush must still survive.
+//
+// Each flush is an explicit retry opportunity.
 func flushOp(t *fuzztape.T, s *streamState) {
 	s.flushes++
-	s.io.writeLimit, s.io.writeErr = -1, nil
+	s.io.writeLimit = -1
 	remaining := len(s.ref.stream) - s.ref.sent
 	var n int
 	var want error
 	if s.armedWriteErr != nil {
+		s.last = "flush(armed error)"
 		if remaining > 0 {
 			want = s.armedWriteErr
 			s.armedWriteErr = nil
 		}
 	} else {
-		mode, limit := t.IntN(5), t.IntN(maxMessage+3)
+		mode, limit := t.IntN(3), t.IntN(maxMessage+3)
 		n = remaining
 		switch mode {
-		case 1, 2:
+		case 0:
+			s.last = "flush(full)"
+		case 1:
+			err := fuzztape.Pick(t.Tape, []error{io.ErrClosedPipe, nil})
+			s.last = fmt.Sprintf("flush(short_write %d, %v)", limit, err)
+			if remaining > 0 { // an empty flush never calls Write
+				s.faults.ShortWrite(limit, err)
+			}
+			n = min(n, limit)
+			want = err
+			if err == nil && n < remaining {
+				want = io.ErrShortWrite
+			}
+			if remaining > 0 && err != nil && n == remaining {
+				s.fullWithErr++
+			}
+		case 2:
+			s.last = fmt.Sprintf("flush(endpoint %d, nil)", limit)
 			s.io.writeLimit = limit
 			n = min(n, limit)
-			if mode == 2 {
-				s.io.writeErr, want = io.ErrClosedPipe, io.ErrClosedPipe
-			} else if n == 0 && remaining > 0 {
+			if n == 0 {
 				want = io.ErrNoProgress
 			} else if n < remaining {
 				want = io.ErrShortWrite
 			}
-		case 3:
-			s.io.writeLimit = 0
-			n, want = 0, io.ErrNoProgress
-		case 4:
-			s.io.writeErr, want = io.ErrClosedPipe, io.ErrClosedPipe
 		}
 		if remaining == 0 {
-			n, want = 0, nil // an empty flush does not call the endpoint
+			n, want = 0, nil
 		}
 	}
 	if n > 0 && n < remaining {
 		s.shortWrites++
 	}
 	if got := s.w.flush(); got != want {
-		t.Fatalf("flush error: got %v, want %v", got, want)
+		t.Fatalf("flush error after %s: got %v, want %v", s.last, got, want)
 	}
 	s.ref.sent += n
 }
@@ -241,6 +282,7 @@ func readOp(t *fuzztape.T, s *streamState) {
 	var want []byte
 	var wantErr error
 	if s.armedReadErr != nil {
+		s.last = "read(armed error)"
 		wantErr = s.armedReadErr
 		s.armedReadErr = nil
 	} else {
@@ -257,6 +299,7 @@ func readOp(t *fuzztape.T, s *streamState) {
 		case 4:
 			fault, faultErr = readErrData, io.EOF
 		}
+		s.last = fmt.Sprintf("read(chunk %d, %s at call %d)", chunk, readModes[mode], after)
 		s.io.readChunk = chunk
 		s.io.readFault = fault
 		s.io.readFaultAt = after
@@ -349,12 +392,12 @@ func readOp(t *fuzztape.T, s *streamState) {
 func checkStream(t *fuzztape.T, s *streamState) {
 	if !bytes.Equal(s.io.wire, s.ref.stream[:s.ref.sent]) ||
 		!bytes.Equal(s.w.pending, s.ref.stream[s.ref.sent:]) {
-		t.Fatalf("byte conservation violated: appends=%d flushes=%d short_writes=%d\nwire=%x pending=%x want=%x sent=%d",
-			s.appends, s.flushes, s.shortWrites, s.io.wire, s.w.pending, s.ref.stream, s.ref.sent)
+		t.Fatalf("byte conservation violated after %s: wire=%x pending=%x, want wire=%x pending=%x",
+			s.last, s.io.wire, s.w.pending, s.ref.stream[:s.ref.sent], s.ref.stream[s.ref.sent:])
 	}
 	if s.io.off != s.ref.read || !bytes.Equal(s.r.pending, s.ref.stream[s.ref.decodedBytes:s.ref.read]) {
-		t.Fatalf("read progress: offset=%d pending=%x, want offset=%d pending=%x",
-			s.io.off, s.r.pending, s.ref.read, s.ref.stream[s.ref.decodedBytes:s.ref.read])
+		t.Fatalf("read progress after %s: offset=%d pending=%x, want offset=%d pending=%x",
+			s.last, s.io.off, s.r.pending, s.ref.read, s.ref.stream[s.ref.decodedBytes:s.ref.read])
 	}
 	for i, rm := range s.returned {
 		if !bytes.Equal(rm.got, rm.want) {
@@ -366,33 +409,35 @@ func checkStream(t *fuzztape.T, s *streamState) {
 	}
 }
 
-// This tape is constructed, not a claim of random discovery. It appends "A",
-// writes one header byte with an error, retries the suffix, then decodes "A".
+// shortWriteTape is constructed, not found by fuzzing. Op selectors that
+// are not 0 use the 8-byte form (4, then a little-endian uint64), so the
+// tape does not depend on IntN's small-byte shortcuts.
 var shortWriteTape = []byte{
-	0, 1, 'A',
-	4, 3, 0, 0, 0, 0, 0, 0, 0, 4, 2, 0, 0, 0, 0, 0, 0, 0, 1,
-	4, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-	3, 0, 0, 0,
+	0, 1, 'A', // append("A")
+	4, 3, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, // flush: ShortWrite(1, io.ErrClosedPipe)
+	4, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, // flush: the retry writes the 2-byte suffix
+	4, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, // read: 1-byte chunks, no fault
 }
 
 func TestFramedStream(t *testing.T) {
 	m := streamMachine(false)
 	var rep *stats.Report
 	m.Ops, rep = stats.Wrap(m.Ops)
-	var pendingFull, shortWrites, partialReadErr, completeWithErr, multiReadFault atomic.Int64
+	var pendingFull, shortWrites, fullWithErr, partialReadErr, completeWithErr, multiReadFault atomic.Int64
 	init := m.Init
 	m.Init = func(t *fuzztape.T) *streamState {
 		s := init(t)
 		t.Cleanup(func() {
 			pendingFull.Add(int64(s.pendingFull))
 			shortWrites.Add(int64(s.shortWrites))
+			fullWithErr.Add(int64(s.fullWithErr))
 			partialReadErr.Add(int64(s.partialReadErr))
 			completeWithErr.Add(int64(s.completeWithErr))
 			multiReadFault.Add(int64(s.multiReadFault))
 		})
 		return s
 	}
-	m.Run(t, 300)
+	m.Run(t, 1000)
 	rep.Log(t)
 	if missing := rep.Missing(); len(missing) > 0 {
 		t.Fatalf("ops never executed: %v", missing)
@@ -403,6 +448,7 @@ func TestFramedStream(t *testing.T) {
 	}{
 		{"errPendingFull", pendingFull.Load()},
 		{"shortWrites", shortWrites.Load()},
+		{"fullWithErr", fullWithErr.Load()},
 		{"partialReadErr", partialReadErr.Load()},
 		{"completeWithErr", completeWithErr.Load()},
 		{"multiReadFault", multiReadFault.Load()},
@@ -425,28 +471,45 @@ func TestFramedStreamCorpusAudit(t *testing.T) {
 	}
 }
 
+// calls renders an execution's records as the calls it made. Only append
+// records an argument; the other ops draw arguments that depend on state.
+func calls(records []fuzztape.Record) []string {
+	out := make([]string, len(records))
+	for i, r := range records {
+		out[i] = r.Name
+		if r.Args != "" {
+			out[i] += "(" + r.Args + ")"
+		}
+	}
+	return out
+}
+
 func TestShortWriteRegression(t *testing.T) {
-	m := streamMachine(false)
-	if got, want := m.Trace(t, shortWriteTape), []string{"append", "flush", "flush", "read"}; !slices.Equal(got, want) {
-		t.Fatalf("tape operations: got %v, want %v", got, want)
-	}
-	var state *streamState
-	init := m.Init
-	m.Init = func(t *fuzztape.T) *streamState { state = init(t); return state }
-	if !m.Replay(t, shortWriteTape) {
-		return
-	}
-	if state.appends != 1 || state.flushes != 2 || state.shortWrites != 1 || state.reads != 1 || state.ref.decoded != 1 {
-		t.Fatalf("regression did not exercise append, short write, retry, and decode: %+v", state)
-	}
-	if len(state.w.pending) != 0 || !bytes.Equal(state.io.wire, []byte{0, 1, 'A'}) {
-		t.Fatalf("regression did not drain the exact encoded frame")
-	}
 	seed, err := corpus.ReadFile(seedPath)
 	if err != nil || !bytes.Equal(seed, shortWriteTape) {
-		t.Fatalf("retained regression tape: got %x, %v", seed, err)
+		t.Fatalf("retained seed %s = %x, %v; want shortWriteTape %x", seedPath, seed, err, shortWriteTape)
 	}
-	t.Log("constructed tape: 4 operations, 1 append, 1 short write, 1 retry, 1 decoded message")
+	m := streamMachine(false)
+	var s *streamState
+	init := m.Init
+	m.Init = func(t *fuzztape.T) *streamState { s = init(t); return s }
+	res := m.Exec(shortWriteTape)
+	if res.Failure != nil {
+		t.Fatalf("fixed writer failed the seed: %s after op %d: %s", res.Failure.Phase, res.Failure.Op, res.Failure.Message)
+	}
+	if got, want := calls(res.Records), []string{`append("A")`, "flush", "flush", "read"}; !slices.Equal(got, want) {
+		t.Fatalf("seed decodes to %v, want %v", got, want)
+	}
+	if s.appends != 1 || s.flushes != 2 || s.shortWrites != 1 || s.reads != 1 || s.ref.decoded != 1 {
+		t.Fatalf("seed did not exercise append, short write, retry, and decode: appends=%d flushes=%d short_writes=%d reads=%d decoded=%d",
+			s.appends, s.flushes, s.shortWrites, s.reads, s.ref.decoded)
+	}
+	if len(s.w.pending) != 0 || !bytes.Equal(s.io.wire, []byte{0, 1, 'A'}) {
+		t.Fatalf("seed left wire=%x pending=%x, want wire=0001%x and nothing pending", s.io.wire, s.w.pending, "A")
+	}
+	if splits := m.Splits(t, shortWriteTape); len(splits) != 5 || splits[4] != len(shortWriteTape) {
+		t.Fatalf("seed is not exactly 4 whole ops: splits=%v len=%d", splits, len(shortWriteTape))
+	}
 }
 
 func setEnv(env []string, key, value string) []string {
@@ -460,57 +523,78 @@ func setEnv(env []string, key, value string) []string {
 	return append(out, prefix+value)
 }
 
+// shrunkRE matches the input Machine.Run logs after shrinking a failure.
+var shrunkRE = regexp.MustCompile(`fuzztape: shrunk failing input to \d+ bytes: ([0-9a-f]*)`)
+
 func TestShortWriteCanary(t *testing.T) {
 	const canaryEnv = "FRAMEDSTREAM_CANARY"
-	switch os.Getenv(canaryEnv) {
-	case "replay":
-		streamMachine(true).Replay(t, shortWriteTape)
-		return
-	case "discover":
+	if os.Getenv(canaryEnv) == "discover" {
 		m := streamMachine(true)
-		m.Name = ""
+		m.Name = "" // do not save the shrunk input to the corpus
 		m.Run(t, 300)
 		return
 	}
 
 	t.Run("replay", func(t *testing.T) {
-		dir := t.TempDir()
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestShortWriteCanary$", "-test.v")
-		cmd.Dir = dir
-		cmd.Env = setEnv(os.Environ(), canaryEnv, "replay")
-		out, err := cmd.CombinedOutput()
-		if err == nil || ctx.Err() != nil {
-			t.Fatalf("short-write canary did not fail at the oracle: err=%v context=%v\n%s", err, ctx.Err(), out)
+		res := streamMachine(true).Exec(shortWriteTape)
+		if got, want := calls(res.Records), []string{`append("A")`, "flush"}; !slices.Equal(got, want) {
+			t.Errorf("mutant replay ran %v, want %v", got, want)
 		}
-		for _, diagnostic := range []string{"byte conservation violated", "appends=1 flushes=1 short_writes=1", "op sequence (2 ops)"} {
-			if !bytes.Contains(out, []byte(diagnostic)) {
-				t.Fatalf("canary output missing %q:\n%s", diagnostic, out)
-			}
+		f := res.Failure
+		if f == nil {
+			t.Fatal("mutant passed the short-write seed")
 		}
-		t.Logf("mutant replay rejected by byte-conservation oracle:\n%s", out)
+		const msg = "byte conservation violated after flush(short_write 1, io: read/write on closed pipe): wire=00 pending=, want wire=00 pending=0141"
+		if f.Phase != fuzztape.Check || f.Op != 1 || f.Message != msg {
+			t.Fatalf("mutant failure = %s after op %d: %s\nwant check after op 1: %s", f.Phase, f.Op, f.Message, msg)
+		}
 	})
 
 	t.Run("discover", func(t *testing.T) {
 		dir := t.TempDir()
-		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestShortWriteCanary$", "-test.v", "-fuzztape.seed=1")
 		cmd.Dir = dir
 		cmd.Env = setEnv(os.Environ(), canaryEnv, "discover")
 		out, err := cmd.CombinedOutput()
-		if err == nil || ctx.Err() != nil {
-			t.Fatalf("organic canary did not fail at the oracle: err=%v context=%v\n%s", err, ctx.Err(), out)
-		}
-		for _, diagnostic := range []string{"byte conservation violated", "fuzztape: shrunk"} {
-			if !bytes.Contains(out, []byte(diagnostic)) {
-				t.Fatalf("organic canary output missing %q:\n%s", diagnostic, out)
-			}
+		if exit, ok := err.(*exec.ExitError); !ok || exit.ExitCode() != 1 || ctx.Err() != nil {
+			t.Fatalf("organic canary did not fail as a test: err=%v context=%v; output:\n%s", err, ctx.Err(), out)
 		}
 		if entries, err := os.ReadDir(dir); err != nil || len(entries) != 0 {
 			t.Errorf("organic canary wrote files to %s: entries=%v err=%v", dir, entries, err)
 		}
-		t.Logf("mutant organically discovered and shrunk:\n%s", out)
+		match := shrunkRE.FindSubmatch(out)
+		if match == nil {
+			t.Fatalf("organic canary logged no shrunk input; output:\n%s", out)
+		}
+		data, err := hex.DecodeString(string(match[1]))
+		if err != nil {
+			t.Fatalf("decode shrunk input: %v", err)
+		}
+		// Replay the shrunk input here rather than trusting the child's
+		// log: it must still fail the oracle, and in the minimal shape.
+		res := streamMachine(true).Exec(data)
+		got := calls(res.Records)
+		t.Logf("mutant discovered and shrunk to %d bytes:\n\t%s", len(data), strings.Join(got, "\n\t"))
+		f := res.Failure
+		if f == nil {
+			t.Fatalf("shrunk input %x passes the mutant", data)
+		}
+		t.Logf("%s after op %d: %s", f.Phase, f.Op, f.Message)
+		names := make([]string, len(res.Records))
+		for i, r := range res.Records {
+			names[i] = r.Name
+		}
+		if want := []string{"append", "flush"}; !slices.Equal(names, want) {
+			t.Errorf("shrunk ops = %v, want %v", names, want)
+		}
+		// The bug surfaces either as flush's error disagreeing with the
+		// reference or as lost bytes; shrinking keeps whichever it found.
+		applyErr := f.Phase == fuzztape.Apply && strings.HasPrefix(f.Message, "flush error after flush(")
+		lostBytes := f.Phase == fuzztape.Check && strings.HasPrefix(f.Message, "byte conservation violated after flush(")
+		if f.Op != 1 || !applyErr && !lostBytes {
+			t.Errorf("shrunk failure = %s after op %d: %s, want the flush to fail its error or byte-conservation check", f.Phase, f.Op, f.Message)
+		}
 	})
 }

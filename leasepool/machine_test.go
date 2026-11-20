@@ -3,11 +3,11 @@ package leasepool
 import (
 	"context"
 	"errors"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
@@ -248,10 +248,41 @@ func TestLeasePoolCorpusAudit(t *testing.T) {
 	}
 }
 
+func readSeed(t *testing.T, name string) []byte {
+	t.Helper()
+	data, err := corpus.ReadFile(filepath.Join("testdata", "fuzz", "FuzzLeasePool", name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
+}
+
+// execState runs data against m and returns the result with the final state.
+func execState(m fuzztape.Machine[*machineState], data []byte) (fuzztape.Result, *machineState) {
+	init := m.Init
+	var s *machineState
+	m.Init = func(t *fuzztape.T) *machineState {
+		s = init(t)
+		return s
+	}
+	return m.Exec(data), s
+}
+
+func names(r fuzztape.Result) []string {
+	var out []string
+	for _, rec := range r.Records {
+		out = append(out, rec.Name)
+	}
+	return out
+}
+
+// TestLeasePoolRegression pins what each committed seed decodes to.
+// Every resource identity in the longer seeds is held at most once at a
+// time, so their peaks are 1.
 func TestLeasePoolRegression(t *testing.T) {
 	for _, tt := range []struct {
 		name      string
-		wantTrace []string
+		wantOps   []string
 		checkPeak bool
 	}{
 		{"init-error", []string{"fail_init", "open"}, false},
@@ -259,22 +290,12 @@ func TestLeasePoolRegression(t *testing.T) {
 		{"pending-faults", []string{"open", "open", "open", "fail_init", "fail_acquire", "open", "close", "open", "open", "open", "close_all"}, true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			data, err := corpus.ReadFile(filepath.Join("testdata", "fuzz", "FuzzLeasePool", tt.name))
-			if err != nil {
-				t.Fatal(err)
+			r, s := execState(machine(false), readSeed(t, tt.name))
+			if r.Failure != nil {
+				t.Fatalf("fixed pool failed %q: %s: %s", names(r), r.Failure.Phase, r.Failure.Message)
 			}
-			m := machine(false)
-			init := m.Init
-			var s *machineState
-			m.Init = func(t *fuzztape.T) *machineState {
-				s = init(t)
-				return s
-			}
-			if !m.Replay(t, data) {
-				return
-			}
-			if got := m.Trace(t, data); !slices.Equal(got, tt.wantTrace) {
-				t.Fatalf("trace = %v, want %v", got, tt.wantTrace)
+			if got := names(r); !slices.Equal(got, tt.wantOps) {
+				t.Fatalf("ops = %q, want %q", got, tt.wantOps)
 			}
 			if tt.checkPeak {
 				for id := range poolSize {
@@ -287,91 +308,93 @@ func TestLeasePoolRegression(t *testing.T) {
 	}
 }
 
-func TestLeasePoolCanary(t *testing.T) {
-	const (
-		modeEnv = "LEASEPOOL_CANARY"
-		seedEnv = "LEASEPOOL_CANARY_SEED_FILE"
-	)
-	switch os.Getenv(modeEnv) {
-	case "replay":
-		data, err := corpus.ReadFile(os.Getenv(seedEnv))
-		if err != nil {
-			t.Fatal(err)
-		}
-		machine(true).Replay(t, data)
-		return
-	case "discover":
-		m := machine(true)
-		m.Name = ""
-		m.Run(t, 200)
-		return
-	case "":
-	default:
-		t.Fatalf("unknown canary mode %q", os.Getenv(modeEnv))
-	}
+const canaryEnv = "LEASEPOOL_CANARY"
 
-	seedPath, err := filepath.Abs(filepath.Join("testdata", "fuzz", "FuzzLeasePool", "init-error"))
-	if err != nil {
-		t.Fatal(err)
+// TestLeasePoolCanary checks that the machine catches the planted leak:
+// the init-error seed fails against the mutant, and a pinned Machine.Run
+// finds and shrinks it from random inputs. Only the child process started
+// by the discover subtest runs the mutant under Run; the fuzz target
+// always uses the fixed pool.
+func TestLeasePoolCanary(t *testing.T) {
+	if os.Getenv(canaryEnv) == "discover" {
+		machine(true).Run(t, 200)
+		return
 	}
 
 	t.Run("replay", func(t *testing.T) {
-		dir := t.TempDir()
-		out := runCanaryChild(t, dir, []string{"-test.run=^TestLeasePoolCanary$", "-test.v"}, map[string]string{
-			modeEnv: "replay",
-			seedEnv: seedPath,
-		})
-		for _, want := range []string{
-			"budget: resources outstanding at end of sequence: resource/0 x1",
-		} {
-			if !strings.Contains(out, want) {
-				t.Errorf("replay canary output missing %q:\n%s", want, out)
-			}
-		}
-		if !strings.Contains(normalizedLines(out), "op sequence (2 ops):\nfail_init\nopen") {
-			t.Errorf("replay canary output missing expected 2-op sequence:\n%s", out)
-		}
-		if strings.Contains(out, "live-resource model") {
-			t.Errorf("replay canary failed state invariant instead of budget.Ledger:\n%s", out)
+		r := checkLeak(t, readSeed(t, "init-error"))
+		if got, want := names(r), []string{"fail_init", "open"}; !slices.Equal(got, want) {
+			t.Errorf("ops = %q, want %q", got, want)
 		}
 	})
 
 	t.Run("discover", func(t *testing.T) {
 		dir := t.TempDir()
-		out := runCanaryChild(t, dir, []string{
-			"-test.run=^TestLeasePoolCanary$",
-			"-test.v",
-			"-fuzztape.seed=1",
-		}, map[string]string{
-			modeEnv: "discover",
-		})
-		for _, want := range []string{
-			"budget: resources outstanding at end of sequence: resource/0 x1",
-			"fuzztape: shrunk failing input",
-		} {
-			if !strings.Contains(out, want) {
-				t.Errorf("discover canary output missing %q:\n%s", want, out)
-			}
-		}
-		if !strings.Contains(normalizedLines(out), "op sequence (2 ops):\nfail_init\nopen") {
-			t.Errorf("discover canary did not shrink to fail_init/open:\n%s", out)
-		}
-		if strings.Contains(out, "live-resource model") {
-			t.Errorf("discover canary failed state invariant instead of budget.Ledger:\n%s", out)
-		}
-		if entries, err := os.ReadDir(dir); err != nil || len(entries) != 0 {
-			t.Fatalf("discover canary left stray files in temp dir: entries=%v err=%v", entries, err)
+		runCanaryChild(t, dir, "-test.run=^TestLeasePoolCanary$", "-fuzztape.seed=1")
+		data := readSavedSeed(t, dir)
+		r := checkLeak(t, data)
+		t.Logf("shrunk to %d bytes: %q: %s", len(data), names(r), r.Failure.Message)
+		if got, want := names(r), []string{"fail_init", "open"}; !slices.Equal(got, want) {
+			t.Errorf("shrunk ops = %q, want %q", got, want)
 		}
 	})
 }
 
-func runCanaryChild(t *testing.T, dir string, args []string, overrides map[string]string) string {
+// checkLeak checks that data fails the mutant the way the planted bug
+// fails: the pool's own view stays consistent, so every Check passes, and
+// the ledger reports resource 0 still held when the sequence ends. The
+// fixed pool must pass the same input. It returns the mutant's result.
+func checkLeak(t *testing.T, data []byte) fuzztape.Result {
+	t.Helper()
+	if r := machine(false).Exec(data); r.Failure != nil {
+		t.Fatalf("fixed pool failed %q: %s", names(r), r.Failure.Message)
+	}
+	r, s := execState(machine(true), data)
+	if r.Failure == nil {
+		t.Fatalf("mutant passed: %q", names(r))
+	}
+	if r.Failure.Phase != fuzztape.Cleanup {
+		t.Fatalf("failure in %s: %s; want the ledger's end-of-sequence check", r.Failure.Phase, r.Failure.Message)
+	}
+	if live, n := s.pool.live(), s.ledger.Outstanding(resourceName(0)); len(live) != 0 || n != 1 {
+		t.Fatalf("at end: live = %v, resource/0 outstanding = %d; want [], 1", live, n)
+	}
+	return r
+}
+
+// readSavedSeed returns the input Machine.Run saved under dir, the child's
+// working directory, and checks that the child wrote nothing else.
+func readSavedSeed(t *testing.T, dir string) []byte {
+	t.Helper()
+	var files []string
+	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			files = append(files, path)
+		}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(files) != 1 || filepath.Dir(files[0]) != filepath.Join(dir, "testdata", "fuzz", "FuzzLeasePool") {
+		t.Fatalf("discover canary wrote %q, want one seed in testdata/fuzz/FuzzLeasePool", files)
+	}
+	data, err := corpus.ReadFile(files[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
+}
+
+// runCanaryChild reruns this test binary in dir with canaryEnv set to
+// discover and requires that it fail as a test.
+func runCanaryChild(t *testing.T, dir string, args ...string) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, os.Args[0], args...)
 	cmd.Dir = dir
-	cmd.Env = replaceEnv(os.Environ(), overrides)
+	cmd.Env = append(os.Environ(), canaryEnv+"=discover")
 	out, err := cmd.CombinedOutput()
 	if ctx.Err() != nil {
 		t.Fatalf("canary timed out: %v\n%s", ctx.Err(), out)
@@ -380,27 +403,4 @@ func runCanaryChild(t *testing.T, dir string, args []string, overrides map[strin
 	if !errors.As(err, &exit) || exit.ExitCode() != 1 {
 		t.Fatalf("canary: got %v, want test failure exit 1\n%s", err, out)
 	}
-	return string(out)
-}
-
-func replaceEnv(env []string, overrides map[string]string) []string {
-	out := make([]string, 0, len(env)+len(overrides))
-	for _, entry := range env {
-		key, _, _ := strings.Cut(entry, "=")
-		if _, drop := overrides[key]; !drop {
-			out = append(out, entry)
-		}
-	}
-	for k, v := range overrides {
-		out = append(out, k+"="+v)
-	}
-	return out
-}
-
-func normalizedLines(s string) string {
-	lines := strings.Split(s, "\n")
-	for i := range lines {
-		lines[i] = strings.TrimSpace(lines[i])
-	}
-	return strings.Join(lines, "\n")
 }

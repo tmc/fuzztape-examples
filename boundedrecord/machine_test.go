@@ -7,11 +7,13 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"reflect"
-	"strings"
+	"slices"
+	"strconv"
 	"testing"
 	"testing/iotest"
 	"time"
@@ -29,11 +31,7 @@ const (
 	allocOverhead = 16384
 )
 
-var (
-	errInjected   = errors.New("injected read error")
-	genPayloadLen = fuzztape.IntRange(0, maxPayload)
-	genWireLen    = fuzztape.IntRange(0, 65535)
-)
+var errInjected = errors.New("injected read error")
 
 type result struct {
 	payload  []byte
@@ -79,13 +77,39 @@ func referenceAt(frame []byte, pos, cut int, hasErr bool) result {
 	return result{payload: frame[pos+2 : pos+2+n], consumed: 2 + n}
 }
 
-func appendEncodedRecord(dst []byte, n int, seed, step byte) []byte {
-	dst = binary.BigEndian.AppendUint16(dst, uint16(n))
-	for i := range n {
-		dst = append(dst, seed+byte(i)*step)
+// A spec describes a valid record: n payload bytes seed, seed+step,
+// seed+2*step, and so on. Synthesizing the payload from two bytes covers
+// every length in 0..256 without running the tape dry.
+type spec struct {
+	n          int
+	seed, step byte
+}
+
+func (s spec) String() string { return fmt.Sprintf("%d, %#02x, %#02x", s.n, s.seed, s.step) }
+
+func (s spec) appendTo(dst []byte) []byte {
+	dst = binary.BigEndian.AppendUint16(dst, uint16(s.n))
+	for i := range s.n {
+		dst = append(dst, s.seed+byte(i)*s.step)
 	}
 	return dst
 }
+
+var (
+	genPayloadLen = fuzztape.IntRange(0, maxPayload)
+	genWireLen    = fuzztape.IntRange(0, 65535)
+	genReader     = fuzztape.IntRange(0, len(readers)-1)
+)
+
+var genSpec fuzztape.Gen[spec] = func(t *fuzztape.Tape) spec {
+	return spec{genPayloadLen(t), t.Byte(), t.Byte()}
+}
+
+// readers names the decode op's reader modes, in the order genReader
+// selects them.
+var readers = [...]string{"bytes", "one-byte", "data-err", "err-after"}
+
+func readerName(i int) string { return readers[i] }
 
 type state struct {
 	frame         []byte
@@ -93,6 +117,12 @@ type state struct {
 	checkConsumed bool
 	got           []result
 	want          []result
+}
+
+// when returns op enabled only while cond holds.
+func when(cond func(*state) bool, op fuzztape.Op[*state]) fuzztape.Op[*state] {
+	op.When = cond
+	return op
 }
 
 func machine(lateCheck bool) fuzztape.Machine[*state] {
@@ -112,25 +142,15 @@ func machine(lateCheck bool) fuzztape.Machine[*state] {
 		},
 		// Order and weights are part of the retained tape encoding.
 		Ops: []fuzztape.Op[*state]{
-			{
-				Name: "build",
-				Apply: func(t *fuzztape.T, s *state) {
-					n := genPayloadLen(t.Tape)
-					seed := t.Byte()
-					step := t.Byte()
-					s.frame = appendEncodedRecord(s.frame[:0], n, seed, step)
+			fuzztape.NewRecordedOp("build", genSpec, spec.String, func(t *fuzztape.T, s *state, r spec) {
+				s.frame = r.appendTo(s.frame[:0])
+				s.decoded = false
+			}),
+			when(func(s *state) bool { return len(s.frame) >= 2 },
+				fuzztape.NewRecordedOp("mutate", genWireLen, strconv.Itoa, func(t *fuzztape.T, s *state, n int) {
+					binary.BigEndian.PutUint16(s.frame[:2], uint16(n))
 					s.decoded = false
-				},
-			},
-			{
-				Name: "mutate",
-				When: func(s *state) bool { return len(s.frame) >= 2 },
-				Apply: func(t *fuzztape.T, s *state) {
-					n := uint16(genWireLen(t.Tape))
-					binary.BigEndian.PutUint16(s.frame[:2], n)
-					s.decoded = false
-				},
-			},
+				})),
 			{
 				Name: "truncate",
 				When: func(s *state) bool { return len(s.frame) > 0 },
@@ -139,68 +159,59 @@ func machine(lateCheck bool) fuzztape.Machine[*state] {
 					s.decoded = false
 				},
 			},
-			{
-				Name: "append_record",
-				When: func(s *state) bool { return len(s.frame) <= maxFrameBytes },
-				Apply: func(t *fuzztape.T, s *state) {
-					n := genPayloadLen(t.Tape)
-					seed := t.Byte()
-					step := t.Byte()
-					s.frame = appendEncodedRecord(s.frame, n, seed, step)
+			when(func(s *state) bool { return len(s.frame) <= maxFrameBytes },
+				fuzztape.NewRecordedOp("append_record", genSpec, spec.String, func(t *fuzztape.T, s *state, r spec) {
+					s.frame = r.appendTo(s.frame)
 					s.decoded = false
-				},
-			},
-			{
-				Name: "decode",
-				Apply: func(t *fuzztape.T, s *state) {
-					var (
-						base          *bytes.Reader
-						r             io.Reader
-						checkConsumed bool
-						hasErr        bool
-						cut           int
-					)
-					switch t.IntN(4) {
-					case 0:
-						base = bytes.NewReader(s.frame)
-						r = base
-						checkConsumed = true
-					case 1:
-						base = bytes.NewReader(s.frame)
-						r = iotest.OneByteReader(base)
-						checkConsumed = true
-					case 2:
-						r = iotest.DataErrReader(bytes.NewReader(s.frame))
-					case 3:
-						cut = t.IntN(len(s.frame) + 1)
-						r = io.MultiReader(bytes.NewReader(s.frame[:cut]), iotest.ErrReader(errInjected))
-						hasErr = true
+				})),
+			fuzztape.NewRecordedOp("decode", genReader, readerName, func(t *fuzztape.T, s *state, mode int) {
+				var (
+					base          *bytes.Reader
+					r             io.Reader
+					checkConsumed bool
+					hasErr        bool
+					cut           int
+				)
+				switch readers[mode] {
+				case "bytes":
+					base = bytes.NewReader(s.frame)
+					r = base
+					checkConsumed = true
+				case "one-byte":
+					base = bytes.NewReader(s.frame)
+					r = iotest.OneByteReader(base)
+					checkConsumed = true
+				case "data-err":
+					r = iotest.DataErrReader(bytes.NewReader(s.frame))
+				case "err-after":
+					cut = t.IntN(len(s.frame) + 1)
+					r = io.MultiReader(bytes.NewReader(s.frame[:cut]), iotest.ErrReader(errInjected))
+					hasErr = true
+				}
+				s.got = s.got[:0]
+				s.want = s.want[:0]
+				s.checkConsumed = checkConsumed
+				pos := 0
+				for {
+					want := referenceAt(s.frame, pos, cut, hasErr)
+					before := 0
+					if base != nil {
+						before = base.Len()
 					}
-					s.got = s.got[:0]
-					s.want = s.want[:0]
-					s.checkConsumed = checkConsumed
-					pos := 0
-					for {
-						want := referenceAt(s.frame, pos, cut, hasErr)
-						before := 0
-						if base != nil {
-							before = base.Len()
-						}
-						payload, err := decode(r)
-						consumed := 0
-						if base != nil {
-							consumed = before - base.Len()
-						}
-						s.got = append(s.got, result{payload: payload, err: err, consumed: consumed})
-						s.want = append(s.want, want)
-						pos += want.consumed
-						if want.err != nil {
-							break
-						}
+					payload, err := decode(r)
+					consumed := 0
+					if base != nil {
+						consumed = before - base.Len()
 					}
-					s.decoded = true
-				},
-			},
+					s.got = append(s.got, result{payload: payload, err: err, consumed: consumed})
+					s.want = append(s.want, want)
+					pos += want.consumed
+					if want.err != nil {
+						break
+					}
+				}
+				s.decoded = true
+			}),
 		},
 		Check: func(t *fuzztape.T, s *state) {
 			if !s.decoded {
@@ -223,6 +234,39 @@ func machine(lateCheck bool) fuzztape.Machine[*state] {
 	}
 }
 
+// calls renders an execution's records as name(args) calls, or a bare
+// name for an op that records no argument.
+func calls(r fuzztape.Result) []string {
+	var out []string
+	for _, rec := range r.Records {
+		if rec.Args == "" {
+			out = append(out, rec.Name)
+		} else {
+			out = append(out, rec.Name+"("+rec.Args+")")
+		}
+	}
+	return out
+}
+
+func names(r fuzztape.Result) []string {
+	var out []string
+	for _, rec := range r.Records {
+		out = append(out, rec.Name)
+	}
+	return out
+}
+
+// execState runs data against m and returns the result with the final state.
+func execState(m fuzztape.Machine[*state], data []byte) (fuzztape.Result, *state) {
+	init := m.Init
+	var s *state
+	m.Init = func(t *fuzztape.T) *state {
+		s = init(t)
+		return s
+	}
+	return m.Exec(data), s
+}
+
 func TestRecordMachine(t *testing.T) {
 	m := machine(false)
 	ops, rep := stats.Wrap(m.Ops)
@@ -238,51 +282,65 @@ func FuzzRecord(f *testing.F) { machine(false).Fuzz(f) }
 
 func TestRecordCorpusAudit(t *testing.T) {
 	dir := filepath.Join("testdata", "fuzz", "FuzzRecord")
-	if findings := corpus.Audit(t, machine(false), dir); len(findings) > 0 {
-		for _, f := range findings {
-			t.Errorf("corpus audit: %s", f)
-		}
+	for _, f := range corpus.Audit(t, machine(false), dir) {
+		t.Errorf("corpus audit: %s", f)
 	}
 }
 
+func readSeed(t *testing.T, name string) []byte {
+	t.Helper()
+	data, err := corpus.ReadFile(filepath.Join("testdata", "fuzz", "FuzzRecord", name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
+}
+
+// TestRecordReplay pins what each committed seed and boundary tape decodes
+// to, arguments included, and that the fixed decoder passes it.
 func TestRecordReplay(t *testing.T) {
-	m := machine(false)
 	for _, tt := range []struct {
 		name      string
-		wantTrace []string
+		tape      []byte // nil means testdata/fuzz/FuzzRecord/name
+		wantCalls []string
 	}{
-		{"length-order", []string{"build", "mutate", "decode"}},
-		{"truncation", []string{"build", "decode", "truncate", "decode"}},
-		{"multi-record", []string{"build", "append_record", "decode"}},
+		{
+			name:      "length-order",
+			wantCalls: []string{"build(0, 0x00, 0x00)", "mutate(65535)", "decode(bytes)"},
+		},
+		{
+			name:      "truncation",
+			wantCalls: []string{"build(1, 0x78, 0x00)", "decode(bytes)", "truncate", "decode(one-byte)"},
+		},
+		{
+			name:      "multi-record",
+			wantCalls: []string{"build(1, 0x61, 0x01)", "append_record(1, 0x62, 0x02)", "decode(one-byte)"},
+		},
+		// build: IntN(257) byte 4 reads a uint64, 255; then seed and step.
+		// decode is op 4, selector byte 2 among the three enabled ops.
+		{
+			name:      "boundary-255",
+			tape:      []byte{0, 4, 255, 0, 0, 0, 0, 0, 0, 0, 0x55, 0x03, 2, 0},
+			wantCalls: []string{"build(255, 0x55, 0x03)", "decode(bytes)"},
+		},
+		// build: IntN(257) byte 2 is n-1, 256.
+		{
+			name:      "boundary-256",
+			tape:      []byte{0, 2, 0x55, 0x03, 2, 1},
+			wantCalls: []string{"build(256, 0x55, 0x03)", "decode(one-byte)"},
+		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			data, err := corpus.ReadFile(filepath.Join("testdata", "fuzz", "FuzzRecord", tt.name))
-			if err != nil {
-				t.Fatal(err)
+			data := tt.tape
+			if data == nil {
+				data = readSeed(t, tt.name)
 			}
-			if !m.Replay(t, data) {
-				return
+			r := machine(false).Exec(data)
+			if r.Failure != nil {
+				t.Fatalf("fixed decoder failed %q: %s", calls(r), r.Failure.Message)
 			}
-			if got := m.Trace(t, data); !reflect.DeepEqual(got, tt.wantTrace) {
-				t.Fatalf("trace = %v, want %v", got, tt.wantTrace)
-			}
-		})
-	}
-	for _, tt := range []struct {
-		name string
-		tape []byte
-	}{
-		// build(255) uses IntN(257)=4+LE(255), seed=0x55, step=0x03, then decode (index 4 -> selector 2), mode 0.
-		{"255", []byte{0, 4, 255, 0, 0, 0, 0, 0, 0, 0, 0x55, 0x03, 2, 0}},
-		// build(256) uses IntN(257)=2 (n-1), seed=0x55, step=0x03, then decode (index 4 -> selector 2), mode 1 (OneByteReader).
-		{"256", []byte{0, 2, 0x55, 0x03, 2, 1}},
-	} {
-		t.Run("boundary/"+tt.name, func(t *testing.T) {
-			if !m.Replay(t, tt.tape) {
-				return
-			}
-			if got := m.Trace(t, tt.tape); !reflect.DeepEqual(got, []string{"build", "decode"}) {
-				t.Fatalf("boundary trace = %v", got)
+			if got := calls(r); !slices.Equal(got, tt.wantCalls) {
+				t.Errorf("calls = %q, want %q", got, tt.wantCalls)
 			}
 		})
 	}
@@ -291,129 +349,112 @@ func TestRecordReplay(t *testing.T) {
 func TestRecordAllocationControl(t *testing.T) {
 	// Selecting the mutant is harmless for a valid one-byte record.
 	tape := []byte{0, 1, 'x', 1, 2, 0}
-	if !machine(true).Replay(t, tape) {
-		t.Fatalf("benign mutant replay failed")
+	if r := machine(true).Exec(tape); r.Failure != nil {
+		t.Fatalf("benign mutant failed %q: %s", calls(r), r.Failure.Message)
 	}
 }
 
-func TestRecordAllocationCanary(t *testing.T) {
-	const (
-		modeEnv = "BOUNDEDRECORD_ALLOCATION_CANARY"
-		seedEnv = "BOUNDEDRECORD_ALLOCATION_SEED_FILE"
-	)
-	switch os.Getenv(modeEnv) {
-	case "replay":
-		data, err := corpus.ReadFile(os.Getenv(seedEnv))
-		if err != nil {
-			t.Fatal(err)
-		}
-		machine(true).Replay(t, data)
-		return
-	case "discover":
-		m := machine(true)
-		m.Name = ""
-		m.Run(t, 500)
-		return
-	case "":
-	default:
-		t.Fatalf("unknown canary mode %q", os.Getenv(modeEnv))
-	}
+const canaryEnv = "BOUNDEDRECORD_ALLOCATION_CANARY"
 
-	seedPath, err := filepath.Abs(filepath.Join("testdata", "fuzz", "FuzzRecord", "length-order"))
-	if err != nil {
-		t.Fatal(err)
+// TestRecordAllocationCanary checks that budget.Alloc catches the planted
+// allocation-before-validation bug: the length-order seed fails against
+// the mutant, and a pinned Machine.Run finds and shrinks it from random
+// inputs. Only the child process started by the discover subtest runs the
+// mutant under Run; the fuzz target always uses the fixed decoder.
+func TestRecordAllocationCanary(t *testing.T) {
+	if os.Getenv(canaryEnv) == "discover" {
+		machine(true).Run(t, 500)
+		return
 	}
 
 	t.Run("replay", func(t *testing.T) {
-		dir := t.TempDir()
-		out := runCanaryChild(t, dir, []string{"-test.run=^TestRecordAllocationCanary$", "-test.v"}, map[string]string{
-			modeEnv: "replay",
-			seedEnv: seedPath,
-		})
-		for _, want := range []string{
-			"budget: ",
-			fmt.Sprintf("(%d/byte + %d)", allocPerByte, allocOverhead),
-		} {
-			if !strings.Contains(out, want) {
-				t.Fatalf("replay canary output missing %q:\n%s", want, out)
-			}
-		}
-		if !strings.Contains(normalizedLines(out), "op sequence (3 ops):\nbuild\nmutate\ndecode") {
-			t.Fatalf("replay canary did not run the expected operations:\n%s", out)
-		}
-		if strings.Contains(out, "record oracle mismatch") {
-			t.Fatalf("replay canary failed its semantic oracle as well as its budget:\n%s", out)
+		r := checkOverBudget(t, readSeed(t, "length-order"))
+		if got, want := names(r), []string{"build", "mutate", "decode"}; !slices.Equal(got, want) {
+			t.Errorf("ops = %q, want %q", got, want)
 		}
 	})
 
 	t.Run("discover", func(t *testing.T) {
 		dir := t.TempDir()
-		out := runCanaryChild(t, dir, []string{
-			"-test.run=^TestRecordAllocationCanary$",
-			"-test.v",
-			"-fuzztape.seed=1",
-		}, map[string]string{
-			modeEnv: "discover",
-		})
-		for _, want := range []string{
-			"budget: ",
-			fmt.Sprintf("(%d/byte + %d)", allocPerByte, allocOverhead),
-			"fuzztape: shrunk failing input",
-		} {
-			if !strings.Contains(out, want) {
-				t.Fatalf("discover canary output missing %q:\n%s", want, out)
-			}
-		}
-		if !strings.Contains(normalizedLines(out), "op sequence (3 ops):\nbuild\nmutate\ndecode") {
-			t.Fatalf("discover canary did not shrink to build/mutate/decode:\n%s", out)
-		}
-		if strings.Contains(out, "record oracle mismatch") {
-			t.Fatalf("discover canary failed its semantic oracle as well as its budget:\n%s", out)
-		}
-		if entries, err := os.ReadDir(dir); err != nil || len(entries) != 0 {
-			t.Fatalf("discover canary left stray files in temp dir: entries=%v err=%v", entries, err)
-		}
+		runCanaryChild(t, dir, "-test.run=^TestRecordAllocationCanary$", "-fuzztape.seed=1")
+		data := readSavedSeed(t, dir)
+		r := checkOverBudget(t, data)
+		t.Logf("shrunk to %d bytes: %q: %s", len(data), calls(r), r.Failure.Message)
 	})
 }
 
-func runCanaryChild(t *testing.T, dir string, args []string, overrides map[string]string) string {
+// checkOverBudget checks that data fails the mutant the way the planted
+// bug fails: it starts with build, mutate and decode, the last decode
+// sees one oversized record, which the semantic oracle accepts because
+// the mutant still rejects it, and budget.Alloc's end-of-sequence check
+// then fails. Ops after that decode may only replace the frame. The fixed
+// decoder must pass the same input. It returns the mutant's result.
+func checkOverBudget(t *testing.T, data []byte) fuzztape.Result {
+	t.Helper()
+	if r := machine(false).Exec(data); r.Failure != nil {
+		t.Fatalf("fixed decoder failed %q: %s", calls(r), r.Failure.Message)
+	}
+	r, s := execState(machine(true), data)
+	if r.Failure == nil {
+		t.Fatalf("mutant passed: %q", calls(r))
+	}
+	if r.Failure.Phase != fuzztape.Cleanup {
+		t.Fatalf("failure in %s: %s; want budget.Alloc's end-of-sequence check", r.Failure.Phase, r.Failure.Message)
+	}
+	got := names(r)
+	if want := []string{"build", "mutate", "decode"}; len(got) < 3 || !slices.Equal(got[:3], want) {
+		t.Errorf("ops = %q, want %q first", got, want)
+	}
+	if i := slices.Index(got, "decode"); i >= 0 && slices.ContainsFunc(got[i+1:], func(op string) bool { return op != "build" }) {
+		t.Errorf("ops = %q, want only build after the decode", got)
+	}
+	if len(s.want) != 1 || s.want[0].err != errTooLarge {
+		t.Errorf("decode = %+v, want one oversized record", s.want)
+	}
+	return r
+}
+
+// readSavedSeed returns the input Machine.Run saved under dir, the child's
+// working directory, and checks that the child wrote nothing else.
+func readSavedSeed(t *testing.T, dir string) []byte {
+	t.Helper()
+	var files []string
+	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			files = append(files, path)
+		}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(files) != 1 || filepath.Dir(files[0]) != filepath.Join(dir, "testdata", "fuzz", "FuzzRecord") {
+		t.Fatalf("discover canary wrote %q, want one seed in testdata/fuzz/FuzzRecord", files)
+	}
+	data, err := corpus.ReadFile(files[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
+}
+
+// runCanaryChild reruns this test binary in dir with canaryEnv set to
+// discover and requires that it fail as a test.
+func runCanaryChild(t *testing.T, dir string, args ...string) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, os.Args[0], args...)
 	cmd.Dir = dir
-	cmd.Env = replaceEnv(os.Environ(), overrides)
+	cmd.Env = append(os.Environ(), canaryEnv+"=discover")
 	out, err := cmd.CombinedOutput()
 	if ctx.Err() != nil {
 		t.Fatalf("canary timed out: %v\n%s", ctx.Err(), out)
 	}
 	var exit *exec.ExitError
 	if !errors.As(err, &exit) || exit.ExitCode() != 1 {
-		t.Fatalf("canary exit = %v, want exit 1\n%s", err, out)
+		t.Fatalf("canary: got %v, want test failure exit 1\n%s", err, out)
 	}
-	return string(out)
-}
-
-func replaceEnv(env []string, overrides map[string]string) []string {
-	out := make([]string, 0, len(env)+len(overrides))
-	for _, entry := range env {
-		key, _, _ := strings.Cut(entry, "=")
-		if _, drop := overrides[key]; !drop {
-			out = append(out, entry)
-		}
-	}
-	for k, v := range overrides {
-		out = append(out, k+"="+v)
-	}
-	return out
-}
-
-func normalizedLines(s string) string {
-	lines := strings.Split(s, "\n")
-	for i := range lines {
-		lines[i] = strings.TrimSpace(lines[i])
-	}
-	return strings.Join(lines, "\n")
 }
 
 func TestReference(t *testing.T) {
