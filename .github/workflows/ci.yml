@@ -16,15 +16,15 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
-          go-version: '>=1.26'
+          go-version-file: go.mod
+
+      - name: Install clang
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang
 
       - name: Run root Go tests
         run: go test -v ./...
-
-      - name: Run walstore and walreset tests
-        run: |
-          go test -v ./walstore
-          go test -v ./walreset
 
       - name: Run ccoverexample deterministic tests
         run: ./scripts/test-local.sh
@@ -36,21 +36,35 @@ jobs:
           go test -v ./...
         working-directory: c-libfuzzer
 
-      - name: Check and test combined-libfuzzer
+      - name: Check, verify, and test combined-libfuzzer
         run: |
           make check
+          make verify
           go test -v ./...
         working-directory: combined-libfuzzer
+
+  swiftcover:
+    runs-on: macos-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Run swiftcoverexample controls
+        run: ./scripts/check-controls.sh
+        working-directory: swiftcoverexample
 
   # Discover every fuzz target in the repository. `go test -fuzz ./...`
   # would silently fuzz one arbitrary target forever, so the targets are
   # enumerated instead and fanned out one job apiece.
   #
   # fuzztape's discovery is filesystem-based and crosses module
-  # boundaries, but `fuzztape run` shells out to `go test` in the current
-  # directory, so a target in a nested module has to be run from that
-  # module. The matrix therefore carries the module directory alongside
-  # the package and target name.
+  # boundaries, so each module's targets are filtered against nested
+  # modules and run from their own module directory.
   fuzz-discover:
     runs-on: ubuntu-latest
     outputs:
@@ -62,14 +76,14 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
-          go-version: '>=1.26'
+          go-version-file: go.mod
 
       - name: Install fuzztape
         run: go install github.com/tmc/fuzztape/cmd/fuzztape@v0.2.0
 
       - name: List fuzz targets
         run: |
-          for mod in $(find . -name go.mod -not -path './.git/*' -exec dirname {} \; | sort); do
+          for mod in $(find . -name go.mod -not -path './.git/*' -not -path './swiftcoverexample/go.mod' -exec dirname {} \; | sort); do
             echo "== $mod"
             (cd "$mod" && fuzztape list .) || true
           done
@@ -77,24 +91,23 @@ jobs:
       - name: Build target matrix
         id: discover
         run: |
-          mods=$(find . -name go.mod -not -path './.git/*' -exec dirname {} \; | sort)
+          all_mods=$(find . -name go.mod -not -path './.git/*' -exec dirname {} \; | sort)
+          mods=$(find . -name go.mod -not -path './.git/*' -not -path './swiftcoverexample/go.mod' -exec dirname {} \; | sort)
           entries='[]'
           for mod in $mods; do
             # fuzztape's discovery walks the filesystem and does not stop
             # at a nested go.mod, so the root module also reports the
-            # targets in c-libfuzzer and ccoverexample. Drop the ones a
-            # nested module owns; that module lists them itself.
-            nested=$(for sub in $mods; do
+            # targets in c-libfuzzer, ccoverexample, and swiftcoverexample.
+            # Drop the ones any nested module owns; Linux modules list
+            # their own targets, while swiftcoverexample is macOS-only.
+            nested=$(for sub in $all_mods; do
               case "$sub" in "$mod"/*) echo "${sub#"$mod"/}" ;; esac
             done | jq -Rsc 'split("\n") | map(select(. != ""))')
             # fuzztape exits non-zero on a module with no fuzz targets.
             json=$(cd "$mod" && fuzztape matrix .) || continue
-            # ccoverexample's C target ships a planted bug on purpose,
-            # so FuzzMachine finds it and saves a seed that reds the
-            # suite from then on. Fuzzing a target whose system under
-            # test is knowingly broken only manufactures corpus files;
-            # the bug is already pinned by TestRevokedCommitCanary.
-            json=$(jq -c 'map(select(.name != "FuzzMachine"))' <<<"$json")
+            # FuzzStoreSpec is gated behind `//go:build tlaplus` and not
+            # part of the default build against fuzztape v0.2.0.
+            json=$(jq -c 'map(select(.name != "FuzzStoreSpec"))' <<<"$json")
             entries=$(jq -c --argjson add "$json" --argjson nested "$nested" --arg mod "$mod" '
               . + ($add
                    | map(select(.pkg as $p
@@ -122,10 +135,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
-          go-version: '>=1.26'
-
-      - name: Install fuzztape
-        run: go install github.com/tmc/fuzztape/cmd/fuzztape@v0.2.0
+          go-version-file: go.mod
 
       # Keyed per target: an uncached fuzzer restarts from nothing every
       # run and never gets past the shallow inputs.
@@ -152,8 +162,8 @@ jobs:
           echo "GOWORK=off" >> "$GITHUB_ENV"
         working-directory: ccoverexample
 
-      # `fuzztape run` has no per-target selector, so this fuzzes every
-      # target in the package. Each package here holds exactly one.
+      # Run exactly one fuzz target per matrix job, including packages
+      # that define multiple fuzz targets (e.g. walstore, ccoverexample).
       - name: Fuzz ${{ matrix.name }}
-        run: fuzztape run -time 60s ${{ matrix.pkg }}
+        run: go test -run '^$' -fuzz '^${{ matrix.name }}$' -fuzztime 60s ./${{ matrix.pkg }}
         working-directory: ${{ matrix.module }}
