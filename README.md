@@ -45,15 +45,19 @@ every later `Open` stopped at the same spot — a record written and
 durably closed after a recovery was simply gone on the open after
 that.
 
-fuzztape found it on the fourth operation it tried (at the original
-reproduction commit):
+fuzztape found it on the fourth operation it tried. At the original
+reproduction commit (`2bdd69f`), the saved seed replays with
+fuzztape v0.3.0 as follows.
 
 	--- FAIL: TestStore/seed/fuzztape-dfe855a09949204
-	    reopen: walstore: replay seg-000000.log at offset 0: corrupt record
-	    fuzztape: op sequence (3 ops):
+	    reopen: walstore: replay seg-000000.log at offset 0: walstore: corrupt record
+	    fuzztape: op sequence (4 ops):
 	        put
 	        crash
 	        put
+	        reopen
+
+The final `reopen` is the failing operation.
 
 By hand, in bytes: a 9-byte record cut to 6, then a `put` appending at
 offset 6, then an open that cannot parse the 15 bytes that result.
@@ -72,13 +76,17 @@ Fixed in `walstore: cut the log back to the last readable record on
 open`. After `storeMachine` evolved (`delete_live` moved to `OpOver`),
 the current seed was regenerated as
 `walstore/testdata/fuzz/FuzzStore/corpus-cd50428ab55ad029`, which
-decodes to `put`, `crash`, `get`, `reopen`, `put`, `reopen`, `delete`
-and is checked by `TestCorpusAudit` to preserve the Bug 1 sequence.
+decodes to `put`, `crash`, `get`, `reopen`, `put`, `reopen`, `delete`.
+`TestCorpusAudit` pins that sequence, and checks that the seed fails
+at the second `reopen` with the truncation switched off and passes
+with it on. [walstore/README.md](walstore/README.md) covers the
+package in full.
 
 ## Running it
 
 	go test ./...                      # runs root-module tests and saved seeds
 	go test -run '^$' -fuzz '^FuzzStore$' ./walstore/
+	go test -run '^$' -fuzz '^FuzzStoreSpec$' ./walstore/
 	go test -run '^$' -fuzz '^FuzzWALReset$' ./walreset/
 	go test -run '^$' -fuzz '^FuzzCachedStore$' ./cachedstore/
 
@@ -87,16 +95,12 @@ way becomes a seed replayed by both. `FuzzWALReset` and
 `FuzzCachedStore` exercise the fixed concurrency models; their
 subprocess canaries keep the vulnerable interleavings live.
 
-`-fuzz` takes one target in one package, so `go test -fuzz ./...` fuzzes
-one arbitrary target and never reaches the rest. `fuzztape`'s CLI
-discovers targets by walking the filesystem and does not stop at nested
-`go.mod` files, so running `fuzztape run .` from the repository root
-will hit nested modules (`ccoverexample`, `c-libfuzzer`,
-`swiftcoverexample`) and fail. Scope it to root-module packages or run
-it from inside each nested module:
+`go test -fuzz` selects one target in one package. The `fuzztape`
+command runs every target in a module with a separate budget for each.
+It skips nested modules. Run it from the module you want to fuzz.
 
-	go run github.com/tmc/fuzztape/cmd/fuzztape list ./walstore ./walreset ./cachedstore
-	go run github.com/tmc/fuzztape/cmd/fuzztape run -time 60s ./walstore ./walreset ./cachedstore
+	go run github.com/tmc/fuzztape/cmd/fuzztape list
+	go run github.com/tmc/fuzztape/cmd/fuzztape run -time 60s
 	(cd c-libfuzzer && go run github.com/tmc/fuzztape/cmd/fuzztape run -time 60s .)
 
 CI discovers every module separately and fans each target out into its
@@ -105,29 +109,39 @@ the long arms and `make fuzz` stay local.
 
 ## What `walstore` exercises today
 
-`walstore` covers the full lifecycle of a single-node WAL with isolated
-subprocess negative controls (`canary_test.go`) proving each oracle
-fires when its invariant is broken:
+`walstore` covers the full lifecycle of a single-node WAL. Isolated
+subprocess negative controls (`TestCanary` in `canary_test.go`) prove
+each oracle fires when its invariant is broken. Each child saves its
+shrunk input in a temporary directory, and the parent checks it with
+`Machine.Exec`: the input must fail with the bug planted and pass
+without it.
 
-- **Tail truncation on open** (`TestCanarySkipTailTruncate`): Bug 1
-  above — `Open` truncates torn tails so later appends stay readable.
-- **Rollover durability** (`TestCanarySkipRollSync`): `crash` truncates
+- **Tail truncation on open** (`TestCanary/store-skip-tail-truncate`):
+  Bug 1 above — `Open` truncates torn tails so later appends stay
+  readable.
+- **Rollover durability** (`TestCanary/store-skip-roll-sync`): `crash` truncates
   every unsynced segment across the volume and can drop empty unsynced
   trailing segments, catching a missing `Sync` before segment rollover.
 - **Short-write repair and transient I/O errors** (`FuzzFaultStore`,
-  `TestCanarySkipShortRepair`, `TestOpenTransientReadErrorDoesNotTruncate`):
-  `faults.ReadWriter` plus short-write and mid-record read faults verify
+  `TestCanary/fault-skip-short-repair`, `TestOpenTransientReadErrorDoesNotTruncate`):
+  `faults.ShortWriteOp`, `faults.ReadWriter`, and mid-record read faults verify
   that partial writes are truncated back cleanly and transient read
   errors never truncate durable records.
 - **Record-length overflow and allocation ceiling** (`budget.Alloc`,
-  `TestRecordAllocBudget`, `TestCanaryRecordAllocBudget`): `logReader`
+  `TestRecordAllocBudget`, `TestCanary/alloc-skip-record-len-check`): `logReader`
   bounds `keyLen` and `valLen` against segment size and `maxRecordSize`
   without `uint64` overflow before allocating.
+- **TLA+ oracle** (`spec_test.go`, `testdata/WAL.tla`): `specMachine`
+  drives the same operations and checks every observed state against
+  the specification with `fuzztape/tlaplus`, instead of the
+  hand-written prefix search. It runs in the default `go test`, with
+  its own `TestCanary/spec-skip-*` controls.
 - **Harness and corpus tooling**: rejection-free `delete_live` via
   `fuzztape.OpOver`, op-frequency and fault-rate assertions via
   `stats.Wrap`, operation-boundary crossing via `splice.Cross`,
   standalone regression generation via `trace.Repro`/`trace.File`, and
-  seed hygiene via `corpus.Audit`.
+  seed hygiene via `corpus.Audit`, with each seed's op sequence and
+  failure pinned by `Machine.Exec`.
 
 Resource-leak tracking (`budget.Ledger`) and concurrent linearizability
 (`sched` + `linear`) live in dedicated examples below (`leasepool/`,
@@ -138,7 +152,7 @@ Resource-leak tracking (`budget.Ledger`) and concurrent linearizability
 ### [walreset](walreset/README.md) — SQLite WAL-reset race
 
 `walreset` models the historical SQLite WAL-reset race described by
-[SQLite](https://www.sqlite.org/wal.html#walresetbug) and by
+[SQLite](https://www.sqlite.org/wal.html#the_wal_reset_bug) and by
 [Tailscale](https://tailscale.com/blog/sqlite-wal-reset-bug). Using
 `sched.Scheduler` inside a `testing/synctest` bubble, it interleaves
 concurrent checkpoints and writers against a four-page database model
@@ -146,8 +160,10 @@ and per-generation WAL frame log.
 
 The vulnerable model advances the WAL-index `backfill` mark without
 checking whether the WAL generation changed across the yield. The
-subprocess canary shrinks the schedule that corrupts the database; the
-fixed model rechecks the generation and passes every schedule. This is a
+subprocess canary finds a schedule in which the WAL index claims frames
+that never reached the database, and the `reset-race` seed pins
+SQLite's four steps as an exact 3-op schedule. The fixed model rechecks
+the generation and passes every schedule. This is a
 model of SQLite's test-only reproduction seam, not a claim that an
 ordinary timing test can force the upstream race.
 

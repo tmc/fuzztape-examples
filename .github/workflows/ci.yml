@@ -58,13 +58,8 @@ jobs:
         run: ./scripts/check-controls.sh
         working-directory: swiftcoverexample
 
-  # Discover every fuzz target in the repository. `go test -fuzz ./...`
-  # would silently fuzz one arbitrary target forever, so the targets are
-  # enumerated instead and fanned out one job apiece.
-  #
-  # fuzztape's discovery is filesystem-based and crosses module
-  # boundaries, so each module's targets are filtered against nested
-  # modules and run from their own module directory.
+  # Discover the native Go fuzz targets that run on Ubuntu. The combined
+  # example uses libFuzzer directly, and the Swift example requires macOS.
   fuzz-discover:
     runs-on: ubuntu-latest
     outputs:
@@ -79,41 +74,16 @@ jobs:
           go-version-file: go.mod
 
       - name: Install fuzztape
-        run: go install github.com/tmc/fuzztape/cmd/fuzztape@v0.2.0
-
-      - name: List fuzz targets
-        run: |
-          for mod in $(find . -name go.mod -not -path './.git/*' -not -path './swiftcoverexample/go.mod' -exec dirname {} \; | sort); do
-            echo "== $mod"
-            (cd "$mod" && fuzztape list .) || true
-          done
+        run: go install github.com/tmc/fuzztape/cmd/fuzztape@v0.3.0
 
       - name: Build target matrix
         id: discover
         run: |
-          all_mods=$(find . -name go.mod -not -path './.git/*' -exec dirname {} \; | sort)
-          mods=$(find . -name go.mod -not -path './.git/*' -not -path './swiftcoverexample/go.mod' -exec dirname {} \; | sort)
           entries='[]'
-          for mod in $mods; do
-            # fuzztape's discovery walks the filesystem and does not stop
-            # at a nested go.mod, so the root module also reports the
-            # targets in c-libfuzzer, ccoverexample, and swiftcoverexample.
-            # Drop the ones any nested module owns; Linux modules list
-            # their own targets, while swiftcoverexample is macOS-only.
-            nested=$(for sub in $all_mods; do
-              case "$sub" in "$mod"/*) echo "${sub#"$mod"/}" ;; esac
-            done | jq -Rsc 'split("\n") | map(select(. != ""))')
-            # fuzztape exits non-zero on a module with no fuzz targets.
-            json=$(cd "$mod" && fuzztape matrix .) || continue
-            # FuzzStoreSpec is gated behind `//go:build tlaplus` and not
-            # part of the default build against fuzztape v0.2.0.
-            json=$(jq -c 'map(select(.name != "FuzzStoreSpec"))' <<<"$json")
-            entries=$(jq -c --argjson add "$json" --argjson nested "$nested" --arg mod "$mod" '
-              . + ($add
-                   | map(select(.pkg as $p
-                                | [$nested[] | select($p == . or ($p | startswith(. + "/")))]
-                                | length == 0))
-                   | map(. + {module: $mod}))' <<<"$entries")
+          for mod in . ./c-libfuzzer ./ccoverexample; do
+            echo "== $mod"
+            json=$(cd "$mod" && fuzztape matrix .)
+            entries=$(jq -c --argjson add "$json" --arg mod "$mod" '. + ($add | map(. + {module: $mod}))' <<<"$entries")
           done
           echo "targets=$entries" >> "$GITHUB_OUTPUT"
           echo "$entries"

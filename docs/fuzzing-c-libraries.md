@@ -28,12 +28,11 @@ input decodes to a valid operation sequence, and truncating the input
 truncates the behavior:
 
 ```
-fuzz input:   [ 02 | 1f | 00 | 03 | 01 | 9a ...............]
+fuzz input:   [ 00 | 01 | 00 | 02 | 00 | 03 ]
                 │    │    │    │    │    │
-tape reads:   IntN(4)=2  IntN(4)=0  IntN(4)=1
-                   Byte()=0x1f  Byte()=0x03  Bytes(n)=...
-                │         │         │
-decoded ops:  parse(buf)  reset     append(0x03, ...)
+tape reads:   IntN(1)│  IntN(1)│  IntN(1)│
+                     Byte()    Byte()    Byte()
+decoded ops:  step(1)   step(2)   step(3)
 ```
 
 The engine mutating those bytes — whether Go's native fuzzer or
@@ -47,35 +46,29 @@ input decodes to a bounded op sequence applied to a fresh system
 under test (or a `model.Pair` comparing C against a Go reference),
 with an invariant checked after every step:
 
-```go
-type pair = model.Pair[*sutState, *refModel]
+This excerpt uses the helpers in
+[ccoverexample/machine_test.go](../ccoverexample/machine_test.go).
+`stepOp` compares the resulting C and Go states and records the input
+byte with `NewRecordedOp`. The optional C-only oracle checks for a
+commit after revocation.
 
+```go
 var machine = fuzztape.Machine[pair]{
 	Name: "FuzzMachine",
-	Init: model.Init(
-		func(t *fuzztape.T) *sutState {
-			ccover.ResetMachine()
-			return new(sutState)
-		},
-		func(t *fuzztape.T) *refModel {
-			return newRefModel()
-		},
-	),
-	Ops: []fuzztape.Op[pair]{
-		model.Op("step", func(t *fuzztape.Tape) byte { return t.Byte() },
-			(*sutState).step, // cgo call into the C library
-			(*refModel).step, // pure Go reference model
-		),
-	},
+	Init: initPair,
+	Ops:  []fuzztape.Op[pair]{stepOp(func(t *fuzztape.Tape) byte { return t.Byte() })},
 	Check: func(t *fuzztape.T, p pair) {
-		if canaryEnabled && ccover.RevokedCommit() { // C-side oracle (CCOVER_CANARY=1)
-			t.Fatalf("C target committed a privileged write after revocation")
+		if canaryEnabled {
+			checkRevokedCommit(t, p)
 		}
 	},
 	MaxOps: 8,
 }
 
 func FuzzMachine(f *testing.F) {
+	// The canary needs five operations: open, authenticate, stage, revoke,
+	// commit. The seed opens the transaction only. C feedback must retain
+	// the four remaining C-only prefixes before it can reach the canary.
 	f.Add([]byte{0, 1})
 	machine.Fuzz(f)
 }
@@ -146,8 +139,11 @@ default build).
 The cost: coverage of the *Go* decode logic is now invisible, and the
 native `go test` UX is gone — corpus and crashes are libFuzzer's.
 
-Worked example: `c-libfuzzer/` (a bounds-checked packet parser;
-`make fuzz`).
+The [packet parser example](../c-libfuzzer/README.md) also uses the
+same machine in Go tests. Its libFuzzer entry point calls
+`parserMachine.Exec` and panics if the result reports a failure.
+Four named [Go corpus seeds](../c-libfuzzer/testdata/seeds) pin the
+decoded operations across the two entry points.
 
 ## Arrangement C: libFuzzer drives, combined Go + C coverage
 
@@ -165,43 +161,32 @@ The Go compiler has a libFuzzer mode: built with
 carries the same inline 8-bit counters clang emits, and both modules
 register with the one engine at startup:
 
-	INFO: Loaded 2 modules (5378 inline 8-bit counters): 21 [...], 5357 [...]
+	INFO: Loaded 2 modules   (6005 inline 8-bit counters): 21 [...], 5984 [...]
 
-Now progress in *either* language is retained: the tape decode
-branches, the harness logic, and every C state transition all guide
+The counter totals vary with the build. Progress in *either* language is retained: the tape decode
+branches, the harness logic, and C edges all guide
 the same corpus. The harness exports both `LLVMFuzzerInitialize` (so
 the async c-archive Go runtime finishes registering its counters before
 libFuzzer starts) and `LLVMFuzzerTestOneInput` directly from Go, using
-the same 2-byte-per-step op-selector layout as `fuzztape.Machine` so
-crash tapes replay across both engines without translation:
+the same tape format as `ccoverexample`. Each step consumes an
+`IntN(1)` selector followed by the input byte. Selectors 0 through 3
+consume one byte. Larger selectors also consume eight more, so only the
+small selectors give a two-byte step.
+
+This excerpt from [combined-libfuzzer/harness.go](../combined-libfuzzer/harness.go)
+calls the shared machine decoder. The C oracle runs after every step.
 
 ```go
-//export LLVMFuzzerInitialize
-func LLVMFuzzerInitialize(argc *C.int, argv ***C.char) C.int { return 0 }
-
 //export LLVMFuzzerTestOneInput
 func LLVMFuzzerTestOneInput(data *C.uint8_t, size C.size_t) C.int {
 	var input []byte
 	if size > 0 {
 		input = unsafe.Slice((*byte)(unsafe.Pointer(data)), int(size))
 	}
-	replayTape(input)
-	return 0
-}
-
-func replayTape(input []byte) {
-	t := fuzztape.New(input)
-	C.machine_reset()
-	for range maxOps {
-		if t.Done() {
-			break
-		}
-		_ = t.IntN(len(combinedMachine.Ops)) // matches Machine op-selector layout
-		C.machine_step(C.uint8_t(t.Byte()))
-		if C.machine_revoked_commit() != 0 {
-			panic("C machine committed a privileged write after revocation")
-		}
+	if f := fuzzMachine.Exec(input).Failure; f != nil {
+		panic(f.Message)
 	}
+	return 0
 }
 ```
 
@@ -221,8 +206,9 @@ OSS-Fuzz-proven internals (`-d=libfuzzer`, the `libfuzzer` tag), and
 on a clang that ships libFuzzer's runtime (Apple's Xcode clang does
 not; use LLVM from Homebrew).
 
-Worked example: `combined-libfuzzer/` — its README is the
-from-scratch walkthrough of the three build mechanisms.
+The [combined libFuzzer example](../combined-libfuzzer/README.md)
+walks through the build. [harness_test.go](../combined-libfuzzer/harness_test.go)
+checks replay and the C oracle.
 
 ## Arrangement D (research): native Go fuzzer, C counters appended
 
@@ -280,14 +266,14 @@ How fuzztape's packages map across the repository:
 | `Machine` (`Init`, `Ops`, `Check`, `MaxOps`) | all Go, C, and Swift examples | Stateful property-test harness |
 | `Machine.Run` shared corpus | all Go examples, `ccoverexample`, `c-libfuzzer`, `combined-libfuzzer`, `swiftcoverexample` | Bounded pseudo-random execution in plain `go test` |
 | `Gen` (`IntRange`, `Map`, `Const`, `StringASCII`, `Weighted`, `OneOf`, `Pick`, `Duration`) | `walstore`, `cachedstore`, `boundedrecord`, `transferledger`, `ttlcache` (`Duration`, `Pick`), `ccoverexample` (`OneOf`, `Weighted`), `c-libfuzzer` (`OneOf`, `Weighted`, `IntRange`), `swiftcoverexample` (`OneOf`, `Pick`) | Structured packet, timing, and key-value generators |
-| `Op` combinators (`When`, `Weight`, `OpOver`, `NewOp`) | `walstore` (`OpOver`, `NewOp`), `leasepool` (`OpOver`), `ccoverexample` (`OpOver`), `cachedstore`, `walreset`, `c-libfuzzer`, all 6 Go pattern packages | Guarded, weighted, and rejection-free collection operations |
+| `Op` combinators (`When`, `Weight`, `OpOver`, `NewOp`) | `walstore` (`OpOver` in the store machine, `NewOp` in the spec machine), `leasepool` (`OpOver`), `ccoverexample` (`OpOver`), `cachedstore`, `walreset`, `c-libfuzzer`, all 6 Go pattern packages | Guarded, weighted, and rejection-free collection operations |
 | `model` (`Pair`, `Init`, `Op`, `Equal`, `EqualFunc`) | `walstore`, `transferledger`, `ccoverexample`, `combined-libfuzzer`, `swiftcoverexample` | Differential testing against reference models |
 | `budget` (`Ledger`, `Alloc`) | `walstore` (`Alloc`), `boundedrecord` (`Alloc`), `leasepool` (`Ledger`), `ccoverexample` (`Ledger`, `Alloc`) | Leaked handle tracking and allocation ceilings |
 | `faults` (`ReadWriter`, `FailWriteOp`, `FailReadOp`) | `walstore`, `framedstream` | Tape-driven I/O fault injection |
 | `corpus` (`Add`, `Audit`, `Seeds`, `ReadFile`) | `walstore`, `cachedstore`, `walreset`, all 6 Go pattern packages, `c-libfuzzer` (`Add`, `Audit`, `ReadFile`) | Seed vector ingestion, parsing, and dead-seed detection |
 | `stats` (`Wrap`, `Report`) | `walstore`, `cachedstore`, `walreset`, all 6 Go pattern packages, `c-libfuzzer` | Op execution counting and starvation assertion |
 | `trace` (`Repro`, `File`, `Write`) | `walstore`, `ccoverexample` | Automatic generation of paste-able regression tests |
-| `splice` (`Splits`, `Cross`) | `walstore` | Crossing corpus tapes at operation boundaries |
+| `Machine.Splits` and `splice.Cross` | `walstore` | Crossing corpus tapes at operation boundaries |
 | `sched` (`Scheduler`, `StepOp`, `SettleOp`) & `Bubble` / `Stall` | `walreset` (`sched`, `Bubble`, `Stall`), `cachedstore` (`sched`, `SettleOp`, `Bubble`, `Stall`), `workqueue` (`sched`, `SettleOp`, `Bubble`), `walstore` (`Bubble`) | Deterministic concurrency scheduling, stall timeouts, and goroutine leak detection |
 | `linear` (`History`, `Check`, `Assert`) | `cachedstore`, `workqueue` | Linearizability checking over concurrent histories |
 
