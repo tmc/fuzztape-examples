@@ -1,3 +1,7 @@
 *.profraw
 *.profdata
 *.dSYM/
+*.test
+*.out
+*.a
+*.o

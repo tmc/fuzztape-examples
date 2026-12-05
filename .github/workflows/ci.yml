@@ -23,24 +23,28 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y clang
 
-      - name: Run root Go tests
-        run: go test -v ./...
+      - name: Vet and test root Go packages
+        run: |
+          go vet ./...
+          go test -race -short -v ./...
 
       - name: Run ccoverexample deterministic tests
         run: ./scripts/test-local.sh
         working-directory: ccoverexample
 
-      - name: Check and test c-libfuzzer
+      - name: Check, vet, and test c-libfuzzer
         run: |
           make check
-          go test -v ./...
+          go vet ./...
+          go test -race -short -v ./...
         working-directory: c-libfuzzer
 
-      - name: Check, verify, and test combined-libfuzzer
+      - name: Check, verify, vet, and test combined-libfuzzer
         run: |
           make check
           make verify
-          go test -v ./...
+          go vet ./...
+          go test -race -short -v ./...
         working-directory: combined-libfuzzer
 
   swiftcover:
@@ -54,8 +58,10 @@ jobs:
         with:
           go-version-file: go.mod
 
-      - name: Run swiftcoverexample controls
-        run: ./scripts/check-controls.sh
+      - name: Vet and run swiftcoverexample controls
+        run: |
+          GOWORK=off go vet ./...
+          ./scripts/check-controls.sh
         working-directory: swiftcoverexample
 
   # Discover the native Go fuzz targets that run on Ubuntu. The combined
@@ -74,7 +80,7 @@ jobs:
           go-version-file: go.mod
 
       - name: Install fuzztape
-        run: go install github.com/tmc/fuzztape/cmd/fuzztape@v0.3.0
+        run: go install github.com/tmc/fuzztape/cmd/fuzztape@v0.4.0
 
       - name: Build target matrix
         id: discover
