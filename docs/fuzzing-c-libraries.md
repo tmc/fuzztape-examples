@@ -19,6 +19,15 @@ against, and `go test`. But two things get in the way:
 [fuzztape](https://github.com/tmc/fuzztape) solves the second problem
 in a way that composes with every available answer to the first.
 
+## Module status & requirements
+
+| Module | Tier | OS | Toolchain | ASan/UBSan | Bare `go test`? |
+| --- | --- | --- | --- | --- | --- |
+| [c-libfuzzer](../c-libfuzzer/README.md) | Practical (Arrangement B) | Linux, macOS | Stock Go + LLVM clang | Yes (C side) | Yes (`go test -race ./...`) |
+| [combined-libfuzzer](../combined-libfuzzer/README.md) | Practical (Arrangement C) | Linux, macOS | Stock Go (`-d=libfuzzer`) + LLVM clang | No | Yes (`go test -race ./...`) |
+| [ccoverexample](../ccoverexample/README.md) | Research Prototype (Arrangement D) | Linux, macOS | Stock Go (deterministic tests & `budget.Ledger`) or pinned Go overlay (live C feedback) | No | No (run `./scripts/test-local.sh`) |
+| [swiftcoverexample](../swiftcoverexample/README.md) | Research Prototype (Arrangement D) | macOS only | Xcode Swift + pinned Go overlay (live feedback) | No | No (run `./scripts/check-controls.sh`) |
+
 ## The tape: bytes in, operation sequences out
 
 A `fuzztape.Tape` reads a flat fuzz input as a sequence of typed
@@ -109,10 +118,23 @@ oracle (a Go reference model) is the point; it is the cheapest to set
 up and keeps the full native UX: `testing.F`, seeds, corpus
 management, `machine.Replay` for deterministic regression tests.
 
-Worked example: `ccoverexample/machine_test.go` — including a planted
-C-only bug (gated behind `CCOVER_CANARY=1` so default `go test -fuzz`
-stays green) that this arrangement demonstrably struggles to find,
-which is the control for the others.
+Worked examples you can run directly with bare `go test -race ./...`:
+[c-libfuzzer](../c-libfuzzer/README.md) (`cd c-libfuzzer && go test -race ./...`)
+and [combined-libfuzzer](../combined-libfuzzer/README.md)
+(`cd combined-libfuzzer && go test -race ./...`) both run their
+`fuzztape.Machine` harnesses under stock `go test` without extra link
+flags. (The C-blind negative-control bug itself — gated behind
+`CCOVER_CANARY=1` so default runs stay green — lives in
+[ccoverexample/machine_test.go](../ccoverexample/machine_test.go);
+because `ccoverexample` compiles its C target into a separate archive
+passed via `CGO_LDFLAGS`, run it with `./scripts/test-local.sh` rather
+than bare `go test`.)
+
+Stock Go also supports C resource-leak checking across cgo without any
+overlay or libFuzzer build: [ccoverexample/budget_test.go](../ccoverexample/budget_test.go)
+uses `budget.Ledger.Check` (alongside `budget.Alloc` and `OpOver`) to
+catch a C handle leak (`-DCCOVER_HANDLE_LEAK`) directly under
+`./scripts/test-local.sh`.
 
 ## Arrangement B: libFuzzer drives, C coverage only
 
@@ -159,11 +181,11 @@ flowchart LR
 The Go compiler has a libFuzzer mode: built with
 `-tags=libfuzzer,libfuzzer_carchive -gcflags=all=-d=libfuzzer`, Go code
 carries the same inline 8-bit counters clang emits, and both modules
-register with the one engine at startup:
+register with the one engine at startup (historical `v0.3.0` build output):
 
 	INFO: Loaded 2 modules   (6005 inline 8-bit counters): 21 [...], 5984 [...]
 
-The counter totals vary with the build. Progress in *either* language is retained: the tape decode
+The counter totals vary with the Go/fuzztape version and build. Progress in *either* language is retained: the tape decode
 branches, the harness logic, and C edges all guide
 the same corpus. The harness exports both `LLVMFuzzerInitialize` (so
 the async c-archive Go runtime finishes registering its counters before
@@ -258,24 +280,8 @@ branches; watch D.
 
 ## Feature coverage
 
-How fuzztape's packages map across the repository:
-
-| Feature | Exercised by | Role |
-|---|---|---|
-| `Tape` (`Byte`, `IntN`, `Bytes`, `Done`) | all examples | Sequential front-to-back input decoding |
-| `Machine` (`Init`, `Ops`, `Check`, `MaxOps`) | all Go, C, and Swift examples | Stateful property-test harness |
-| `Machine.Run` shared corpus | all Go examples, `ccoverexample`, `c-libfuzzer`, `combined-libfuzzer`, `swiftcoverexample` | Bounded pseudo-random execution in plain `go test` |
-| `Gen` (`IntRange`, `Map`, `Const`, `StringASCII`, `Weighted`, `OneOf`, `Pick`, `Duration`) | `walstore`, `cachedstore`, `boundedrecord`, `transferledger`, `ttlcache` (`Duration`, `Pick`), `ccoverexample` (`OneOf`, `Weighted`), `c-libfuzzer` (`OneOf`, `Weighted`, `IntRange`), `swiftcoverexample` (`OneOf`, `Pick`) | Structured packet, timing, and key-value generators |
-| `Op` combinators (`When`, `Weight`, `OpOver`, `NewOp`) | `walstore` (`OpOver` in the store machine, `NewOp` in the spec machine), `leasepool` (`OpOver`), `ccoverexample` (`OpOver`), `cachedstore`, `walreset`, `c-libfuzzer`, all 6 Go pattern packages | Guarded, weighted, and rejection-free collection operations |
-| `model` (`Pair`, `Init`, `Op`, `Equal`, `EqualFunc`) | `walstore`, `transferledger`, `ccoverexample`, `combined-libfuzzer`, `swiftcoverexample` | Differential testing against reference models |
-| `budget` (`Ledger`, `Alloc`) | `walstore` (`Alloc`), `boundedrecord` (`Alloc`), `leasepool` (`Ledger`), `ccoverexample` (`Ledger`, `Alloc`) | Leaked handle tracking and allocation ceilings |
-| `faults` (`ReadWriter`, `FailWriteOp`, `FailReadOp`) | `walstore`, `framedstream` | Tape-driven I/O fault injection |
-| `corpus` (`Add`, `Audit`, `Seeds`, `ReadFile`) | `walstore`, `cachedstore`, `walreset`, all 6 Go pattern packages, `c-libfuzzer` (`Add`, `Audit`, `ReadFile`) | Seed vector ingestion, parsing, and dead-seed detection |
-| `stats` (`Wrap`, `Report`) | `walstore`, `cachedstore`, `walreset`, all 6 Go pattern packages, `c-libfuzzer` | Op execution counting and starvation assertion |
-| `trace` (`Repro`, `File`, `Write`) | `walstore`, `ccoverexample` | Automatic generation of paste-able regression tests |
-| `Machine.Splits` and `splice.Cross` | `walstore` | Crossing corpus tapes at operation boundaries |
-| `sched` (`Scheduler`, `StepOp`, `SettleOp`) & `Bubble` / `Stall` | `walreset` (`sched`, `Bubble`, `Stall`), `cachedstore` (`sched`, `SettleOp`, `Bubble`, `Stall`), `workqueue` (`sched`, `SettleOp`, `Bubble`), `walstore` (`Bubble`) | Deterministic concurrency scheduling, stall timeouts, and goroutine leak detection |
-| `linear` (`History`, `Check`, `Assert`) | `cachedstore`, `workqueue` | Linearizability checking over concurrent histories |
+The full repository-wide `fuzztape v0.4.0` capability map now lives in
+the root [README.md](../README.md#capability-tour).
 
 ## Out-of-scope features for synchronous C targets
 

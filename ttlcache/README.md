@@ -85,13 +85,24 @@ use the fixed variant. `TestCache` wraps the operations with `stats.Wrap` and
 asserts every operation executed, including live-key updates and empty-string
 values. `TestCacheCorpusAudit` runs `corpus.Audit` over the seed directory.
 
-From the repository root:
+From the repository root (`fuzztape v0.4.0`):
 
 ```sh
 go test -count=1 ./ttlcache
 go test -race -count=1 ./ttlcache
 go test -count=1 ./ttlcache -run='^TestCache(RefreshReplay|Canary|CorpusAudit)$' -v
 go test ./ttlcache -run='^$' -fuzz='^FuzzCache$' -fuzztime=5s -parallel=1
+```
+
+On `fuzztape v0.4.0`, `TestCache` checks op coverage with `stats.Report.Check`
+and `canary_test.go` uses `internal/canarytest` (`Discover`, `CheckDual`,
+`HasShape`):
+
+```text
+canary_test.go:129: mutant discovered and shrunk to 89 bytes:
+	put("b", "", 4)
+	put("b", "", 6)
+	advance(5)
 ```
 
 `TestCache` runs 500 `Machine.Run` cases (using the default seed behavior; pass

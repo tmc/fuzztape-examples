@@ -26,8 +26,9 @@ callback order, the `id` passed to `initialize`, and that the resource is
 outstanding in the ledger during initialization. After every op, `Check`
 compares `pool.live()` and the armed faults with the model. At the end of
 the sequence, a cleanup closes every lease still reachable and
-`budget.Ledger.Balanced` reports anything still outstanding, or released
-without being acquired.
+`budget.Ledger.Check` (formerly `Balanced` in v0.3.0) reports anything still
+outstanding, or released without being acquired. Negative-control canaries
+live in `canary_test.go` using `internal/canarytest`.
 
 ## Ops
 
@@ -90,12 +91,18 @@ read.
 
 ## Run
 
-From the module root:
+From the module root (`fuzztape v0.4.0`):
 
 ```sh
 go test -race -count=1 ./leasepool
 go test -count=1 ./leasepool -run '^TestLeasePoolCanary$' -v
 go test -count=1 ./leasepool -run '^$' -fuzz '^FuzzLeasePool$' -fuzztime=5s -parallel=1
+```
+
+Measured output on `fuzztape v0.4.0`:
+
+```text
+canary_test.go:96: shrunk to 10 bytes: ["fail_init" "open"]: budget: resources outstanding at end of sequence: resource/0 x1
 ```
 
 ## Limits

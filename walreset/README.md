@@ -194,7 +194,7 @@ what the fixed model's random cases explore.
 
 ## Run
 
-From the module root:
+From the module root (`fuzztape v0.4.0`):
 
 ```sh
 go test -race -count=1 ./walreset
@@ -202,8 +202,16 @@ go test -count=5 ./walreset -run '^TestWALReset(Seeds|Canary)$' -v
 go test ./walreset -run '^$' -fuzz '^FuzzWALReset$' -fuzztime=5s -parallel=1
 ```
 
+On `fuzztape v0.4.0`, `TestWALResetCanary` uses `internal/canarytest`
+(`Discover`, `HasShape`, and dual-`Exec` verifying the fixed model passes)
+and `TestWALResetStats` uses `stats.Report.Check`:
+
+```text
+machine_test.go:319: shrunk to 126 bytes, 9 ops: ["checkpoint" "write(0)" "checkpoint" "step" "write(1)" "step" "step" "step" "step"]
+```
+
 `TestFixedWALResetPasses` replays the seeds and runs 300 random cases
-against the fixed model. `TestWALResetStats` uses `stats.Wrap` to fail
+against the fixed model. `TestWALResetStats` uses `stats.Report.Check` to fail
 if any op never applied. `TestWALResetCorpusAudit` runs `corpus.Audit`
 on `testdata/fuzz/FuzzWALReset`. The yield points model where SQLite's
 threads can interleave. They do not substitute for `-race`, and the

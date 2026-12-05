@@ -103,13 +103,28 @@ below 64 bytes. The child's `op sequence` log shows the unshrunk input, so the
 parent's `Exec` output is the one to read. Normal tests and fuzzing use the
 fixed implementation.
 
-Run from the module root:
+Run from the module root (`fuzztape v0.4.0`):
 
 ```sh
 go test -count=1 ./framedstream
 go test -race -count=1 ./framedstream
-go test -count=1 -run '^Test(ShortWrite(Regression|Canary)|FramedStreamCorpusAudit)$' -v ./framedstream
+go test -count=1 -run '^Test(ShortWrite(Regression|Canary)|FramedStreamCorpusAudit|PacketBatchRoundTrip)$' -v ./framedstream
 go test -run '^$' -fuzz '^FuzzFramedStream$' -fuzztime=5s -parallel=1 ./framedstream
+```
+
+`packet_test.go` (`TestPacketBatchRoundTrip`) also demonstrates pure-Go
+`fuzztape.OneOf` and `fuzztape.SliceOf` generator combinators by building
+typed packet batches (ping, ASCII text, binary) and verifying round-trip
+framing across injected short writes. Canary tests live in `canary_test.go`
+using `internal/canarytest`.
+
+Measured output on `fuzztape v0.4.0`:
+
+```text
+canary_test.go:99: mutant discovered and shrunk to 102 bytes:
+	append("\x00\x00\x00\x00\x00\x00\x00\x00"... (64 bytes))
+	flush
+--- PASS: TestPacketBatchRoundTrip (0.00s)
 ```
 
 `TestFramedStream` runs 1,000 `Machine.Run` cases plus the saved corpus, wraps

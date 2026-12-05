@@ -14,16 +14,35 @@ accounts and funds are valid.
 The machine pairs `*ledger` (a map) with `*ledgerModel` (a value array)
 in a `model.Pair`, built with `model.Init`. Each tape runs at most 24 ops.
 
-Each op draws its argument once, applies it to both sides, and fails if
-their results differ. `model.Op` does this but draws its argument
-internally, so it cannot record it. The test's `recordedOp` helper does
-the same on top of `fuzztape.NewRecordedOp`, so each `Record` from
-`Machine.Exec` carries its argument: `transfer(0, -1, 2)`, not just
+Rather than mirroring `ledger.transfer`'s internal error-checking order
+line-for-line, `ledgerModel` checks the specification predicates
+(`canCreate`, `canTransfer`): an op must succeed iff the precondition
+holds, update balances when accepted, and leave every balance unchanged
+when rejected. Each op uses `fuzztape.NewRecordedOp`, so each `Record`
+from `Machine.Exec` carries its argument: `transfer(0, -1, 2)`, not just
 `transfer`.
 
 After every op, `Check` verifies `len(accounts) == count`, per-account
 bounds `[0, 9]`, conservation of the total created balance, and, through
 `model.Equal`, a snapshot of `balance(id)` for every ID in `-1..4`.
+
+## `When` vs `OpOver` vs `T.Rejectf`
+
+`fuzztape` provides three ways to handle preconditions:
+
+- **`Op.When`**: state-only gate checked *before* drawing from the tape
+  (for example, disabling `pop` on an empty stack). Zero wasted draws.
+- **`fuzztape.OpOver`**: picks an element from a live candidate slice
+  derived from the state (see `walstore`'s `delete_live` and
+  `leasepool`'s `close`). Always valid by construction.
+- **`T.Rejectf`**: post-draw rejection for a constraint that depends on
+  the drawn values themselves (such as `from == to` in
+  `TestTransferRejectf`). Always observe the rejection rate via
+  `Machine.Exec` so excessive filtering does not silently starve coverage.
+
+`TestTransfers` wraps the ops with `stats.Wrap` and checks them with
+`stats.Report.Check`. Negative-control canaries live in `canary_test.go`
+using `internal/canarytest`.
 
 ## Ops
 
@@ -89,12 +108,19 @@ zero; it does not remove the bytes a smaller value no longer needs.
 
 ## Run
 
-From the module root:
+From the module root (`fuzztape v0.4.0`):
 
 ```sh
 go test -race -count=1 ./transferledger
-go test -count=1 -run='^TestTransferCanary$' -v ./transferledger
+go test -count=1 -run='^TestTransfer(Canary|Rejectf)$' -v ./transferledger
 go test -run='^$' -fuzz='^FuzzTransfers$' -fuzztime=5s -parallel=1 ./transferledger
+```
+
+Measured output on `fuzztape v0.4.0`:
+
+```text
+canary_test.go:125: shrunk to 51 bytes: ["create(7)" "transfer(0, -1, 2)"]: balance conservation violated: total=5, want 7
+machine_test.go:216: transfer_distinct: applied=282 rejected=225 (44.4% rejected)
 ```
 
 ## Limits

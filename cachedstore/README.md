@@ -168,7 +168,7 @@ but never injected. Fault injection lives in `walstore`.
 
 ## Run
 
-From the module root:
+From the module root (`fuzztape v0.4.0`):
 
 ```sh
 go test -race -count=1 ./cachedstore
@@ -176,7 +176,16 @@ go test -count=5 ./cachedstore -run '^TestCachedStore(StalePublish|Canary)$' -v
 go test ./cachedstore -run '^$' -fuzz '^FuzzCachedStore$' -fuzztime=5s -parallel=1
 ```
 
+On `fuzztape v0.4.0`, `linear.Op.Done(out)` no longer takes `*History`,
+`TestCachedStoreStats` uses `stats.Report.Check`, and `TestCachedStoreCanary`
+uses `internal/canarytest` (`Discover`, `HasShape`, and dual-`Exec` verifying
+the fixed store passes):
+
+```text
+machine_test.go:424: shrunk to 245 bytes, 13 ops: ["put(a, \"\")" "step" "step" "delete(d)" "step" "step" "step" "put(c, \"\")" "step" "step" "step" "step" "get(c)"]
+```
+
 `TestCachedStore` replays the seed and runs 500 random cases.
-`TestCachedStoreStats` uses `stats.Wrap` to fail if any op never applied.
+`TestCachedStoreStats` uses `stats.Report.Check` to fail if any op never applied.
 `TestCachedStoreCorpusAudit` runs `corpus.Audit` on
 `testdata/fuzz/FuzzCachedStore`.

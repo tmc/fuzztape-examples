@@ -11,15 +11,18 @@ error, and bytes after a complete record stay unread.
 
 ## Model and oracle
 
-`referenceAt` describes a record directly from the frame's bytes. It
-shares no length decoding, reader calls, or allocation with `Read`. The
-`decode` op reads consecutive records until one fails, and `Check`
-compares every record's payload, error, and, for readers that expose it,
-bytes consumed with the reference.
+`checkDecode` checks `Read`'s contract directly against the raw frame bytes:
+valid headers (`n <= 256` with all `n` bytes available) must return the
+exact payload slice and consume `2 + n` bytes; oversized headers
+(`n > 256`) must return `errTooLarge` with a `nil` payload after consuming
+only the 2-byte header; and truncated or erroring streams must fail with a
+`nil` payload and the expected `io.EOF`, `io.ErrUnexpectedEOF`, or injected
+error.
 
 `budget.Alloc(t, 16, 16384)`, registered from `Init`, fails a sequence
 that allocated more than 16 bytes per tape byte plus 16384 bytes of
-overhead. The overhead covers harness allocations and `-race`.
+overhead. The overhead covers harness allocations and `-race`. Negative-control
+canaries live in `canary_test.go` using `internal/canarytest`.
 
 ## Ops
 
@@ -120,23 +123,22 @@ Rejected reads allocate about 96 bytes (about 190 under `-race`). The
 mutant allocates `n` rounded up to a size class, plus that.
 
 The counter is process-wide, so none of these tests run in parallel, and
-`TestMain` sets `GOMAXPROCS(1)`. With more than one P, reading the counter
-stops and restarts the world. That wakes idle Ps, and the runtime starts an
-OS thread for each one. Each new thread allocates 10–35 KB of runtime state
-(`runtime.allocm`), and that lands in whichever sequence is being measured.
-Replaying one 8-op input 5000 times in each of six processes in parallel,
-the fixed decoder's median was 4088 bytes but the maximum reached 39 KB,
-about 13 times per process. That broke an 18736-byte ceiling under
-`-race`, and the same flake occurs on v0.2.0. With one P the maximum was
-6.5 KB.
-`Read` on a blocking reader still needs its caller to arrange a deadline.
+`TestMain` sets `GOMAXPROCS(1)` to prevent background runtime thread
+allocations from adding noise to `budget.Alloc` measurements. `Read` on a
+blocking reader still needs its caller to arrange a deadline.
 
 ## Run
 
-From the module root:
+From the module root (`fuzztape v0.4.0`):
 
 ```sh
 go test -race -count=1 ./boundedrecord
 go test -count=1 ./boundedrecord -run '^TestRecordAllocationCanary$' -v
 go test ./boundedrecord -run '^$' -fuzz '^FuzzRecord$' -fuzztime=5s -parallel=1
+```
+
+Measured output on `fuzztape v0.4.0`:
+
+```text
+canary_test.go:124: shrunk to 46 bytes: ["build(0, 0x00, 0x00)" "mutate(16128)" "decode(bytes)" "build(0, 0x00, 0x00)" "build(0, 0x00, 0x00)"]: budget: 46-byte input allocated 17896 bytes, over the 17120-byte ceiling (16/byte + 16384)
 ```

@@ -1,7 +1,11 @@
 # Bounded FIFO queue
 
 `workqueue` checks a three-item concurrent FIFO for linearizability with
-fuzztape's `sched` and `linear` packages (fuzztape v0.3.0).
+fuzztape's `sched` and `linear` packages (originally written on fuzztape
+v0.3.0, upgraded to v0.4.0). It is the minimal concurrency stepping stone
+in this repository: read `workqueue` first, then [`walreset`](../walreset)
+(SQLite WAL-reset race under `testing/synctest`), then
+[`cachedstore`](../cachedstore) (WAL-backed concurrent snapshot cache).
 
 ## Contract
 
@@ -225,7 +229,7 @@ throughput.
 
 ## Run
 
-From the module root:
+From the module root (`fuzztape v0.4.0`):
 
 ```sh
 go test -race -count=1 ./workqueue
@@ -233,6 +237,16 @@ go test -count=5 ./workqueue -run '^TestWorkqueue(Seeds|Canary)$' -v
 go test ./workqueue -run '^$' -fuzz '^FuzzWorkqueue$' -fuzztime=5s -parallel=1
 ```
 
+On `fuzztape v0.4.0`, `linear.Op.Done(out)` no longer takes `*History`,
+`TestWorkqueue` uses `stats.Report.Check`, and `canary_test.go` uses
+`internal/canarytest` (`Discover`, `HasShape`, and dual-`Exec` so every
+shrunk mutant failure is also proven to pass the fixed queue):
+
+```text
+canary_test.go:174: shrunk to 38 bytes, 4 ops: ["enqueue(1)" "enqueue(0)" "dequeue" "enqueue(0)"]
+canary_test.go:174: shrunk to 236 bytes, 13 ops: ["enqueue(0)" "step" "settle" "enqueue(2)" "step" "step" "enqueue(5)" "step" "step" "dequeue" "step" "dequeue" "settle"]
+```
+
 `TestWorkqueue` replays the seeds, runs 300 random cases, and uses
-`stats.Wrap` to fail if any op never ran. `TestWorkqueueCorpusAudit`
+`stats.Report.Check` to fail if any op never ran. `TestWorkqueueCorpusAudit`
 runs `corpus.Audit` on `testdata/fuzz/FuzzWorkqueue`.

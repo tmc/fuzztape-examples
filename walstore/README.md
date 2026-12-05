@@ -203,11 +203,32 @@ hex digits of its SHA-256.
 The tests also use the corpus in three other ways:
 
 - `TestSpliceCorpusTapes` and `TestSpliceSeeds` cross the two seeds at
-  the op boundaries `Machine.Splits` reports (`splice.Cross`).
-- `TestTraceRepro` generates a standalone regression test from a seed
-  with `trace.File`, then builds and runs it in a scratch module.
+  the op boundaries `Machine.Exec`'s `Result.Splits` reports (`splice.Cross`).
+- `TestRepro` generates a standalone regression test from a seed
+  with `fuzztape/repro` (`repro.Source`, `repro.File`, `repro.WriteFile`,
+  and `repro.Test`), then builds and runs it in a scratch module.
 - `TestStoreNeverRejects` replays 2,000 random inputs through
   `Machine.Exec` and checks that no op rejects.
+
+### `fuzztape v0.4.0` verification
+
+With `fuzztape v0.4.0` (`Machine.Exec` inside a `synctest` bubble, `repro`,
+`stats.Report.Check`, and `internal/canarytest`):
+
+```sh
+go test -count=1 -v -run '^Test(Canary|Repro)$' ./walstore
+```
+
+```text
+--- PASS: TestCanary (0.29s)
+    --- PASS: TestCanary/store-skip-tail-truncate (0.02s)
+    --- PASS: TestCanary/store-skip-roll-sync (0.03s)
+    --- PASS: TestCanary/fault-skip-short-repair (0.04s)
+    --- PASS: TestCanary/alloc-skip-record-len-check (0.11s)
+    --- PASS: TestCanary/spec-skip-tail-truncate (0.04s)
+    --- PASS: TestCanary/spec-skip-roll-sync (0.05s)
+--- PASS: TestRepro (0.75s)
+```
 
 ## Running it
 
