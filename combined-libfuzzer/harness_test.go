@@ -125,7 +125,7 @@ func TestCrashCanary(t *testing.T) {
 				t.Errorf("%s steps = %v, want %v", name, got, want)
 			}
 			f := r.Failure
-			if f == nil || f.Phase != fuzztape.Check || f.Op != 4 || f.Message != commitMsg {
+			if f == nil || f.Phase != fuzztape.PhaseCheck || f.Op != 4 || f.Message != commitMsg {
 				t.Errorf("%s failure = %+v, want Check after op 4: %s", name, f, commitMsg)
 			}
 		}

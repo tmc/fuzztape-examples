@@ -1,5 +1,9 @@
 # Combined Go and C coverage under libFuzzer, from scratch
 
+| Tier | OS | Toolchain | ASan/UBSan | Bare `go test`? |
+| --- | --- | --- | --- | --- |
+| Practical (Arrangement C) | macOS / Linux | Stock Go (`go1.27.0`, `-d=libfuzzer`) + LLVM `clang` (with libFuzzer runtime) | Optional (C side; default `-fsanitize=fuzzer`) | Yes (`go test -race ./...`) |
+
 This example fuzzes a buggy C state machine from a Go harness with
 coverage feedback from **both** languages, using only a released Go
 toolchain and an LLVM clang. No modified toolchain, no source overlay.
@@ -74,10 +78,15 @@ Three mechanisms, one per build step:
 
 3. **At startup each side registers its counters** with the one
    engine via `__sanitizer_cov_8bit_counters_init`. libFuzzer then
-   retains any input that makes progress in either language
-   (go1.27.0, fuzztape v0.3.0):
+   retains any input that makes progress in either language.
+
+   Historical `go1.27.0`, `fuzztape v0.3.0` (`make verify`):
 
 		INFO: Loaded 2 modules   (5909 inline 8-bit counters): 21 [...], 5888 [...]
+
+   `go1.27.0`, `fuzztape v0.4.0` (`make verify`):
+
+		INFO: Loaded 2 modules   (6002 inline 8-bit counters): 21 [0x104654000, 0x104654015), 5981 [0x10668ccd0, 0x10668e42d),
 
    21 counters are the C machine; the rest are the Go harness, fuzztape,
    and the runtime. `make verify` asserts this line. The harness also

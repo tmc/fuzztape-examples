@@ -1,8 +1,9 @@
 #!/bin/sh
 set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-mkdir -p "$HOME/tmp/ftusageexample"
-logs=$(mktemp -d "$HOME/tmp/ftusageexample/swiftcover-controls.XXXXXX")
+tmpbase=${TMPDIR:-/tmp}
+tmpbase=${tmpbase%/}
+logs=$(mktemp -d "$tmpbase/swiftcover-controls.XXXXXX")
 printf 'control logs: %s\n' "$logs"
 
 "$root/scripts/test-local.sh" > "$logs/edges.log" 2>&1

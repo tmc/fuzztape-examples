@@ -31,10 +31,7 @@ func TestStatsOpFrequency(t *testing.T) {
 
 	m.Run(t, 500)
 
-	if missing := report.Missing(); len(missing) > 0 {
-		t.Fatalf("operations starved during run: %v", missing)
-	}
-	report.Log(t)
+	report.Check(t)
 }
 
 // TestAuditSeeds fails on a rotten seed rather than describing one. A
@@ -244,7 +241,7 @@ func checkBuggy(t *testing.T, data []byte) fuzztape.Result {
 	if f == nil {
 		t.Fatalf("%x passes against the -DPARSER_BUG parser", data)
 	}
-	if f.Phase != fuzztape.Apply || f.Op != len(r.Records)-1 {
+	if f.Phase != fuzztape.PhaseApply || f.Op != len(r.Records)-1 {
 		t.Fatalf("failure = %+v, want the apply phase of the last of %d ops", f, len(r.Records))
 	}
 	last := r.Records[f.Op]

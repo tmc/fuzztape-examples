@@ -1,8 +1,14 @@
 # Swift coverage example
 
-This sibling of `ccoverexample` gathers coverage from a Swift state machine
-called through cgo. See [Testing C libraries from Go with fuzztape](../docs/fuzzing-c-libraries.md)
-for the broader design context and how this relates to the C arrangements.
+| Tier | OS | Toolchain | ASan/UBSan | Bare `go test`? |
+| --- | --- | --- | --- | --- |
+| Research / Upstream Prototype (Arrangement D) | macOS (Darwin) | Xcode Swift/Clang/LLVM, cgo, Python 3, Go 1.26.3+ (hash-pinned Go overlay for live fuzzing) | Not qualified | No — use `./scripts/test-local.sh` to build `libswiftcover.dylib` and set `CGO_LDFLAGS` |
+
+This sibling of `ccoverexample` is a macOS/Xcode-coupled research prototype that
+gathers coverage from a Swift state machine called through cgo. See
+[Testing C libraries from Go with fuzztape](../docs/fuzzing-c-libraries.md)
+for the broader design context and how this relates to the practical stock-toolchain
+C arrangements.
 
 It demonstrates two separate paths on macOS:
 
@@ -33,7 +39,8 @@ swiftcoverexample/scripts/check-controls.sh
 ```
 
 Each invocation prints its unique artifact directory under
-`~/tmp/ftusageexample/`. It retains the dylib, source and binary hashes, tool
+`${TMPDIR:-/tmp}` (`swiftcover.XXXXXX` or `swiftcover-controls.XXXXXX`). It
+retains the dylib, source and binary hashes, tool
 versions, and intermediate files. Profile mode also retains shallow/deep
 `.profraw`, `.profdata`, `.json`, and annotated `.txt` reports. A bare `go test`
 does not build the Swift library; use the script to supply its linker flags.
@@ -55,11 +62,47 @@ in a child process whose working directory is a `t.TempDir`, so the shrunk
 input `Run` saves lands there. The child replays it with `Exec` and returns
 the result as JSON. The test requires that the shrunk sequence ends in the
 `step(0xc3)` where Swift resets to phase 0 and the model reaches phase 4,
-and that the failure is in `Apply` at that op. Over 200 unseeded runs with
-fuzztape v0.3.0, 197 shrank to exactly
+and that the failure is in `PhaseApply` (`Apply` in v0.3.0) at that op. Over 200
+unseeded runs with fuzztape v0.3.0, 197 shrank to exactly
 `step(0x81) step(0xa6) step(0x50) step(0xc3)` and 3 kept a leading
 `step(0x0)`. Shrinking keeps the original failure but does not always reach
 the shortest sequence, so the test does not require it.
+
+### Verified output (`fuzztape v0.4.0`)
+
+From `swiftcoverexample/`:
+
+```sh
+GOWORK=off go vet ./...
+./scripts/check-controls.sh
+```
+
+Observed output (macOS arm64, `SWIFTCOVER_GO` unset):
+
+```text
+control logs: /var/folders/.../T/swiftcover-controls.XXXXXX
+PASS (partial; overlay controls skipped because SWIFTCOVER_GO is unset): positive runs and expected control failures; logs in /var/folders/.../T/swiftcover-controls.XXXXXX
+```
+
+Key lines from `edges.log` and `profile.log`:
+
+```text
+=== RUN   TestSwiftBugCanary
+    machine_test.go:161: shrunk records: ["step(0x81)" "step(0xa6)" "step(0x50)" "step(0xc3)"]
+--- PASS: TestSwiftBugCanary (0.02s)
+ok  	github.com/tmc/ftusageexample/swiftcoverexample	0.417s
+=== RUN   TestCoverage
+    bridge_test.go:23: Swift guards: 24
+--- PASS: TestCoverage (0.00s)
+ok  	github.com/tmc/ftusageexample/swiftcoverexample/internal/swiftcover	0.368s
+shallow: phase=0
+deep: phase=4
+UNMEASURED: shallow Swift branches: no coverage obligations reported
+UNMEASURED: shallow Swift mcdc: no coverage obligations reported
+UNMEASURED: deep Swift branches: no coverage obligations reported
+UNMEASURED: deep Swift mcdc: no coverage obligations reported
+PASS: 6 Swift code regions reached only by deep replay
+```
 
 ## Live feedback design
 

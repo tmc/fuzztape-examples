@@ -1,5 +1,9 @@
 # Fuzztape + C with libFuzzer
 
+| Tier | OS | Toolchain | ASan/UBSan | Bare `go test`? |
+| --- | --- | --- | --- | --- |
+| Practical (Arrangement B) | macOS / Linux | Stock Go (`go1.27.0`) + LLVM `clang` (libFuzzer runtime for `make fuzz`/`canary`/`mcdc`) | Yes (`-fsanitize=fuzzer,address,undefined`) | Yes (`go test -race ./...`) |
+
 This module demonstrates the inverted C-fuzzing arrangement (Arrangement B
 in [../docs/fuzzing-c-libraries.md](../docs/fuzzing-c-libraries.md)):
 libFuzzer owns the byte-input loop, and Go uses a
@@ -110,6 +114,8 @@ A real run, reproduced with:
 	PARSER_BUG_CANARY=run build/parser_bug.test \
 		-test.run='^TestParserBugCanary$' -fuzztape.seed=1
 
+Historical `fuzztape v0.3.0` output:
+
 	--- FAIL: TestParserBugCanary (0.00s)
 	    machine.go:193: fuzztape: seed 1 (rerun with -fuzztape.seed=1)
 	    --- FAIL: TestParserBugCanary/case0003 (0.00s)
@@ -117,6 +123,16 @@ A real run, reproduced with:
 	        machine.go:302: fuzztape: op sequence (1 ops):
 	                parse_corrupt
 	    machine.go:210: fuzztape: shrunk failing input to 10 bytes: 055b0000000000000001
+
+`fuzztape v0.4.0` (`go1.27.0`) output for the same command:
+
+	--- FAIL: TestParserBugCanary (0.00s)
+	    machine.go:238: fuzztape: seed 1 (rerun with -fuzztape.seed=1)
+	    --- FAIL: TestParserBugCanary/case0003 (0.00s)
+	        harness.go:95: parser_parse(46020303e7aa09d5) = 2, reference says 0
+	        machine.go:352: fuzztape: op sequence (1 ops):
+	                parse_corrupt
+	    machine.go:255: fuzztape: shrunk failing input to 10 bytes: 055b0000000000000001
 
 Run found a version-2 packet with flags 3 and a three-byte payload; the
 shrunk tape decodes to `parse_corrupt(4601000001)`, an empty v1 packet

@@ -3,8 +3,9 @@ set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$root"
 export GOWORK=off
-mkdir -p "$HOME/tmp/ftusageexample"
-build=$(mktemp -d "$HOME/tmp/ftusageexample/swiftcover.XXXXXX")
+tmpbase=${TMPDIR:-/tmp}
+tmpbase=${tmpbase%/}
+build=$(mktemp -d "$tmpbase/swiftcover.XXXXXX")
 printf 'artifacts: %s\n' "$build"
 export TMPDIR="$build"
 go_tool=${SWIFTCOVER_GO:-go}

@@ -16,19 +16,24 @@ Go 1.27.0 bootstrap. Its command reported
 
 A source rebuild is not required. What the overlay pins is the content of the
 two replaced files, not a commit, so any toolchain whose `coverage.go` and
-`fuzz.go` hash to the values above is acceptable. Released `go1.27rc3` matches
-both, and the full path was verified against it: the overlay generator
-accepted it, the deterministic tests passed, an overlaid fuzz arm ran and
-retained inputs, and ladder height was measurable. Neighbouring toolchains do
-not match — `go1.26.2`, `go1.26.3` and a `gotip` checkout share the
-`coverage.go` hash but differ in `fuzz.go`, and the generator rejects them.
-Whatever toolchain is used, report the version its command prints.
+`fuzz.go` hash to the values above is acceptable. Released `go1.27.0`
+(`darwin/arm64`) matches both hashes verbatim, and the stock-toolchain test
+suite (`scripts/test-local.sh`) is verified on `go1.27.0` with
+`fuzztape v0.4.0`. Historically, `go1.27rc3` also matched both hashes and the
+full overlay path was verified against it: the overlay generator accepted it,
+the deterministic tests passed, an overlaid fuzz arm ran and retained inputs,
+and ladder height was measurable. Neighbouring toolchains do not match —
+`go1.26.2`, `go1.26.3` and a `gotip` checkout share the `coverage.go` hash but
+differ in `fuzz.go`, and the generator rejects them. Whatever toolchain is
+used, report the version its command prints.
 
 ## Current evidence procedure
 
-Run `scripts/run-matrix.sh` with `CCOVER_PINNED_GO` set to that rebuilt
-command. It creates fresh copies and a `manifest.txt` below `~/tmp`; that
-manifest is the authoritative evidence for that invocation. It records:
+Run `scripts/run-matrix.sh` with `CCOVER_PINNED_GO` set to a matching Go
+binary (such as released `go1.27.0` or the rebuilt command). It creates fresh
+copies and a `manifest.txt` under `${TMPDIR:-/tmp}` (or `CCOVER_RUN_DIR` when
+set); that manifest is the authoritative evidence for that invocation. It
+records:
 
 * deterministic recorder, snapshot, replay, combined-layout, and overlay tests;
 * recorder metrics: guard count, bucket count, occupancy, and collisions;

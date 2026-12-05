@@ -5,7 +5,7 @@ root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 go_tool=${CCOVER_PINNED_GO:-${GOEXPERIMENT_TOOLCHAIN:-}}
 [ -n "$go_tool" ] || { echo "set CCOVER_PINNED_GO to the rebuilt pinned go command" >&2; exit 2; }
 goroot=$($go_tool env GOROOT)
-out=${CCOVER_OVERLAY_OUT:-$HOME/tmp/ftusageexample/ccoverexample-overlay.json}
+out=${CCOVER_OVERLAY_OUT:-${TMPDIR:-/tmp}/ccoverexample-overlay.json}
 
 mkdir -p "$(dirname "$out")"
 

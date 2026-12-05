@@ -15,7 +15,7 @@ import (
 	"github.com/tmc/fuzztape"
 	"github.com/tmc/fuzztape/corpus"
 	"github.com/tmc/fuzztape/model"
-	"github.com/tmc/fuzztape/trace"
+	"github.com/tmc/fuzztape/repro"
 )
 
 // canaryEnabled gates the planted revoked-commit oracle so default
@@ -161,16 +161,25 @@ func TestReplayDeepPath(t *testing.T) {
 	}
 }
 
-func TestTraceReproMatchesRegressionFile(t *testing.T) {
+func TestReproMatchesRegressionFile(t *testing.T) {
 	data := []byte{0, 1, 0, 2, 0, 3, 0, 1, 0, 2}
 	ops := machine.Trace(t, data)
-	want := trace.File("ccoverexample", "TestRevokedCommitRegression", "machine", data, ops)
+	want, err := repro.File(repro.Test{
+		Package: "ccoverexample",
+		Name:    "TestRevokedCommitRegression",
+		Machine: "machine",
+		Data:    data,
+		Ops:     ops,
+	})
+	if err != nil {
+		t.Fatalf("repro.File: %v", err)
+	}
 	got, err := os.ReadFile("regression_test.go")
 	if err != nil {
 		t.Fatalf("read regression_test.go: %v", err)
 	}
 	if string(got) != want {
-		t.Fatalf("regression_test.go drifted from trace.File output:\ngot:\n%s\nwant:\n%s", got, want)
+		t.Fatalf("regression_test.go drifted from repro.File output:\ngot:\n%s\nwant:\n%s", got, want)
 	}
 }
 
@@ -197,7 +206,7 @@ func TestRevokedCommitCanary(t *testing.T) {
 			if got := records(r); !slices.Equal(got, steps) {
 				t.Errorf("records = %q, want %q", got, steps)
 			}
-			if f := r.Failure; f == nil || f.Phase != fuzztape.Check || f.Op != 4 {
+			if f := r.Failure; f == nil || f.Phase != fuzztape.PhaseCheck || f.Op != 4 {
 				t.Errorf("failure = %+v, want Check after op 4", f)
 			}
 			if r := machine.Exec(tt.data); r.Failure != nil {
@@ -227,7 +236,7 @@ func TestDifferentialWrongAnswerCanary(t *testing.T) {
 	if len(got) == 0 || got[len(got)-1] != "step(3)" {
 		t.Errorf("shrunk records = %q, want them to end in step(3)", got)
 	}
-	if f := r.Failure; f == nil || f.Phase != fuzztape.Apply || f.Op != len(got)-1 {
+	if f := r.Failure; f == nil || f.Phase != fuzztape.PhaseApply || f.Op != len(got)-1 {
 		t.Errorf("shrunk failure = %+v, want Apply at the last op", f)
 	}
 }

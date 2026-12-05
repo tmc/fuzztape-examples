@@ -5,7 +5,11 @@ set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 go_tool=${CCOVER_PINNED_GO:-${GOEXPERIMENT_TOOLCHAIN:-}}
 [ -n "$go_tool" ] || { echo "set CCOVER_PINNED_GO to the rebuilt pinned go command" >&2; exit 2; }
-out=${CCOVER_RUN_DIR:-$HOME/tmp/ftusageexample/ccoverexample/matrix-$(date +%Y%m%d-%H%M%S)}
+if [ -n "${CCOVER_RUN_DIR:-}" ]; then
+	out=$CCOVER_RUN_DIR
+else
+	out=$(mktemp -d "${TMPDIR:-/tmp}/ccoverexample-matrix-$(date +%Y%m%d-%H%M%S).XXXXXX")
+fi
 
 # Budget in executions, not wall-clock. Arms differ in throughput by up to 5x,
 # so a seconds budget is not a comparable budget, and a seeded trial is only

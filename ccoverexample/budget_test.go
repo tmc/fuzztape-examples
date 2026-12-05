@@ -56,8 +56,8 @@ var budgetMachine = fuzztape.Machine[*handleState]{
 		budget.Alloc(t, 256, 32768)
 		ccover.ResetHandles()
 		s := new(handleState)
-		// Register Balanced first so it runs after the cleanup drain (LIFO).
-		s.ledger.Balanced(t)
+		// Register Check first so it runs after the cleanup drain (LIFO).
+		s.ledger.Check(t)
 		t.Cleanup(func() {
 			for len(s.handles) > 0 {
 				s.releaseID(s.handles[len(s.handles)-1])
@@ -141,7 +141,7 @@ func TestBudgetLeakCanary(t *testing.T) {
 	if !slices.Contains(got, "acquire(0xff)") {
 		t.Errorf("shrunk records = %q, want the leaking acquire(0xff)", got)
 	}
-	if f := r.Failure; f == nil || f.Phase != fuzztape.Cleanup {
+	if f := r.Failure; f == nil || f.Phase != fuzztape.PhaseCleanup {
 		t.Errorf("shrunk failure = %+v, want budget.Ledger in Cleanup", f)
 	}
 }

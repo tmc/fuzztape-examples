@@ -19,10 +19,10 @@ ldflags_quiet() {
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$root"
 export GOWORK=off
-build=$HOME/tmp/ftusageexample/ccoverexample
-mkdir -p "$build"
+build=$(mktemp -d "${TMPDIR:-/tmp}/ccoverexample-build.XXXXXX")
+trap 'rm -rf "$build"' EXIT HUP INT TERM
 clang -c -O2 -fsanitize-coverage=trace-pc-guard \
 	-Iinternal/ccover csource/target.c -o "$build/target.o"
 ar rcs "$build/libccover-target.a" "$build/target.o"
 export CGO_LDFLAGS="$build/libccover-target.a$(ldflags_quiet)"
-exec go test -count=1 "$@" ./...
+go test -count=1 "$@" ./...

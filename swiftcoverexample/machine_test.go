@@ -162,8 +162,8 @@ func TestSwiftBugCanary(t *testing.T) {
 	if len(got) == 0 || got[len(got)-1] != "step(0xc3)" {
 		t.Errorf("shrunk records = %q, want them to end in step(0xc3)", got)
 	}
-	if f := r.Failure; f == nil || f.Phase != fuzztape.Apply || f.Op != len(got)-1 {
-		t.Errorf("shrunk failure = %+v, want Apply at the last op", f)
+	if f := r.Failure; f == nil || f.Phase != fuzztape.PhaseApply || f.Op != len(got)-1 {
+		t.Errorf("shrunk failure = %+v, want PhaseApply at the last op", f)
 	}
 }
 
