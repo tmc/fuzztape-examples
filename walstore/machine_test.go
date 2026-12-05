@@ -180,20 +180,22 @@ var storeMachine = fuzztape.Machine[pair]{
 	),
 	Ops: []fuzztape.Op[pair]{
 		model.Op("put", genKeyValue,
-			func(s *storeUnderTest, kv keyValue) string { return errString(s.store.Put(kv.Key, kv.Value)) },
-			(*logModel).put),
+			func(_ *fuzztape.T, s *storeUnderTest, kv keyValue) string {
+				return errString(s.store.Put(kv.Key, kv.Value))
+			},
+			func(_ *fuzztape.T, m *logModel, kv keyValue) string { return m.put(kv) }),
 		model.Op("delete", genKey,
-			func(s *storeUnderTest, key string) string { return errString(s.store.Delete(key)) },
-			(*logModel).delete),
+			func(_ *fuzztape.T, s *storeUnderTest, key string) string { return errString(s.store.Delete(key)) },
+			func(_ *fuzztape.T, m *logModel, key string) string { return m.delete(key) }),
 		model.Op("get", genKey,
-			func(s *storeUnderTest, key string) result {
+			func(_ *fuzztape.T, s *storeUnderTest, key string) result {
 				v, ok := s.store.Get(key)
 				return result{Value: v, OK: ok}
 			},
-			(*logModel).get),
+			func(_ *fuzztape.T, m *logModel, key string) result { return m.get(key) }),
 		model.Op("sync", fuzztape.Const(struct{}{}),
-			func(s *storeUnderTest, _ struct{}) string { return errString(s.store.Sync()) },
-			func(m *logModel, _ struct{}) string { return m.sync() }),
+			func(_ *fuzztape.T, s *storeUnderTest, _ struct{}) string { return errString(s.store.Sync()) },
+			func(_ *fuzztape.T, m *logModel, _ struct{}) string { return m.sync() }),
 		{
 			// A clean close and reopen must lose nothing: Close syncs.
 			Name: "reopen",

@@ -4,6 +4,7 @@ import (
 	"math/rand/v2"
 	"testing"
 
+	"github.com/tmc/ftusageexample/internal/canarytest"
 	"github.com/tmc/fuzztape"
 	"github.com/tmc/fuzztape/stats"
 )
@@ -44,17 +45,14 @@ func TestStatsOpFrequency(t *testing.T) {
 
 	m.Run(t, 2000)
 
-	if missing := report.Missing(); len(missing) > 0 {
-		t.Errorf("ops never applied in 2000 cases: %v", missing)
-	}
-	report.Log(t)
+	report.Check(t)
 
 	t.Logf("rollovers=%d non_empty_crash_cuts=%d", rollovers, nonEmptyCuts)
-	if rollovers == 0 {
-		t.Errorf("multi-segment rollover never occurred in 2000 cases")
+	if rollovers < 10 {
+		t.Errorf("multi-segment rollovers = %d in 2000 cases, want >= 10", rollovers)
 	}
-	if nonEmptyCuts == 0 {
-		t.Errorf("non-empty crash truncation never occurred in 2000 cases")
+	if nonEmptyCuts < 10 {
+		t.Errorf("non-empty crash truncations = %d in 2000 cases, want >= 10", nonEmptyCuts)
 	}
 }
 
@@ -70,27 +68,24 @@ func TestStatsFaultMachine(t *testing.T) {
 
 	m.Run(t, 500)
 
-	if missing := report.Missing(); len(missing) > 0 {
-		t.Errorf("faultMachine ops never applied in 500 cases: %v", missing)
-	}
-	report.Log(t)
+	report.Check(t)
 	t.Logf("fault errors: write=%d read=%d (mid=%d) sync=%d append=%d truncate=%d",
 		fc.writeErrs, fc.readErrs, fc.midReadErrs, fc.syncErrs, fc.appendErrs, fc.truncateErrs)
 
-	if fc.writeErrs == 0 {
-		t.Errorf("faultMachine triggered 0 write errors")
+	if fc.writeErrs < 5 {
+		t.Errorf("faultMachine triggered %d write errors, want >= 5", fc.writeErrs)
 	}
-	if fc.readErrs == 0 || fc.midReadErrs == 0 {
-		t.Errorf("faultMachine triggered read=%d midRead=%d errors, want both > 0", fc.readErrs, fc.midReadErrs)
+	if fc.readErrs < 5 || fc.midReadErrs == 0 {
+		t.Errorf("faultMachine triggered read=%d midRead=%d errors, want read >= 5 and midRead > 0", fc.readErrs, fc.midReadErrs)
 	}
-	if fc.syncErrs == 0 {
-		t.Errorf("faultMachine triggered 0 sync errors")
+	if fc.syncErrs < 5 {
+		t.Errorf("faultMachine triggered %d sync errors, want >= 5", fc.syncErrs)
 	}
-	if fc.appendErrs == 0 {
-		t.Errorf("faultMachine triggered 0 append errors")
+	if fc.appendErrs < 5 {
+		t.Errorf("faultMachine triggered %d append errors, want >= 5", fc.appendErrs)
 	}
-	if fc.truncateErrs == 0 {
-		t.Errorf("faultMachine triggered 0 truncate errors")
+	if fc.truncateErrs < 5 {
+		t.Errorf("faultMachine triggered %d truncate errors, want >= 5", fc.truncateErrs)
 	}
 }
 
@@ -104,7 +99,7 @@ func TestStoreNeverRejects(t *testing.T) {
 	for range 2000 {
 		data := make([]byte, 16+int(rng.Uint64()%496))
 		rng.Read(data)
-		for _, r := range storeMachine.Exec(data).Records {
+		for _, r := range canarytest.Exec(t, storeMachine, data).Records {
 			switch r.Outcome {
 			case fuzztape.Applied:
 				applied[r.Name]++

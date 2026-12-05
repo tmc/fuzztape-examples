@@ -11,10 +11,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/tmc/ftusageexample/internal/canarytest"
 	"github.com/tmc/ftusageexample/walstore"
 	"github.com/tmc/fuzztape"
 	"github.com/tmc/fuzztape/corpus"
-	"github.com/tmc/fuzztape/trace"
+	"github.com/tmc/fuzztape/repro"
 )
 
 // TestCorpusAudit checks that every committed seed still decodes to a
@@ -36,7 +37,7 @@ func TestCorpusAudit(t *testing.T) {
 
 	tests := []struct {
 		file  string
-		exec  func([]byte) fuzztape.Result
+		exec  func(*testing.T, []byte) fuzztape.Result
 		ops   []string
 		bug   string
 		phase fuzztape.Phase
@@ -46,28 +47,28 @@ func TestCorpusAudit(t *testing.T) {
 			// Bug 1: the put after the crash lands behind the torn
 			// record's remains, and the reopen after it loses it.
 			file:  "testdata/fuzz/FuzzStore/corpus-cd50428ab55ad029",
-			exec:  storeMachine.Exec,
+			exec:  func(t *testing.T, data []byte) fuzztape.Result { return canarytest.Exec(t, storeMachine, data) },
 			ops:   []string{"put", "crash", "get", "reopen", "put", "reopen", "delete"},
 			bug:   "skip-tail-truncate",
-			phase: fuzztape.Check,
+			phase: fuzztape.PhaseCheck,
 			at:    5,
 		},
 		{
 			// Bug 2: the short write's partial record stays in the
 			// log, and the reopen loses the put after it.
 			file:  "testdata/fuzz/FuzzFaultStore/corpus-d43e68412edd883d",
-			exec:  faultMachine().Exec,
+			exec:  func(t *testing.T, data []byte) fuzztape.Result { return canarytest.Exec(t, faultMachine(), data) },
 			ops:   []string{"short_write", "delete", "put", "reopen"},
 			bug:   "skip-short-repair",
-			phase: fuzztape.Check,
+			phase: fuzztape.PhaseCheck,
 			at:    3,
 		},
 	}
 	for _, tt := range tests {
 		t.Run(filepath.Base(tt.file), func(t *testing.T) {
 			data := readSeed(t, tt.file)
-			res := tt.exec(data)
-			if got := opNames(res); !slices.Equal(got, tt.ops) {
+			res := tt.exec(t, data)
+			if got := canarytest.OpNames(res); !slices.Equal(got, tt.ops) {
 				t.Errorf("decodes to %v, want %v", got, tt.ops)
 			}
 			if f := res.Failure; f != nil {
@@ -75,7 +76,7 @@ func TestCorpusAudit(t *testing.T) {
 			}
 
 			restore := walstore.SetBugForTest(tt.bug)
-			f := tt.exec(data).Failure
+			f := tt.exec(t, data).Failure
 			restore()
 			if f == nil {
 				t.Fatalf("passes with %s planted", tt.bug)
@@ -88,56 +89,61 @@ func TestCorpusAudit(t *testing.T) {
 	}
 }
 
-// readSeed reads one committed corpus file. Other files may sit
-// beside it: Run saves new failures into the same directory.
+// readSeed reads one committed corpus file.
 func readSeed(t *testing.T, file string) []byte {
 	t.Helper()
-	dir := filepath.Dir(file)
-	entries, err := os.ReadDir(dir)
+	data, err := corpus.ReadFile(file)
 	if err != nil {
 		t.Fatal(err)
 	}
-	seeds, err := corpus.Seeds(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	i := slices.IndexFunc(entries, func(e os.DirEntry) bool { return e.Name() == filepath.Base(file) })
-	if i < 0 || len(entries) != len(seeds) {
-		t.Fatalf("%s: seed not found among %d files", file, len(entries))
-	}
-	return seeds[i]
+	return data
 }
 
-// TestTraceRepro generates a standalone regression test from FuzzStore's
-// seed via fuzztape/trace, verifies its AST, formatting, and op comments,
-// and compiles and runs the generated file in a temporary directory.
-func TestTraceRepro(t *testing.T) {
+// TestRepro generates a standalone regression test from FuzzStore's
+// seed via fuzztape/repro (Source, File, WriteFile), verifies its AST,
+// formatting, and op comments, and compiles and runs the generated file
+// in a temporary directory.
+func TestRepro(t *testing.T) {
 	seed := firstSeed(t, "testdata/fuzz/FuzzStore")
-	ops := storeMachine.Trace(t, seed)
+	ops := canarytest.OpNames(canarytest.Exec(t, storeMachine, seed))
 	if len(ops) == 0 {
 		t.Fatal("seed decoded to no ops")
 	}
 
-	repro := trace.Repro("TestBug1Repro", "storeMachine", seed, ops)
-	if !strings.Contains(repro, "func TestBug1Repro(t *testing.T)") ||
-		!strings.Contains(repro, "storeMachine.Replay(t, data)") {
-		t.Fatalf("unexpected trace.Repro output:\n%s", repro)
+	rt := repro.Test{
+		Package: "walstore_test",
+		Name:    "TestBug1Repro",
+		Machine: "storeMachine",
+		Data:    seed,
+		Ops:     ops,
 	}
 
-	src := trace.File("walstore_test", "TestBug1Repro", "storeMachine", seed, ops)
+	snippet, err := repro.Source(rt)
+	if err != nil {
+		t.Fatalf("repro.Source: %v", err)
+	}
+	if !strings.Contains(snippet, "func TestBug1Repro(t *testing.T)") ||
+		!strings.Contains(snippet, "storeMachine.Replay(t, data)") {
+		t.Fatalf("unexpected repro.Source output:\n%s", snippet)
+	}
+
+	src, err := repro.File(rt)
+	if err != nil {
+		t.Fatalf("repro.File: %v", err)
+	}
 	if _, err := parser.ParseFile(token.NewFileSet(), "repro_test.go", src, parser.ParseComments|parser.AllErrors); err != nil {
-		t.Fatalf("trace.File source does not parse: %v\n%s", err, src)
+		t.Fatalf("repro.File source does not parse: %v\n%s", err, src)
 	}
 	formatted, err := format.Source([]byte(src))
 	if err != nil {
 		t.Fatalf("format.Source: %v", err)
 	}
 	if string(formatted) != src {
-		t.Errorf("trace.File output is not gofmt-canonical")
+		t.Errorf("repro.File output is not gofmt-canonical")
 	}
 	for _, op := range ops {
 		if !strings.Contains(src, "//\t"+op) {
-			t.Errorf("trace.File output missing op comment %q:\n%s", op, src)
+			t.Errorf("repro.File output missing op comment %q:\n%s", op, src)
 		}
 	}
 
@@ -181,7 +187,7 @@ func TestTraceRepro(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "machine_test.go"), machineSrc, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := trace.Write(filepath.Join(dir, "repro_test.go"), "walstore_test", "TestBug1Repro", "storeMachine", seed, ops); err != nil {
+	if err := repro.WriteFile(filepath.Join(dir, "repro_test.go"), rt); err != nil {
 		t.Fatal(err)
 	}
 

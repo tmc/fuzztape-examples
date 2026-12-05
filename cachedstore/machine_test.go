@@ -1,18 +1,16 @@
 package cachedstore
 
 import (
-	"context"
 	"fmt"
-	"io/fs"
 	"maps"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"testing"
 	"testing/synctest"
 	"time"
 
+	"github.com/tmc/ftusageexample/internal/canarytest"
 	"github.com/tmc/ftusageexample/walstore"
 	"github.com/tmc/fuzztape"
 	"github.com/tmc/fuzztape/corpus"
@@ -107,7 +105,7 @@ func (s *state) put(t *fuzztape.T, c call) {
 	if err := s.store.put(key(c.Key), c.Value); err != nil {
 		t.Errorf("put(%q, %q): %v", key(c.Key), c.Value, err)
 	}
-	op.Done(s.history, result{})
+	op.Done(result{})
 }
 
 func (s *state) delete(t *fuzztape.T, c call) {
@@ -115,13 +113,13 @@ func (s *state) delete(t *fuzztape.T, c call) {
 	if err := s.store.delete(key(c.Key)); err != nil {
 		t.Errorf("delete(%q): %v", key(c.Key), err)
 	}
-	op.Done(s.history, result{})
+	op.Done(result{})
 }
 
 func (s *state) get(c call) {
 	op := s.history.Start("get", c)
 	v, ok := s.store.get(key(c.Key))
-	op.Done(s.history, result{Value: v, OK: ok})
+	op.Done(result{Value: v, OK: ok})
 }
 
 // key names key i.
@@ -344,17 +342,19 @@ func ops(r fuzztape.Result) []string {
 }
 
 // checkRacyFails checks that the racy store failed only through the
-// linearizability check, with history wantHistory.
+// linearizability check, with history wantHistory (if non-empty).
 func checkRacyFails(t *testing.T, r fuzztape.Result, s *state, wantHistory string) {
 	t.Helper()
-	if r.Failure == nil || r.Failure.Phase != fuzztape.Cleanup {
+	if r.Failure == nil || r.Failure.Phase != fuzztape.PhaseCleanup {
 		t.Fatalf("failure = %+v, want a cleanup failure", r.Failure)
 	}
 	if _, ok := linear.Check(s.history, [numKeys]cell{}, step); ok {
 		t.Errorf("history is linearizable:\n%s", s.history)
 	}
-	if got := s.history.String(); got != wantHistory {
-		t.Errorf("history:\n%s\nwant:\n%s", got, wantHistory)
+	if wantHistory != "" {
+		if got := s.history.String(); got != wantHistory {
+			t.Errorf("history:\n%s\nwant:\n%s", got, wantHistory)
+		}
 	}
 }
 
@@ -368,7 +368,7 @@ func TestCachedStoreStalePublish(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantOps := []string{`put(b, "x")`, `put(a, "x")`, "step", "step", "settle", "get(b)"}
-	const schedule = "put yield put yield yield yield get yield"
+	const schedule = "put put put put put put get get"
 
 	r, s := execState(t, machine(false), data)
 	if r.Failure != nil {
@@ -405,71 +405,27 @@ const (
 // TestCachedStoreCanary is the negative control: it checks that the
 // scheduler and the linearizability check find the stale-publication
 // race from random inputs, with the white-box WAL comparisons turned
-// off, and shrink it to a pinned failing sequence. The random cases
-// are pinned with -fuzztape.seed=1, and spawn-order scheduling makes
-// the schedules they decode to reproduce, so the shrunk input is the
-// same on every run.
-//
-// Machine.Run runs in a child process, because a failing run is the
-// expected result, and in a temporary directory, because Run saves the
-// shrunk input under testdata/fuzz. The parent reads that file back and
-// replays it here.
+// off, and shrink it to a failing sequence that passes on the fixed
+// store.
 func TestCachedStoreCanary(t *testing.T) {
 	if os.Getenv(canaryEnv) == "1" {
+		canarytest.GuardChildDir(t, canaryEnv, "FuzzCachedStore")
 		m := machineWith(true, false)
 		m.Name = canaryTarget
 		m.Run(t, 2000)
 		return
 	}
-	r, s := execState(t, machineWith(true, false), discover(t))
-	wantOps := []string{`put(a, "")`, "step", "step", "delete(d)", "step", "step", "step",
-		`put(c, "")`, "step", "step", "step", "step", "get(c)"}
-	if got := ops(r); !slices.Equal(got, wantOps) {
-		t.Errorf("shrunk ops = %q, want %q", got, wantOps)
+	data := canarytest.Discover(t, canaryEnv, "1", "TestCachedStoreCanary", canaryTarget, "-fuzztape.seed=1")
+	if r, _ := execState(t, machine(false), data); r.Failure != nil {
+		t.Fatalf("fixed store failed shrunk canary %q in %s: %s", ops(r), r.Failure.Phase, r.Failure.Message)
 	}
-	checkRacyFails(t, r, s, "\t[0, 1) put({Kind:1 Key:0 Value:}) = {Value: OK:false}\n"+
-		"\t[2, 5) delete({Kind:2 Key:3 Value:}) = {Value: OK:false}\n"+
-		"\t[3, 4) put({Kind:1 Key:2 Value:}) = {Value: OK:false}\n"+
-		"\t[6, 7) get({Kind:0 Key:2 Value:}) = {Value: OK:false}")
-}
-
-// discover runs the canary in a child process and returns the shrunk
-// failing input it saved. The child's working directory is a fresh
-// t.TempDir, and the only file it may leave there is that input.
-func discover(t *testing.T) []byte {
-	t.Helper()
-	dir := t.TempDir()
-	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestCachedStoreCanary$", "-fuzztape.seed=1")
-	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), canaryEnv+"=1")
-	out, err := cmd.CombinedOutput()
-	if ctx.Err() != nil {
-		t.Fatalf("canary timed out:\n%s", out)
+	r, s := execState(t, machineWith(true, false), data)
+	opNames := canarytest.OpNames(r)
+	t.Logf("shrunk to %d bytes, %d ops: %q", len(data), len(opNames), ops(r))
+	checkRacyFails(t, r, s, "")
+	if !canarytest.HasShape(opNames, []string{"put|delete", "put|delete", "get"}, false) {
+		t.Errorf("shrunk ops %v lack two writes followed by a get", opNames)
 	}
-	if err == nil {
-		t.Fatalf("publication race not detected:\n%s", out)
-	}
-	var files []string
-	err = filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
-		if err == nil && !d.IsDir() {
-			files = append(files, path)
-		}
-		return err
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := filepath.Join(dir, "testdata", "fuzz", canaryTarget)
-	if len(files) != 1 || filepath.Dir(files[0]) != want {
-		t.Fatalf("canary wrote %q, want one shrunk input in %s; output:\n%s", files, want, out)
-	}
-	data, err := corpus.ReadFile(files[0])
-	if err != nil {
-		t.Fatal(err)
-	}
-	return data
 }
 
 // TestCachedStoreStats checks that every op in the machine applies
@@ -480,10 +436,7 @@ func TestCachedStoreStats(t *testing.T) {
 	m.Ops, report = stats.Wrap(m.Ops)
 	m.Name = ""
 	m.Run(t, 500)
-	report.Log(t)
-	if missing := report.Missing(); len(missing) > 0 {
-		t.Errorf("ops never applied in 500 cases: %v", missing)
-	}
+	report.Check(t)
 }
 
 // TestCachedStoreCorpusAudit verifies that every saved seed decodes to

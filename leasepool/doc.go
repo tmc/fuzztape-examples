@@ -5,5 +5,5 @@
 // dependency. Its fuzztape tests wire budget.Ledger through those hooks,
 // compare live identities and callback ordering against a reference model,
 // and show that a leak the pool's own live view cannot see is caught by
-// budget.Ledger.Balanced.
+// budget.Ledger.Check.
 package leasepool

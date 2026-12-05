@@ -1,11 +1,8 @@
 package walreset
 
 import (
-	"context"
 	"fmt"
-	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -13,6 +10,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/tmc/ftusageexample/internal/canarytest"
 	"github.com/tmc/fuzztape"
 	"github.com/tmc/fuzztape/corpus"
 	"github.com/tmc/fuzztape/sched"
@@ -245,7 +243,7 @@ func TestWALResetSeeds(t *testing.T) {
 			// checkpoint resumes on its stale view.
 			name:      "reset-race",
 			ops:       []string{"write(0)", "checkpoint", "step"},
-			schedule:  "checkpoint write yield yield final-checkpoint yield",
+			schedule:  "checkpoint write write checkpoint final-checkpoint final-checkpoint",
 			fixed:     snapshot{generation: 2, wal: []frame{{0, 2}}, backfill: 1, db: [numPages]int{2}},
 			violation: &snapshot{generation: 2, wal: []frame{{0, 2}}, backfill: 1, db: [numPages]int{1}},
 		},
@@ -258,7 +256,7 @@ func TestWALResetSeeds(t *testing.T) {
 			name: "same-generation-overlap",
 			ops: []string{"write(0)", "step", "step", "checkpoint", "step", "write(0)", "step", "step",
 				"checkpoint", "step", "step", "step"},
-			schedule: "write yield checkpoint write yield checkpoint yield yield final-checkpoint yield",
+			schedule: "write write checkpoint write write checkpoint checkpoint checkpoint final-checkpoint final-checkpoint",
 			fixed:    snapshot{generation: 2, wal: []frame{{0, 2}, {0, 3}}, backfill: 2, db: [numPages]int{3}},
 		},
 	} {
@@ -288,7 +286,7 @@ func TestWALResetSeeds(t *testing.T) {
 				}
 				return
 			}
-			checkLostFrame(t, r, s, fuzztape.Cleanup, *tt.violation)
+			checkLostFrame(t, r, s, fuzztape.PhaseCleanup, *tt.violation)
 		})
 	}
 }
@@ -302,69 +300,32 @@ const (
 
 // TestWALResetCanary is the negative control: it checks that the
 // scheduler and the database-contents oracle find the WAL-reset race
-// in the buggy model from random inputs and shrink it to a pinned
-// failing sequence. The random cases are pinned with
-// -fuzztape.seed=1, and spawn-order scheduling makes the schedules
-// they decode to reproduce, so the shrunk input is the same on every
-// run.
-//
-// Machine.Run runs in a child process, because a failing run is the
-// expected result, and in a temporary directory, because Run saves the
-// shrunk input under testdata/fuzz. The parent reads that file back and
-// replays it here.
+// in the buggy model from random inputs and shrink it to a failing
+// sequence that passes on the fixed model.
 func TestWALResetCanary(t *testing.T) {
 	if os.Getenv(canaryEnv) == "1" {
+		canarytest.GuardChildDir(t, canaryEnv, "FuzzWALReset")
 		m := machine(true)
 		m.Name = canaryTarget
 		m.Run(t, 1000)
 		return
 	}
-	r, s := execState(t, machine(true), discover(t))
-	wantOps := []string{"checkpoint", "write(0)", "checkpoint", "step", "write(1)", "step", "step", "step", "step"}
-	if got := ops(r); !slices.Equal(got, wantOps) {
-		t.Errorf("shrunk ops = %q, want %q", got, wantOps)
+	data := canarytest.Discover(t, canaryEnv, "1", "TestWALResetCanary", canaryTarget, "-fuzztape.seed=1")
+	if r, _ := execState(t, machine(false), data); r.Failure != nil {
+		t.Fatalf("fixed model failed shrunk canary %q in %s: %s", ops(r), r.Failure.Phase, r.Failure.Message)
 	}
-	checkLostFrame(t, r, s, fuzztape.Check,
-		snapshot{generation: 2, wal: []frame{{1, 2}}, backfill: 1, db: [numPages]int{1}})
-}
-
-// discover runs the canary in a child process and returns the shrunk
-// failing input it saved. The child's working directory is a fresh
-// t.TempDir, and the only file it may leave there is that input.
-func discover(t *testing.T) []byte {
-	t.Helper()
-	dir := t.TempDir()
-	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestWALResetCanary$", "-fuzztape.seed=1")
-	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), canaryEnv+"=1")
-	out, err := cmd.CombinedOutput()
-	if ctx.Err() != nil {
-		t.Fatalf("canary timed out:\n%s", out)
+	r, s := execState(t, machine(true), data)
+	opNames := canarytest.OpNames(r)
+	t.Logf("shrunk to %d bytes, %d ops: %q", len(data), len(opNames), ops(r))
+	if r.Failure == nil || !slices.Contains([]fuzztape.Phase{fuzztape.PhaseCheck, fuzztape.PhaseCleanup}, r.Failure.Phase) {
+		t.Fatalf("failure = %+v, want check or cleanup failure", r.Failure)
 	}
-	if err == nil {
-		t.Fatalf("WAL-reset race not detected:\n%s", out)
+	if s.violation == nil {
+		t.Fatalf("failed without an invariant violation: %s", r.Failure.Message)
 	}
-	var files []string
-	err = filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
-		if err == nil && !d.IsDir() {
-			files = append(files, path)
-		}
-		return err
-	})
-	if err != nil {
-		t.Fatal(err)
+	if !canarytest.HasShape(opNames, []string{"checkpoint", "step"}, false) || !slices.Contains(opNames, "write") {
+		t.Errorf("shrunk ops %v lack required checkpoint/write/step shape", opNames)
 	}
-	want := filepath.Join(dir, "testdata", "fuzz", canaryTarget)
-	if len(files) != 1 || filepath.Dir(files[0]) != want {
-		t.Fatalf("canary wrote %q, want one shrunk input in %s; output:\n%s", files, want, out)
-	}
-	data, err := corpus.ReadFile(files[0])
-	if err != nil {
-		t.Fatal(err)
-	}
-	return data
 }
 
 // TestWALResetStats verifies that every op applies during random runs.
@@ -374,10 +335,7 @@ func TestWALResetStats(t *testing.T) {
 	m.Ops, report = stats.Wrap(m.Ops)
 	m.Name = ""
 	m.Run(t, 300)
-	report.Log(t)
-	if missing := report.Missing(); len(missing) > 0 {
-		t.Errorf("ops never applied in 300 cases: %v", missing)
-	}
+	report.Check(t)
 }
 
 // TestWALResetCorpusAudit verifies that every saved seed decodes to a

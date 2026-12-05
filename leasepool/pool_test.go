@@ -170,7 +170,7 @@ func TestCloseBalancesLedger(t *testing.T) {
 	operations := 0
 	m := fuzztape.Machine[*pool]{
 		Init: func(t *fuzztape.T) *pool {
-			ledger.Balanced(t)
+			ledger.Check(t)
 			return newTrackedPool(&ledger)
 		},
 		Ops: []fuzztape.Op[*pool]{{

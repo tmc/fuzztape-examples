@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/tmc/ftusageexample/internal/canarytest"
 	"github.com/tmc/fuzztape/corpus"
 	"github.com/tmc/fuzztape/splice"
 )
@@ -16,7 +17,7 @@ import (
 // machine, both decoded here by storeMachine — and pins what crossing
 // at op boundaries buys over crossing at arbitrary offsets.
 //
-// Machine.Splits reports where the ops of a tape begin, and
+// Machine.Exec reports where the ops of a tape begin in Result.Splits, and
 // splice.Cross cuts there. A cut at the start of a's op k keeps a's
 // first k ops intact. Whether b's suffix then decodes as it did in b
 // depends on the state a's prefix leaves (delete_live's When gate sees
@@ -30,8 +31,9 @@ import (
 func TestSpliceCorpusTapes(t *testing.T) {
 	a := firstSeed(t, "testdata/fuzz/FuzzStore")
 	b := firstSeed(t, "testdata/fuzz/FuzzFaultStore")
-	aSplits, bSplits := storeMachine.Splits(t, a), storeMachine.Splits(t, b)
-	aOps, bOps := opNames(storeMachine.Exec(a)), opNames(storeMachine.Exec(b))
+	aRes, bRes := canarytest.Exec(t, storeMachine, a), canarytest.Exec(t, storeMachine, b)
+	aSplits, bSplits := aRes.Splits, bRes.Splits
+	aOps, bOps := canarytest.OpNames(aRes), canarytest.OpNames(bRes)
 	t.Logf("parent A (%d bytes, %d ops, splits %v): %s", len(a), len(aOps), aSplits, strings.Join(aOps, " "))
 	t.Logf("parent B (%d bytes, %d ops, splits %v): %s", len(b), len(bOps), bSplits, strings.Join(bOps, " "))
 	for _, p := range []struct {
@@ -51,7 +53,7 @@ func TestSpliceCorpusTapes(t *testing.T) {
 		for l, j := range bSplits[:len(bOps)] {
 			boundaryTotal++
 			child := slices.Concat(a[:i], b[j:])
-			got := opNames(storeMachine.Exec(child))
+			got := canarytest.OpNames(canarytest.Exec(t, storeMachine, child))
 			if len(got) < k || !slices.Equal(got[:k], aOps[:k]) {
 				t.Errorf("cross at a[%d]+b[%d] did not preserve prefix %v: got %v", k, l, aOps[:k], got)
 				continue
@@ -82,7 +84,7 @@ func TestSpliceCorpusTapes(t *testing.T) {
 			continue
 		}
 		randomTotal++
-		got := opNames(storeMachine.Exec(slices.Concat(a[:i], b[j:])))
+		got := canarytest.OpNames(canarytest.Exec(t, storeMachine, slices.Concat(a[:i], b[j:])))
 		if slices.Equal(got, slices.Concat(aOps[:k], bOps[l:])) {
 			randomBoth++
 		}
@@ -134,13 +136,13 @@ func firstSeed(t *testing.T, dir string) []byte {
 func TestSpliceSeeds(t *testing.T) {
 	a := firstSeed(t, "testdata/fuzz/FuzzStore")
 	b := firstSeed(t, "testdata/fuzz/FuzzFaultStore")
-	seeds := splice.Cross(a, storeMachine.Splits(t, a), b, storeMachine.Splits(t, b))
+	seeds := splice.Cross(a, canarytest.Exec(t, storeMachine, a).Splits, b, canarytest.Exec(t, storeMachine, b).Splits)
 	if len(seeds) == 0 {
 		t.Fatal("Cross produced no seeds")
 	}
 	lengths := make(map[int]bool)
 	for _, s := range seeds {
-		res := storeMachine.Exec(s)
+		res := canarytest.Exec(t, storeMachine, s)
 		if f := res.Failure; f != nil {
 			t.Errorf("crossing %q fails: %s: %s", s, f.Phase, f.Message)
 		}

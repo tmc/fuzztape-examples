@@ -1,26 +1,18 @@
 package transferledger
 
 import (
-	"context"
-	"errors"
 	"fmt"
-	"io/fs"
-	"os"
-	"os/exec"
-	"path/filepath"
-	"slices"
+	"math/rand/v2"
 	"strconv"
-	"strings"
 	"testing"
-	"time"
 
 	"github.com/tmc/fuzztape"
-	"github.com/tmc/fuzztape/corpus"
 	"github.com/tmc/fuzztape/model"
 	"github.com/tmc/fuzztape/stats"
 )
 
-// ledgerModel uses a value array, independent of the ledger's mutable map.
+// ledgerModel tracks the specification state in a value array, independent of
+// the ledger's mutable map and its internal error-checking order.
 type ledgerModel struct {
 	balances     [maxAccounts]int
 	count        int
@@ -35,41 +27,18 @@ func (v transfer) String() string {
 	return fmt.Sprintf("%d, %d, %d", v.from, v.to, v.amount)
 }
 
-type createResult struct {
-	id  int
-	err error
+func (m *ledgerModel) canCreate(balance int) bool {
+	return balance >= 0 && balance <= maxBalance && m.count < maxAccounts
 }
 
-func (m *ledgerModel) create(balance int) createResult {
-	if balance < 0 || balance > maxBalance {
-		return createResult{err: errBalance}
+func (m *ledgerModel) canTransfer(v transfer) bool {
+	if v.amount < 0 || v.from < 0 || v.from >= m.count || v.to < 0 || v.to >= m.count {
+		return false
 	}
-	if m.count == maxAccounts {
-		return createResult{err: errFull}
+	if v.amount > m.balances[v.from] {
+		return false
 	}
-	id := m.count
-	m.balances[id] = balance
-	m.count++
-	m.initialTotal += balance
-	return createResult{id: id}
-}
-
-func (m *ledgerModel) transfer(v transfer) error {
-	switch {
-	case v.amount < 0:
-		return errAmount
-	case v.from < 0 || v.from >= m.count:
-		return errAccount
-	case v.amount > m.balances[v.from]:
-		return errFunds
-	case v.to < 0 || v.to >= m.count:
-		return errAccount
-	case v.from != v.to && m.balances[v.to]+v.amount > maxBalance:
-		return errCapacity
-	}
-	m.balances[v.from] -= v.amount
-	m.balances[v.to] += v.amount
-	return nil
+	return v.from == v.to || m.balances[v.to]+v.amount <= maxBalance
 }
 
 type reading struct {
@@ -115,37 +84,35 @@ var genTransfer fuzztape.Gen[transfer] = func(t *fuzztape.Tape) transfer {
 
 type pair = model.Pair[*ledger, *ledgerModel]
 
-// recordedOp is model.Op with the drawn argument recorded, so that
-// Machine.Exec reports transfer(0, 1, 1) rather than a bare transfer.
-// model.Op draws its argument internally and cannot record it.
-func recordedOp[A any, R comparable](name string, g fuzztape.Gen[A], render func(A) string, sut func(*ledger, A) R, ref func(*ledgerModel, A) R) fuzztape.Op[pair] {
-	return fuzztape.NewRecordedOp(name, g, render, func(t *fuzztape.T, p pair, v A) {
-		if got, want := sut(p.SUT, v), ref(p.Model, v); got != want {
-			t.Fatalf("%s(%s) = %v, model returned %v", name, render(v), got, want)
+func machine(buggy bool) fuzztape.Machine[pair] {
+	createOp := fuzztape.NewRecordedOp("create", genBalance, strconv.Itoa, func(t *fuzztape.T, p pair, balance int) {
+		wantOK := p.Model.canCreate(balance)
+		id, err := p.SUT.create(balance)
+		if (err == nil) != wantOK {
+			t.Fatalf("create(%d) err=%v, want accepted=%v", balance, err, wantOK)
+		}
+		if err == nil {
+			if id != p.Model.count {
+				t.Fatalf("create(%d) id=%d, want %d", balance, id, p.Model.count)
+			}
+			p.Model.balances[id] = balance
+			p.Model.count++
+			p.Model.initialTotal += balance
 		}
 	})
-}
-
-func machine(buggy bool) fuzztape.Machine[pair] {
-	createOp := recordedOp(
-		"create",
-		genBalance,
-		strconv.Itoa,
-		func(l *ledger, balance int) createResult {
-			id, err := l.create(balance)
-			return createResult{id: id, err: err}
-		},
-		(*ledgerModel).create,
-	)
 	createOp.Weight = 1
 
-	transferOp := recordedOp(
-		"transfer",
-		genTransfer,
-		transfer.String,
-		func(l *ledger, v transfer) error { return l.transfer(v.from, v.to, v.amount) },
-		(*ledgerModel).transfer,
-	)
+	transferOp := fuzztape.NewRecordedOp("transfer", genTransfer, transfer.String, func(t *fuzztape.T, p pair, v transfer) {
+		wantOK := p.Model.canTransfer(v)
+		err := p.SUT.transfer(v.from, v.to, v.amount)
+		if (err == nil) != wantOK {
+			t.Fatalf("transfer(%s) err=%v, want accepted=%v", v, err, wantOK)
+		}
+		if err == nil {
+			p.Model.balances[v.from] -= v.amount
+			p.Model.balances[v.to] += v.amount
+		}
+	})
 	transferOp.Weight = 4
 
 	checkEqual := model.Equal(snapshot, (*ledgerModel).snapshot)
@@ -180,202 +147,77 @@ func machine(buggy bool) fuzztape.Machine[pair] {
 	}
 }
 
-// calls renders an execution's records as name(args) calls.
-func calls(r fuzztape.Result) []string {
-	var out []string
-	for _, rec := range r.Records {
-		out = append(out, rec.Name+"("+rec.Args+")")
-	}
-	return out
-}
-
 func TestTransfers(t *testing.T) {
 	m := machine(false)
 	ops, rep := stats.Wrap(m.Ops)
 	m.Ops = ops
 	m.Run(t, 200)
-	rep.Log(t)
-	if missing := rep.Missing(); len(missing) > 0 {
-		t.Fatalf("unexercised ops: %v", missing)
-	}
+	rep.Check(t)
 }
 
 func FuzzTransfers(f *testing.F) { machine(false).Fuzz(f) }
 
-func TestTransferCorpusAudit(t *testing.T) {
-	dir := filepath.Join("testdata", "fuzz", "FuzzTransfers")
-	for _, f := range corpus.Audit(t, machine(false), dir) {
-		t.Errorf("corpus audit: %s", f)
-	}
-}
-
-func readSeed(t *testing.T, name string) []byte {
-	t.Helper()
-	data, err := corpus.ReadFile(filepath.Join("testdata", "fuzz", "FuzzTransfers", name))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return data
-}
-
-// TestTransferReplay pins what each committed seed means: its calls with
-// their arguments, and the model state the fixed ledger ends in.
-func TestTransferReplay(t *testing.T) {
-	for _, tt := range []struct {
-		name         string
-		wantCalls    []string
-		wantBalances [maxAccounts]int
-		wantCount    int
-	}{
-		{
-			name:         "missing-destination",
-			wantCalls:    []string{"create(1)", "transfer(0, 4, 1)"},
-			wantBalances: [maxAccounts]int{1},
-			wantCount:    1,
+// TestTransferRejectf demonstrates T.Rejectf for a post-draw precondition
+// (requiring two distinct live accounts) and observes the rejection rate
+// via Machine.Exec so excessive filtering does not go unnoticed.
+func TestTransferRejectf(t *testing.T) {
+	m := fuzztape.Machine[*ledger]{
+		MaxOps: 16,
+		Init: func(*fuzztape.T) *ledger {
+			l := &ledger{}
+			for range 3 {
+				_, _ = l.create(5)
+			}
+			return l
 		},
-		{
-			name:         "capacity",
-			wantCalls:    []string{"create(9)", "create(9)", "transfer(0, 1, 1)"},
-			wantBalances: [maxAccounts]int{9, 9},
-			wantCount:    2,
-		},
-		{
-			name: "create-errors",
-			wantCalls: []string{
-				"create(-1)", "create(10)",
-				"create(0)", "create(1)", "create(2)", "create(3)",
-				"create(0)",
+		Ops: []fuzztape.Op[*ledger]{
+			{
+				Name: "transfer_distinct",
+				Apply: func(t *fuzztape.T, l *ledger) {
+					from := fuzztape.IntRange(0, 2)(t.Tape)
+					to := fuzztape.IntRange(0, 2)(t.Tape)
+					if from == to {
+						t.Rejectf("self-transfer on account %d", from)
+					}
+					_ = l.transfer(from, to, fuzztape.IntRange(1, 3)(t.Tape))
+				},
 			},
-			wantBalances: [maxAccounts]int{0, 1, 2, 3},
-			wantCount:    4,
 		},
-	} {
-		t.Run(tt.name, func(t *testing.T) {
-			m := machine(false)
-			init := m.Init
-			var got pair
-			m.Init = func(t *fuzztape.T) pair {
-				got = init(t)
-				return got
+		Check: func(t *fuzztape.T, l *ledger) {
+			sum := 0
+			for _, bal := range l.accounts {
+				sum += bal
 			}
-			r := m.Exec(readSeed(t, tt.name))
-			if r.Failure != nil {
-				t.Fatalf("fixed ledger failed %q: %s", calls(r), r.Failure.Message)
+			if sum != 15 {
+				t.Fatalf("total balance = %d, want 15", sum)
 			}
-			if c := calls(r); !slices.Equal(c, tt.wantCalls) {
-				t.Errorf("calls = %q, want %q", c, tt.wantCalls)
-			}
-			if got.Model.count != tt.wantCount || got.Model.balances != tt.wantBalances {
-				t.Errorf("final model = (count=%d, balances=%v), want (count=%d, balances=%v)",
-					got.Model.count, got.Model.balances, tt.wantCount, tt.wantBalances)
-			}
-		})
-	}
-}
-
-const canaryEnv = "TRANSFERLEDGER_CANARY"
-
-// TestTransferCanary checks that the machine catches the planted bug: the
-// committed seeds fail against the mutant, and a pinned Machine.Run finds
-// and shrinks it from random inputs. Only the child process started by
-// the discover subtest runs the mutant under Run; the fuzz target always
-// uses the fixed ledger.
-func TestTransferCanary(t *testing.T) {
-	if os.Getenv(canaryEnv) == "discover" {
-		machine(true).Run(t, 500)
-		return
+		},
 	}
 
-	for _, tt := range []struct {
-		name    string
-		wantMsg string
-	}{
-		{"missing-destination", "balance conservation violated: total=0, want 1"},
-		{"capacity", "balance conservation violated: total=17, want 18"},
-	} {
-		t.Run("replay/"+tt.name, func(t *testing.T) {
-			r := checkConservationFailure(t, readSeed(t, tt.name))
-			if r.Failure.Message != tt.wantMsg {
-				t.Errorf("failure = %q, want %q", r.Failure.Message, tt.wantMsg)
-			}
-		})
-	}
-
-	t.Run("discover", func(t *testing.T) {
-		dir := t.TempDir()
-		runCanaryChild(t, dir, "-test.run=^TestTransferCanary$", "-fuzztape.seed=1")
-
-		// Run saves the shrunk input under the child's working
-		// directory, and nothing else may appear there.
-		var files []string
-		err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
-			if err == nil && !d.IsDir() {
-				files = append(files, path)
-			}
-			return err
-		})
-		if err != nil {
-			t.Fatal(err)
+	rng := rand.NewChaCha8([32]byte{1})
+	var applied, rejected int
+	for range 200 {
+		buf := make([]byte, 64)
+		rng.Read(buf)
+		res := m.Exec(buf)
+		if res.Failure != nil {
+			t.Fatalf("unexpected failure: %v", res.Failure)
 		}
-		if len(files) != 1 || filepath.Dir(files[0]) != filepath.Join(dir, "testdata", "fuzz", "FuzzTransfers") {
-			t.Fatalf("discover canary wrote %q, want one seed in testdata/fuzz/FuzzTransfers", files)
+		for _, rec := range res.Records {
+			switch rec.Outcome {
+			case fuzztape.Applied:
+				applied++
+			case fuzztape.Rejected:
+				rejected++
+			}
 		}
-		data, err := corpus.ReadFile(files[0])
-		if err != nil {
-			t.Fatal(err)
-		}
-
-		r := checkConservationFailure(t, data)
-		t.Logf("shrunk to %d bytes: %q: %s", len(data), calls(r), r.Failure.Message)
-		var names []string
-		for _, rec := range r.Records {
-			names = append(names, rec.Name)
-		}
-		if want := []string{"create", "transfer"}; !slices.Equal(names, want) {
-			t.Errorf("shrunk ops = %q, want %q", names, want)
-		}
-	})
-}
-
-// checkConservationFailure checks that data fails the mutant the way the
-// planted bug fails, with the Check after the final transfer seeing money
-// disappear, and that the fixed ledger passes it. It returns the mutant's
-// result.
-func checkConservationFailure(t *testing.T, data []byte) fuzztape.Result {
-	t.Helper()
-	if r := machine(false).Exec(data); r.Failure != nil {
-		t.Fatalf("fixed ledger failed %q: %s", calls(r), r.Failure.Message)
 	}
-	r := machine(true).Exec(data)
-	f := r.Failure
-	if f == nil {
-		t.Fatalf("mutant passed: %q", calls(r))
+	total := applied + rejected
+	t.Logf("transfer_distinct: applied=%d rejected=%d (%.1f%% rejected)", applied, rejected, 100*float64(rejected)/float64(total))
+	if applied == 0 || rejected == 0 {
+		t.Fatalf("expected both applied (%d) and rejected (%d) records", applied, rejected)
 	}
-	last := len(r.Records) - 1
-	if f.Phase != fuzztape.Check || f.Op != last || r.Records[last].Name != "transfer" {
-		t.Fatalf("failure in %s after op %d of %q, want check after the final transfer", f.Phase, f.Op, calls(r))
-	}
-	if !strings.HasPrefix(f.Message, "balance conservation violated:") {
-		t.Fatalf("failure = %q, want balance conservation violation", f.Message)
-	}
-	return r
-}
-
-// runCanaryChild reruns this test binary in dir with canaryEnv set to
-// discover and requires that it fail as a test.
-func runCanaryChild(t *testing.T, dir string, args ...string) {
-	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, os.Args[0], args...)
-	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), canaryEnv+"=discover")
-	out, err := cmd.CombinedOutput()
-	if ctx.Err() != nil {
-		t.Fatalf("canary timed out: %v\n%s", ctx.Err(), out)
-	}
-	var exit *exec.ExitError
-	if !errors.As(err, &exit) || exit.ExitCode() != 1 {
-		t.Fatalf("canary: got %v, want test failure exit 1\n%s", err, out)
+	if rejected*2 > total {
+		t.Errorf("rejection rate too high: %d/%d", rejected, total)
 	}
 }

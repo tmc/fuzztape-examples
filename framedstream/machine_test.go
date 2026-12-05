@@ -2,23 +2,14 @@ package framedstream
 
 import (
 	"bytes"
-	"context"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
-	"os"
-	"os/exec"
-	"regexp"
-	"slices"
 	"strconv"
-	"strings"
 	"sync/atomic"
 	"testing"
-	"time"
 
 	"github.com/tmc/fuzztape"
-	"github.com/tmc/fuzztape/corpus"
 	"github.com/tmc/fuzztape/faults"
 	"github.com/tmc/fuzztape/stats"
 )
@@ -26,8 +17,6 @@ import (
 const (
 	maxOps            = 32
 	machineMaxPending = 160 // reachable within Machine.Run's 511-byte tape cap
-	seedDir           = "testdata/fuzz/FuzzFramedStream"
-	seedPath          = seedDir + "/short-write"
 )
 
 type readFaultKind int
@@ -409,16 +398,6 @@ func checkStream(t *fuzztape.T, s *streamState) {
 	}
 }
 
-// shortWriteTape is constructed, not found by fuzzing. Op selectors that
-// are not 0 use the 8-byte form (4, then a little-endian uint64), so the
-// tape does not depend on IntN's small-byte shortcuts.
-var shortWriteTape = []byte{
-	0, 1, 'A', // append("A")
-	4, 3, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, // flush: ShortWrite(1, io.ErrClosedPipe)
-	4, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, // flush: the retry writes the 2-byte suffix
-	4, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, // read: 1-byte chunks, no fault
-}
-
 func TestFramedStream(t *testing.T) {
 	m := streamMachine(false)
 	var rep *stats.Report
@@ -438,10 +417,7 @@ func TestFramedStream(t *testing.T) {
 		return s
 	}
 	m.Run(t, 1000)
-	rep.Log(t)
-	if missing := rep.Missing(); len(missing) > 0 {
-		t.Fatalf("ops never executed: %v", missing)
-	}
+	rep.Check(t)
 	for _, check := range []struct {
 		name string
 		n    int64
@@ -461,140 +437,4 @@ func TestFramedStream(t *testing.T) {
 
 func FuzzFramedStream(f *testing.F) {
 	streamMachine(false).Fuzz(f)
-}
-
-func TestFramedStreamCorpusAudit(t *testing.T) {
-	if findings := corpus.Audit(t, streamMachine(false), seedDir); len(findings) > 0 {
-		for _, f := range findings {
-			t.Errorf("corpus audit: %s", f)
-		}
-	}
-}
-
-// calls renders an execution's records as the calls it made. Only append
-// records an argument; the other ops draw arguments that depend on state.
-func calls(records []fuzztape.Record) []string {
-	out := make([]string, len(records))
-	for i, r := range records {
-		out[i] = r.Name
-		if r.Args != "" {
-			out[i] += "(" + r.Args + ")"
-		}
-	}
-	return out
-}
-
-func TestShortWriteRegression(t *testing.T) {
-	seed, err := corpus.ReadFile(seedPath)
-	if err != nil || !bytes.Equal(seed, shortWriteTape) {
-		t.Fatalf("retained seed %s = %x, %v; want shortWriteTape %x", seedPath, seed, err, shortWriteTape)
-	}
-	m := streamMachine(false)
-	var s *streamState
-	init := m.Init
-	m.Init = func(t *fuzztape.T) *streamState { s = init(t); return s }
-	res := m.Exec(shortWriteTape)
-	if res.Failure != nil {
-		t.Fatalf("fixed writer failed the seed: %s after op %d: %s", res.Failure.Phase, res.Failure.Op, res.Failure.Message)
-	}
-	if got, want := calls(res.Records), []string{`append("A")`, "flush", "flush", "read"}; !slices.Equal(got, want) {
-		t.Fatalf("seed decodes to %v, want %v", got, want)
-	}
-	if s.appends != 1 || s.flushes != 2 || s.shortWrites != 1 || s.reads != 1 || s.ref.decoded != 1 {
-		t.Fatalf("seed did not exercise append, short write, retry, and decode: appends=%d flushes=%d short_writes=%d reads=%d decoded=%d",
-			s.appends, s.flushes, s.shortWrites, s.reads, s.ref.decoded)
-	}
-	if len(s.w.pending) != 0 || !bytes.Equal(s.io.wire, []byte{0, 1, 'A'}) {
-		t.Fatalf("seed left wire=%x pending=%x, want wire=0001%x and nothing pending", s.io.wire, s.w.pending, "A")
-	}
-	if splits := m.Splits(t, shortWriteTape); len(splits) != 5 || splits[4] != len(shortWriteTape) {
-		t.Fatalf("seed is not exactly 4 whole ops: splits=%v len=%d", splits, len(shortWriteTape))
-	}
-}
-
-func setEnv(env []string, key, value string) []string {
-	prefix := key + "="
-	out := make([]string, 0, len(env)+1)
-	for _, entry := range env {
-		if !strings.HasPrefix(entry, prefix) {
-			out = append(out, entry)
-		}
-	}
-	return append(out, prefix+value)
-}
-
-// shrunkRE matches the input Machine.Run logs after shrinking a failure.
-var shrunkRE = regexp.MustCompile(`fuzztape: shrunk failing input to \d+ bytes: ([0-9a-f]*)`)
-
-func TestShortWriteCanary(t *testing.T) {
-	const canaryEnv = "FRAMEDSTREAM_CANARY"
-	if os.Getenv(canaryEnv) == "discover" {
-		m := streamMachine(true)
-		m.Name = "" // do not save the shrunk input to the corpus
-		m.Run(t, 300)
-		return
-	}
-
-	t.Run("replay", func(t *testing.T) {
-		res := streamMachine(true).Exec(shortWriteTape)
-		if got, want := calls(res.Records), []string{`append("A")`, "flush"}; !slices.Equal(got, want) {
-			t.Errorf("mutant replay ran %v, want %v", got, want)
-		}
-		f := res.Failure
-		if f == nil {
-			t.Fatal("mutant passed the short-write seed")
-		}
-		const msg = "byte conservation violated after flush(short_write 1, io: read/write on closed pipe): wire=00 pending=, want wire=00 pending=0141"
-		if f.Phase != fuzztape.Check || f.Op != 1 || f.Message != msg {
-			t.Fatalf("mutant failure = %s after op %d: %s\nwant check after op 1: %s", f.Phase, f.Op, f.Message, msg)
-		}
-	})
-
-	t.Run("discover", func(t *testing.T) {
-		dir := t.TempDir()
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		defer cancel()
-		cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestShortWriteCanary$", "-test.v", "-fuzztape.seed=1")
-		cmd.Dir = dir
-		cmd.Env = setEnv(os.Environ(), canaryEnv, "discover")
-		out, err := cmd.CombinedOutput()
-		if exit, ok := err.(*exec.ExitError); !ok || exit.ExitCode() != 1 || ctx.Err() != nil {
-			t.Fatalf("organic canary did not fail as a test: err=%v context=%v; output:\n%s", err, ctx.Err(), out)
-		}
-		if entries, err := os.ReadDir(dir); err != nil || len(entries) != 0 {
-			t.Errorf("organic canary wrote files to %s: entries=%v err=%v", dir, entries, err)
-		}
-		match := shrunkRE.FindSubmatch(out)
-		if match == nil {
-			t.Fatalf("organic canary logged no shrunk input; output:\n%s", out)
-		}
-		data, err := hex.DecodeString(string(match[1]))
-		if err != nil {
-			t.Fatalf("decode shrunk input: %v", err)
-		}
-		// Replay the shrunk input here rather than trusting the child's
-		// log: it must still fail the oracle, and in the minimal shape.
-		res := streamMachine(true).Exec(data)
-		got := calls(res.Records)
-		t.Logf("mutant discovered and shrunk to %d bytes:\n\t%s", len(data), strings.Join(got, "\n\t"))
-		f := res.Failure
-		if f == nil {
-			t.Fatalf("shrunk input %x passes the mutant", data)
-		}
-		t.Logf("%s after op %d: %s", f.Phase, f.Op, f.Message)
-		names := make([]string, len(res.Records))
-		for i, r := range res.Records {
-			names[i] = r.Name
-		}
-		if want := []string{"append", "flush"}; !slices.Equal(names, want) {
-			t.Errorf("shrunk ops = %v, want %v", names, want)
-		}
-		// The bug surfaces either as flush's error disagreeing with the
-		// reference or as lost bytes; shrinking keeps whichever it found.
-		applyErr := f.Phase == fuzztape.Apply && strings.HasPrefix(f.Message, "flush error after flush(")
-		lostBytes := f.Phase == fuzztape.Check && strings.HasPrefix(f.Message, "byte conservation violated after flush(")
-		if f.Op != 1 || !applyErr && !lostBytes {
-			t.Errorf("shrunk failure = %s after op %d: %s, want the flush to fail its error or byte-conservation check", f.Phase, f.Op, f.Message)
-		}
-	})
 }

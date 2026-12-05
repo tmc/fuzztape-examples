@@ -2,18 +2,15 @@ package walstore_test
 
 import (
 	"encoding/binary"
-	"io/fs"
 	"os"
-	"os/exec"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/tmc/ftusageexample/internal/canarytest"
 	"github.com/tmc/ftusageexample/walstore"
 	"github.com/tmc/fuzztape"
 	"github.com/tmc/fuzztape/budget"
-	"github.com/tmc/fuzztape/corpus"
 )
 
 // A canary is a negative control: a bug planted back into the store,
@@ -29,7 +26,7 @@ type canary struct {
 	// the shrunk failing input under the given corpus name.
 	run func(t *testing.T, name string, iters int)
 	// exec replays one input in this process.
-	exec func(data []byte) fuzztape.Result
+	exec func(t *testing.T, data []byte) fuzztape.Result
 
 	// phases are where the planted bug may surface. Which one a run
 	// reports depends on its seed: losing a record shows up in Check,
@@ -54,7 +51,7 @@ func canaryFor[S any](label, bug string, m fuzztape.Machine[S], iters int, phase
 			m.Name = name
 			m.Run(t, iters)
 		},
-		exec:   m.Exec,
+		exec:   func(t *testing.T, data []byte) fuzztape.Result { return canarytest.Exec(t, m, data) },
 		phases: phases,
 		shape:  shape,
 		last:   last,
@@ -72,32 +69,32 @@ var canaries = []canary{
 	// after a crash lands behind the remains and is lost on the open
 	// after that.
 	canaryFor("store", "skip-tail-truncate", storeMachine, 2000,
-		[]fuzztape.Phase{fuzztape.Apply, fuzztape.Check}, true,
+		[]fuzztape.Phase{fuzztape.PhaseApply, fuzztape.PhaseCheck}, true,
 		"crash", write, "reopen|crash"),
 	// A rollover that does not sync the segment it seals leaves an
 	// older segment for a crash to tear: a hole, and an Open that fails.
 	canaryFor("store", "skip-roll-sync", storeMachine, 2000,
-		[]fuzztape.Phase{fuzztape.Apply}, true,
+		[]fuzztape.Phase{fuzztape.PhaseApply}, true,
 		write, write, "crash"),
 	// Bug 2: a failed append's partial record is left in the log, and
 	// the records written after it are unreachable on the next open.
 	canaryFor("fault", "skip-short-repair", faultMachine(), 1000,
-		[]fuzztape.Phase{fuzztape.Apply, fuzztape.Check}, true,
+		[]fuzztape.Phase{fuzztape.PhaseApply, fuzztape.PhaseCheck}, true,
 		"short_write", write, "reopen|crash"),
 	// The record-length guard: without it, a header's declared length
 	// is allocated before the checksum can reject it. budget.Alloc
 	// reports in Cleanup, after the last op, so only the order of the
 	// ops that matter is pinned.
 	canaryFor("alloc", "skip-record-len-check", allocMachine(), 200,
-		[]fuzztape.Phase{fuzztape.Cleanup}, false,
+		[]fuzztape.Phase{fuzztape.PhaseCleanup}, false,
 		"write_huge_header", "open"),
 	// The TLA+ specification is an oracle in its own right, and finds
 	// the same durability bugs logModel does.
 	canaryFor("spec", "skip-tail-truncate", specMachine, 2000,
-		[]fuzztape.Phase{fuzztape.Apply}, true,
+		[]fuzztape.Phase{fuzztape.PhaseApply}, true,
 		"crash", "put|delete", "reopen|crash"),
 	canaryFor("spec", "skip-roll-sync", specMachine, 2000,
-		[]fuzztape.Phase{fuzztape.Apply}, true,
+		[]fuzztape.Phase{fuzztape.PhaseApply}, true,
 		"put|delete", "put|delete", "crash"),
 }
 
@@ -123,12 +120,12 @@ func TestCanary(t *testing.T) {
 	}
 	for _, c := range canaries {
 		t.Run(c.name, func(t *testing.T) {
-			data := runCanary(t, c)
+			data := canarytest.Discover(t, canaryEnv, c.name, "TestCanary", canaryCorpus)
 
 			restore := walstore.SetBugForTest(c.bug)
-			res := c.exec(data)
+			res := c.exec(t, data)
 			restore()
-			ops := opNames(res)
+			ops := canarytest.OpNames(res)
 			t.Logf("shrunk to %d bytes, %d ops: %s", len(data), len(ops), strings.Join(ops, ", "))
 
 			f := res.Failure
@@ -140,10 +137,10 @@ func TestCanary(t *testing.T) {
 			case f.Op != len(res.Records)-1:
 				t.Errorf("failure at op %d of %d, want the last: %s", f.Op, len(res.Records), f.Message)
 			}
-			if !hasShape(ops, c.shape, c.last) {
+			if !canarytest.HasShape(ops, c.shape, c.last) {
 				t.Errorf("shrunk sequence %v lacks the shape %v", ops, c.shape)
 			}
-			if f := c.exec(data).Failure; f != nil {
+			if f := c.exec(t, data).Failure; f != nil {
 				t.Errorf("shrunk input fails without %s planted: %s: %s", c.bug, f.Phase, f.Message)
 			}
 		})
@@ -153,11 +150,7 @@ func TestCanary(t *testing.T) {
 // runCanaryChild is the child half of TestCanary: it plants the named
 // canary's bug and runs its machine.
 func runCanaryChild(t *testing.T, name string) {
-	// The child saves a corpus file relative to its working directory.
-	// In the package directory that would land beside the real corpus.
-	if _, err := os.Stat("testdata/fuzz/FuzzStore"); err == nil {
-		t.Fatalf("%s is set in the package directory; the canary child must run in a scratch directory", canaryEnv)
-	}
+	canarytest.GuardChildDir(t, canaryEnv, "FuzzStore")
 	for _, c := range canaries {
 		if c.name != name {
 			continue
@@ -167,73 +160,6 @@ func runCanaryChild(t *testing.T, name string) {
 		return
 	}
 	t.Fatalf("no canary %q", name)
-}
-
-// runCanary runs c in a child process whose working directory is a
-// fresh t.TempDir, and returns the shrunk input it saved there. It fails the test if the child passed or wrote
-// anything other than that one corpus file.
-func runCanary(t *testing.T, c canary) []byte {
-	t.Helper()
-	dir := t.TempDir()
-	cmd := exec.Command(os.Args[0], "-test.run=^TestCanary$")
-	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), canaryEnv+"="+c.name)
-	out, err := cmd.CombinedOutput()
-	if err == nil {
-		t.Fatalf("canary child passed with %s planted; output:\n%s", c.bug, out)
-	}
-	if _, ok := err.(*exec.ExitError); !ok {
-		t.Fatalf("run canary child: %v", err)
-	}
-
-	var files []string
-	err = filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
-		if err == nil && !d.IsDir() {
-			rel, _ := filepath.Rel(dir, path)
-			files = append(files, filepath.ToSlash(rel))
-		}
-		return err
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(files) != 1 || !strings.HasPrefix(files[0], "testdata/fuzz/"+canaryCorpus+"/") {
-		t.Fatalf("canary child wrote %v, want one file under testdata/fuzz/%s; output:\n%s", files, canaryCorpus, out)
-	}
-	seeds, err := corpus.Seeds(filepath.Join(dir, "testdata", "fuzz", canaryCorpus))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return seeds[0]
-}
-
-// hasShape reports whether ops contains shape as a subsequence, each
-// element of shape a "|"-separated set of names. If last is set, the
-// final element of shape must match the final op.
-func hasShape(ops, shape []string, last bool) bool {
-	matches := func(op, set string) bool { return slices.Contains(strings.Split(set, "|"), op) }
-	if last {
-		if len(ops) == 0 || !matches(ops[len(ops)-1], shape[len(shape)-1]) {
-			return false
-		}
-		ops, shape = ops[:len(ops)-1], shape[:len(shape)-1]
-	}
-	i := 0
-	for _, op := range ops {
-		if i < len(shape) && matches(op, shape[i]) {
-			i++
-		}
-	}
-	return i == len(shape)
-}
-
-// opNames returns the names of the ops in a result, in order.
-func opNames(r fuzztape.Result) []string {
-	names := make([]string, len(r.Records))
-	for i, rec := range r.Records {
-		names[i] = rec.Name
-	}
-	return names
 }
 
 // allocMachine opens stores over small segments whose record headers

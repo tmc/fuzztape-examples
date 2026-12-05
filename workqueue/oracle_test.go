@@ -10,11 +10,11 @@ func TestFIFOOracle(t *testing.T) {
 	type history = linear.History[call, result]
 	enqueue := func(h *history, value int, ok bool) {
 		op := h.Start("enqueue", call{Kind: opEnqueue, Value: value})
-		op.Done(h, result{OK: ok})
+		op.Done(result{OK: ok})
 	}
 	dequeue := func(h *history, value int, ok bool) {
 		op := h.Start("dequeue", call{Kind: opDequeue})
-		op.Done(h, result{Value: value, OK: ok})
+		op.Done(result{Value: value, OK: ok})
 	}
 	fill := func(h *history) {
 		for value := 1; value <= capacity; value++ {
@@ -26,8 +26,8 @@ func TestFIFOOracle(t *testing.T) {
 		enqueue(h, 1, true)
 		e := h.Start("enqueue", call{Kind: opEnqueue, Value: 2})
 		d := h.Start("dequeue", call{Kind: opDequeue})
-		e.Done(h, result{OK: true})
-		d.Done(h, result{Value: value, OK: true})
+		e.Done(result{OK: true})
+		d.Done(result{Value: value, OK: true})
 	}
 	tests := []struct {
 		name    string
@@ -57,8 +57,8 @@ func TestFIFOOracle(t *testing.T) {
 			history: func(h *history) {
 				a := h.Start("enqueue", call{Kind: opEnqueue, Value: 1})
 				b := h.Start("enqueue", call{Kind: opEnqueue, Value: 2})
-				a.Done(h, result{OK: true})
-				b.Done(h, result{OK: true})
+				a.Done(result{OK: true})
+				b.Done(result{OK: true})
 				dequeue(h, 2, true)
 				dequeue(h, 1, true)
 			},
@@ -113,7 +113,7 @@ func TestFIFOOracle(t *testing.T) {
 			name: "enqueue payload rejected",
 			history: func(h *history) {
 				op := h.Start("enqueue", call{Kind: opEnqueue, Value: 1})
-				op.Done(h, result{Value: 1, OK: true})
+				op.Done(result{Value: 1, OK: true})
 			},
 		},
 		{
@@ -148,8 +148,8 @@ func TestFIFOOracle(t *testing.T) {
 				fill(h)
 				e := h.Start("enqueue", call{Kind: opEnqueue, Value: 4})
 				d := h.Start("dequeue", call{Kind: opDequeue})
-				e.Done(h, result{OK: false})
-				d.Done(h, result{Value: 1, OK: true})
+				e.Done(result{OK: false})
+				d.Done(result{Value: 1, OK: true})
 			},
 			want: true,
 		},
@@ -158,8 +158,8 @@ func TestFIFOOracle(t *testing.T) {
 			history: func(h *history) {
 				d := h.Start("dequeue", call{Kind: opDequeue})
 				e := h.Start("enqueue", call{Kind: opEnqueue, Value: 7})
-				d.Done(h, result{OK: false})
-				e.Done(h, result{OK: true})
+				d.Done(result{OK: false})
+				e.Done(result{OK: true})
 				dequeue(h, 7, true)
 			},
 			want: true,
@@ -170,8 +170,8 @@ func TestFIFOOracle(t *testing.T) {
 				enqueue(h, 1, true)
 				d1 := h.Start("dequeue", call{Kind: opDequeue})
 				d2 := h.Start("dequeue", call{Kind: opDequeue})
-				d1.Done(h, result{Value: 1, OK: true})
-				d2.Done(h, result{Value: 1, OK: true})
+				d1.Done(result{Value: 1, OK: true})
+				d2.Done(result{Value: 1, OK: true})
 			},
 		},
 	}
