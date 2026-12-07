@@ -32,7 +32,8 @@ fi
 mkdir -p "$out"
 manifest="$out/manifest.txt"
 cache="$out/gocache"
-corpus="$cache/fuzz/github.com/tmc/ftusageexample/ccoverexample/FuzzMachine"
+mod=$(cd "$root" && GOWORK=off go list -m)
+corpus="$cache/fuzz/$mod/FuzzMachine"
 
 note() { printf '%s\n' "$*" | tee -a "$manifest"; }
 

@@ -10,8 +10,8 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/tmc/ftusageexample/internal/canarytest"
 	"github.com/tmc/fuzztape"
+	"github.com/tmc/fuzztape-examples/internal/canarytest"
 	"github.com/tmc/fuzztape/corpus"
 	"github.com/tmc/fuzztape/sched"
 	"github.com/tmc/fuzztape/stats"

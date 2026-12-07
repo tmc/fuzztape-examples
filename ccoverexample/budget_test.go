@@ -6,8 +6,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/tmc/ftusageexample/ccoverexample/internal/ccover"
 	"github.com/tmc/fuzztape"
+	"github.com/tmc/fuzztape-examples/ccoverexample/internal/ccover"
 	"github.com/tmc/fuzztape/budget"
 )
 

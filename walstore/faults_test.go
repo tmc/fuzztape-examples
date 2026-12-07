@@ -6,8 +6,8 @@ import (
 	"maps"
 	"testing"
 
-	"github.com/tmc/ftusageexample/walstore"
 	"github.com/tmc/fuzztape"
+	"github.com/tmc/fuzztape-examples/walstore"
 	"github.com/tmc/fuzztape/faults"
 	"github.com/tmc/fuzztape/model"
 )

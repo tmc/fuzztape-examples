@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"log"
 
-	"github.com/tmc/ftusageexample/walstore"
+	"github.com/tmc/fuzztape-examples/walstore"
 )
 
 // Without a scheduler, yields are no-ops and the store is an ordinary

@@ -5,7 +5,7 @@ import (
 	"io"
 	"testing"
 
-	"github.com/tmc/ftusageexample/walstore"
+	"github.com/tmc/fuzztape-examples/walstore"
 	"github.com/tmc/fuzztape/faults"
 )
 

@@ -1,4 +1,4 @@
-module github.com/tmc/ftusageexample/ccoverexample
+module github.com/tmc/fuzztape-examples/ccoverexample
 
 go 1.26.3
 

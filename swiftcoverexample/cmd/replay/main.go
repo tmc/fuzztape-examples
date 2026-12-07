@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/tmc/ftusageexample/swiftcoverexample/internal/swiftcover"
+	"github.com/tmc/fuzztape-examples/swiftcoverexample/internal/swiftcover"
 )
 
 func run(args []string) error {

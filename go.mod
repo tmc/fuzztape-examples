@@ -1,4 +1,4 @@
-module github.com/tmc/ftusageexample
+module github.com/tmc/fuzztape-examples
 
 go 1.26.3
 

@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/tmc/ftusageexample/internal/canarytest"
-	"github.com/tmc/ftusageexample/walstore"
 	"github.com/tmc/fuzztape"
+	"github.com/tmc/fuzztape-examples/internal/canarytest"
+	"github.com/tmc/fuzztape-examples/walstore"
 	"github.com/tmc/fuzztape/budget"
 )
 

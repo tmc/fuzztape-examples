@@ -10,8 +10,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/tmc/ftusageexample/swiftcoverexample/internal/swiftcover"
 	"github.com/tmc/fuzztape"
+	"github.com/tmc/fuzztape-examples/swiftcoverexample/internal/swiftcover"
 	"github.com/tmc/fuzztape/corpus"
 	"github.com/tmc/fuzztape/model"
 )

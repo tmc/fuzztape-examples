@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/tmc/ftusageexample/boundedrecord"
+	"github.com/tmc/fuzztape-examples/boundedrecord"
 )
 
 func Example() {

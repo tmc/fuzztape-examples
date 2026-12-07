@@ -1,4 +1,4 @@
-module github.com/tmc/ftusageexample/c-libfuzzer
+module github.com/tmc/fuzztape-examples/c-libfuzzer
 
 go 1.26.3
 

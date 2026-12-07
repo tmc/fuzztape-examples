@@ -1,4 +1,4 @@
-module github.com/tmc/ftusageexample/swiftcoverexample
+module github.com/tmc/fuzztape-examples/swiftcoverexample
 
 go 1.26.3
 

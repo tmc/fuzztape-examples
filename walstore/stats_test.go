@@ -4,8 +4,8 @@ import (
 	"math/rand/v2"
 	"testing"
 
-	"github.com/tmc/ftusageexample/internal/canarytest"
 	"github.com/tmc/fuzztape"
+	"github.com/tmc/fuzztape-examples/internal/canarytest"
 	"github.com/tmc/fuzztape/stats"
 )
 

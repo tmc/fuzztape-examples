@@ -11,9 +11,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/tmc/ftusageexample/internal/canarytest"
-	"github.com/tmc/ftusageexample/walstore"
 	"github.com/tmc/fuzztape"
+	"github.com/tmc/fuzztape-examples/internal/canarytest"
+	"github.com/tmc/fuzztape-examples/walstore"
 	"github.com/tmc/fuzztape/corpus"
 	"github.com/tmc/fuzztape/repro"
 )
@@ -170,11 +170,11 @@ func TestRepro(t *testing.T) {
 	dir := t.TempDir()
 	goMod := "module repro\n\ngo 1.26\n\n" +
 		"require (\n" +
-		"\tgithub.com/tmc/ftusageexample v0.0.0\n" +
+		"\tgithub.com/tmc/fuzztape-examples v0.0.0\n" +
 		"\tgithub.com/tmc/fuzztape " + ftVersion + "\n" +
 		")\n\n" +
 		"replace (\n" +
-		"\tgithub.com/tmc/ftusageexample => " + modRoot + "\n" +
+		"\tgithub.com/tmc/fuzztape-examples => " + modRoot + "\n" +
 		"\tgithub.com/tmc/fuzztape => " + ftDir + "\n" +
 		")\n"
 	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte(goMod), 0o644); err != nil {
