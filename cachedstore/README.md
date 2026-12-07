@@ -2,7 +2,7 @@
 
 `cachedstore` is a concurrent front end over [`walstore.Store`](../walstore),
 checked for linearizability with fuzztape's `sched` and `linear` packages
-(fuzztape v0.3.0).
+(fuzztape v0.4.0).
 
 ## Contract
 

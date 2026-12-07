@@ -90,11 +90,11 @@ Key lines from `edges.log` and `profile.log`:
 === RUN   TestSwiftBugCanary
     machine_test.go:161: shrunk records: ["step(0x81)" "step(0xa6)" "step(0x50)" "step(0xc3)"]
 --- PASS: TestSwiftBugCanary (0.02s)
-ok  	github.com/tmc/ftusageexample/swiftcoverexample	0.417s
+ok  	github.com/tmc/fuzztape-examples/swiftcoverexample	0.417s
 === RUN   TestCoverage
     bridge_test.go:23: Swift guards: 24
 --- PASS: TestCoverage (0.00s)
-ok  	github.com/tmc/ftusageexample/swiftcoverexample/internal/swiftcover	0.368s
+ok  	github.com/tmc/fuzztape-examples/swiftcoverexample/internal/swiftcover	0.368s
 shallow: phase=0
 deep: phase=4
 UNMEASURED: shallow Swift branches: no coverage obligations reported

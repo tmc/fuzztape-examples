@@ -2,7 +2,7 @@
 
 `walreset` is a small model of the WAL-reset bug in SQLite. The model is
 yield-instrumented and checked with fuzztape's `sched` package (fuzztape
-v0.3.0). It is not SQLite code, and it does not drive SQLite.
+v0.4.0). It is not SQLite code, and it does not drive SQLite.
 
 ## The bug being modeled
 

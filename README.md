@@ -1,6 +1,6 @@
-# ftusageexample
+# fuzztape-examples
 
-`ftusageexample` is the executable field manual for [fuzztape](https://github.com/tmc/fuzztape): a progression of Go, C, and Swift systems with planted bugs, non-tautological oracles, and negative-control canaries that prove every oracle actually bites. `main` targets `github.com/tmc/fuzztape v0.4.0`, and the git history is the walkthrough (`introduce -> reproduce -> fix`):
+`fuzztape-examples` is the official worked-examples companion to [fuzztape](https://github.com/tmc/fuzztape): a progression of Go, C, and Swift systems with planted bugs, non-tautological oracles, and negative-control canaries that prove every oracle actually bites. `main` targets `github.com/tmc/fuzztape v0.4.0`, and the git history is the walkthrough (`introduce -> reproduce -> fix`):
 
 	git log --reverse -p
 

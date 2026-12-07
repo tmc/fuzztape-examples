@@ -132,7 +132,7 @@ retained canary in that run. The minimized tape was ten bytes:
 operations and replayed to the same C oracle failure.
 
 That historical result is not a current performance or control-matrix claim.
-Its logs are retained only below `~/tmp/ftusageexample/ccoverexample/pinned/`.
+Its logs were retained only in local scratch outside the repository.
 Do not combine its rates, binary sizes, or stochastic outcome with a new
 manifest.
 
