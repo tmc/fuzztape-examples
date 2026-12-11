@@ -11,7 +11,8 @@
           "README",
           "docs/quickstart",
           "docs/compare",
-          "docs/api-reference"
+          "docs/api-reference",
+          "docs/cheat-sheet"
         ]
       },
       {

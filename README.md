@@ -1,122 +1,77 @@
 ---
-title: Overview
-description: Stateful fuzzing and deterministic simulation in plain go test with zero third-party dependencies, shared corpora, and standalone regression tests.
+title: "Stateful fuzzing in plain go test"
+description: "Drive your Go system with random operation sequences, shrink failures to minimal reproducers, and share one corpus between go test and go test -fuzz."
 ---
 
-Stateful fuzzing and deterministic simulation in plain `go test`. Zero third-party dependencies; one tape corpus shared by `go test` and `go test -fuzz` that shrinks chaotic bytes to minimal named operations and standalone Go regression tests.
+Drive your Go system with random operation sequences, shrink failures to minimal reproducers, and share one corpus between `go test` and `go test -fuzz`.
 
-**stdlib only (0 deps)** · **Go 1.26+** · **`fuzztape v0.4.0`** · [GitHub](https://github.com/tmc/fuzztape) · [pkg.go.dev](https://pkg.go.dev/github.com/tmc/fuzztape)
-
-## One machine, shared corpus, 4-op shrink
-
-Define a state machine once in plain Go and drive it with both `TestStore` and `FuzzStore` over the same `testdata/fuzz/` corpus ([walstore/machine_test.go](https://github.com/tmc/fuzztape-examples/blob/main/walstore/machine_test.go)):
+0 deps · Go 1.26+ · v0.4.0 · [GitHub](https://github.com/tmc/fuzztape) · [pkg.go.dev](https://pkg.go.dev/github.com/tmc/fuzztape) · [Agent Guide](docs/cheat-sheet.md)
 
 ```go
-// Pair the real WAL store with an in-memory reference model.
-type state = model.Pair[*store, *logModel]
-
-var storeMachine = fuzztape.Machine[state]{
-	Name:   "FuzzStore", // shares testdata/fuzz/FuzzStore/ between Test and Fuzz
-	Bubble: true,        // runs each case inside a testing/synctest bubble
-	Init:   model.Init(openStore, newLogModel),
-	Ops: []fuzztape.Op[state]{
-		// Each op draws arguments from the tape and steps both store and model.
-		model.Op("put", genKeyValue, putStore, putModel),
-		model.Op("delete", genKey, deleteStore, deleteModel),
-		{Name: "reopen", Apply: reopenBoth}, // close and replay the WAL from disk
-		{Name: "crash", Apply: crashStore},  // tear unsynced bytes; check prefix recovery
+type cache struct { now int; sut, ref map[string]int; exp map[int][]string }
+var cacheMachine = fuzztape.Machine[*cache]{
+	Name: "FuzzCache",
+	Init: func(*fuzztape.T) *cache {
+		return &cache{sut: map[string]int{}, ref: map[string]int{}, exp: map[int][]string{}}
 	},
-	Check: func(t *fuzztape.T, s state) {
-		// After every op, live keys in the store must match the reference model.
-		if !maps.Equal(s.SUT.Keys(), s.Model.Live) {
-			t.Fatalf("diverged: got %v, want %v", s.SUT.Keys(), s.Model.Live)
+	Ops: []fuzztape.Op[*cache]{
+		{Name: "put", Apply: func(t *fuzztape.T, s *cache) {
+			k, ttl := fuzztape.Pick(t.Tape, []string{"a", "b"}), fuzztape.IntRange(1, 4)(t.Tape)
+			s.sut[k], s.ref[k] = s.now+ttl, s.now+ttl
+			s.exp[s.now+ttl] = append(s.exp[s.now+ttl], k) // BUG: stale timer not canceled
+		}},
+		{Name: "tick", Apply: func(t *fuzztape.T, s *cache) {
+			s.now++
+			for _, k := range s.exp[s.now] { delete(s.sut, k) }
+		}},
+	},
+	Check: func(t *fuzztape.T, s *cache) {
+		for k, at := range s.ref {
+			if at > s.now && s.sut[k] != at { t.Fatalf("key %q evicted early at t=%d", k, s.now) }
 		}
 	},
 }
-
-func FuzzStore(f *testing.F) { storeMachine.Fuzz(f) }      // coverage-guided fuzzing
-func TestStore(t *testing.T) { storeMachine.Run(t, 2000) } // replay seeds + 2000 cases
+func FuzzCache(f *testing.F) { cacheMachine.Fuzz(f) }
+func TestCache(t *testing.T) { cacheMachine.Run(t, 500) }
 ```
 
-When a planted crash-recovery bug in `walstore` leaves a torn tail behind in a segment, a 95-byte random input collapses to four named operations:
+`go test` collapses random bytes into a 3-op minimal reproducer and saves it to `testdata/fuzz/FuzzCache/`:
 
 ```text
-95 random bytes -> 4 named ops:
-    put
-    crash
-    put
-    reopen   <-- FAIL: walstore: replay seg-000000.log at offset 0: walstore: corrupt record
+fuzztape: shrunk failing input to 7 bytes: 00000000000101
+fuzztape: saved failing input to testdata/fuzz/FuzzCache/fuzztape-d4ce9aa2142381c
+fuzztape: draws (3 ops, 7 choices, 7 bytes):
+    op 0 put   ("a", ttl=1)
+    op 1 put   ("a", ttl=2)
+    op 2 tick  (t=1)
+    failure: check: key "a" evicted early at t=1
 ```
 
-<Tip>
-**Zero lock-in:** `repro.WriteFile` turns any failing tape into a gofmt-formatted Go regression test with the shrunk operation trace in comments, and because the minimal sequence is just plain calls on your own types (`Put`, `Crash`, `Put`, `Open`), a transcribed regression test outlives `fuzztape` completely:
+**[Follow the 5-minute Quickstart →](docs/quickstart.md)**
+
+## Try it and climb the 3-rung progression
 
 ```sh
-go mod edit -droprequire github.com/tmc/fuzztape && go test -run TestRegression
+go get github.com/tmc/fuzztape@v0.4.0
+go test -race ./...
 ```
-</Tip>
-
-## Start here: the 3-rung progression
-
-Climb the three rungs in order to go from typed byte-stream fuzzing to crash-safe storage simulation:
 
 <CardGroup cols={3}>
-<Card title="1. framedstream (30s)" href="framedstream/README.md">
-Typed generators, partial I/O fault injection (`faults.ReadWriter`, `ShortWrite`), and exact byte conservation on retry.
+<Card title="1. framedstream" href="framedstream/README.md">
+Typed `Gen` draws and partial I/O fault injection verifying exact byte conservation on retry.
 </Card>
-<Card title="2. transferledger (2m)" href="transferledger/README.md">
-First stateful `Machine` with `model.Pair`, comparing `When` vs. `OpOver` vs. `T.Rejectf`, and checking total-supply conservation.
+<Card title="2. transferledger" href="transferledger/README.md">
+Differential models with `model.Pair`, preconditions (`When` vs. `OpOver` vs. `T.Rejectf`), and conservation invariants.
 </Card>
-<Card title="3. walstore (5m+)" href="walstore/README.md">
-Crash-safe WAL with a prefix recovery oracle, TLA+ specification (`WAL.tla`), allocation budgets, and `repro` regression generation.
+<Card title="3. walstore" href="walstore/README.md">
+Crash-recovery WAL with a prefix oracle, TLA+ spec checking, allocation budgets, `repro` regression generation, and the `introduce -> reproduce -> fix` git history.
 </Card>
 </CardGroup>
 
-## The `walstore` git-history walkthrough
-
-`main` is green and targets `github.com/tmc/fuzztape v0.4.0`. The repository's commit history is an executable walkthrough (`introduce -> reproduce -> fix`):
-
-```sh
-git log --reverse -p
-```
-
-The historical commits that add a seed are red on purpose: that is the commit where the bug is reproducible, and the next commit fixes it.
-
-In `walstore`, a crash part way through a record leaves a torn tail. Replay stopped there correctly, but the segment kept its full length, so the next `put` appended *after* the torn bytes and every later `Open` stopped at the same spot. No single-state invariant catches it — the store is self-consistent at every step until the fourth operation (`put`, `crash`, `put`, `reopen`).
-
-<Accordion title="Historical v0.3.0 walkthrough output (commit 2bdd69f)">
-At the original reproduction commit (`2bdd69f`), the saved seed replays with `fuzztape v0.3.0` as follows:
-
-```text
---- FAIL: TestStore/seed/fuzztape-dfe855a09949204
-    reopen: walstore: replay seg-000000.log at offset 0: walstore: corrupt record
-    fuzztape: op sequence (4 ops):
-        put
-        crash
-        put
-        reopen
-```
-
-The final `reopen` is the failing operation. In bytes: a 9-byte record cut to 6, then a `put` appending at offset 6, then an `Open` that cannot parse the 15 bytes that result.
-
-After `storeMachine` evolved (`delete_live` moved to `OpOver`), the current seed was regenerated as [`walstore/testdata/fuzz/FuzzStore/corpus-cd50428ab55ad029`](https://github.com/tmc/fuzztape-examples/blob/main/walstore/testdata/fuzz/FuzzStore/corpus-cd50428ab55ad029), pinned by `TestCorpusAudit` in [`walstore/corpus_test.go`](https://github.com/tmc/fuzztape-examples/blob/main/walstore/corpus_test.go).
-</Accordion>
-
-## Run the suite
-
-```sh
-go test -race ./...                              # root-module tests, canaries, and saved seeds
-go test -v -run '^TestStore$' -fuzztape.seed=1 ./walstore/
-go run github.com/tmc/fuzztape/cmd/fuzztape@v0.4.0 list
-go run github.com/tmc/fuzztape/cmd/fuzztape@v0.4.0 run -time 30s
-```
-
-Every package pairs its fixed implementation with isolated subprocess negative-control canaries (`TestCanary`) that plant a real bug, let `Machine.Run` discover and shrink a failing tape organically, and verify with `Machine.Exec` that the shrunk tape fails on the mutant and passes on the fix.
-
 ## Where to go next
 
-- **[Quickstart](docs/quickstart.md)** — Run `fuzztape` on your own repo in 30 seconds and walk through the 3-rung ladder with inline Go code.
-- **[Field Guide: The 4-Op Bug](docs/field-guide/01-four-op-bug.md)** — Four short craft essays on sequence bugs, non-tautological models, negative-control canaries, and `testing/synctest` + DPOR.
-- **[API Reference & Capability Tour](docs/api-reference.md)** — Complete 16-row map of `fuzztape v0.4.0` APIs, CLI flags, and `pkg.go.dev` links.
-- **[Compare & FAQ](docs/compare.md)** — Architectural comparison against `go test -fuzz`, `pgregory.net/rapid`, and `hegel-go`, plus common questions.
-- **[Fuzzing C & Swift Libraries](docs/fuzzing-c-libraries.md)** — Decision tree for libFuzzer + `Machine.Exec` across Go, C, and Swift.
+- **[Quickstart](docs/quickstart.md)** — Run, fix, and upgrade the TTL cache hero to `model.Pair` + `OpOver`.
+- **[Field Guide](docs/field-guide/01-four-op-bug.md)** — Sequence bugs, non-tautological models, negative-control canaries, concurrency (`sched`/`linear`), and C/Swift harnesses.
+- **[API Reference](docs/api-reference.md)** — Package-by-package catalog of `fuzztape v0.4.0`.
+- **[API Cheat Sheet & Agent Guide](docs/cheat-sheet.md)** — Exact `v0.4.0` signatures, copyable `model.Pair` + `OpOver` skeleton, and Wrong-vs-Right traps.
+- **[Compare & FAQ](docs/compare.md)** — Zero lock-in (`repro.WriteFile`) and architectural comparison with `go test -fuzz`, `rapid`, and `hegel-go`.

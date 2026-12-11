@@ -45,7 +45,15 @@ Yes — a byte tape is a positional encoding, so changing the `Ops` slice or gen
 
 ### 4. Are we locked into `fuzztape` if we ever want to drop the dependency?
 
-No. `fuzztape` has zero third-party dependencies of its own, and when it finds a bug it prints the minimal named operation sequence (such as `put`, `crash`, `put`, `reopen`) and can emit a standalone test file via `repro.WriteFile`. Because a 4-op failure trace is just four calls on your own Go types, you can transcribe any regression into a plain `testing.T` test with no `fuzztape` import — it keeps passing even after `go mod edit -droprequire github.com/tmc/fuzztape`.
+No. `fuzztape` has zero third-party dependencies of its own, and when it finds a bug it prints the minimal named operation sequence (such as `put`, `crash`, `put`, `reopen`).
+
+<Tip>
+**Zero lock-in:** `repro.WriteFile` turns any failing tape into a gofmt-formatted Go regression test with the shrunk operation trace in comments, and because the minimal sequence is just plain calls on your own types (`Put`, `Crash`, `Put`, `Open`), a transcribed regression test outlives `fuzztape` completely:
+
+```sh
+go mod edit -droprequire github.com/tmc/fuzztape && go test -run TestRegression
+```
+</Tip>
 
 ### 5. Why does `fuzztape` require Go 1.26+?
 
