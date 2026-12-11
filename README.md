@@ -106,6 +106,14 @@ Crash-recovery WAL with a prefix oracle, TLA+ spec checking, allocation budgets,
 </Card>
 </CardGroup>
 
+## More examples
+
+- **[httpapi](httpapi/README.md)** — Bearer-authenticated HTTP notes service driven over `httptest.Server`, with a canary for a missing `DELETE` ownership check.
+- **[leasepool](leasepool/README.md)** — Sequential resource pool checked for leaks with `budget.Ledger`.
+- **[ttlcache](ttlcache/README.md)** — Logical-clock TTL cache with a stale-expiry canary.
+- **[boundedrecord](boundedrecord/README.md)** — Length-prefixed record decoder bounded with `budget.Alloc`.
+- **[workqueue](workqueue/README.md)**, **[walreset](walreset/README.md)**, **[cachedstore](cachedstore/README.md)** — Concurrency harnesses using `sched` and `linear`.
+
 ## Where to go next
 
 - **[Quickstart](docs/quickstart.md)** — Run, fix, and upgrade the TTL cache hero to `model.Pair` + `OpOver`.

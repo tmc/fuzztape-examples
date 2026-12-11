@@ -32,7 +32,8 @@
           "walstore/README",
           "leasepool/README",
           "ttlcache/README",
-          "boundedrecord/README"
+          "boundedrecord/README",
+          "httpapi/README"
         ]
       },
       {
