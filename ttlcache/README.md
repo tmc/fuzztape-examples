@@ -1,8 +1,13 @@
-# ttlcache
+---
+title: ttlcache — Stale Expiry
+description: "Logical-clock TTL cache tested with fuzztape recorded ops, expiration invariants, and a stale-expiry canary."
+---
 
 This example uses fuzztape to check a cache whose entries expire on an explicit
 `uint64` logical clock. An entry is present only while `now < deadline`; a TTL of
 zero leaves it absent immediately.
+
+## Ops
 
 | Operation | Effect |
 | --- | --- |
@@ -11,6 +16,8 @@ zero leaves it absent immediately.
 | `get` | Return the value and whether the key is present. |
 | `delete` | Remove a key; deleting an absent key has no effect. |
 | `advance` | Move the clock forward and synchronously process all due expirations. |
+
+## Model and oracle
 
 The cache queues expiration events. The independent model stores only the
 current value and deadline for each key. After each operation, the oracle checks
@@ -22,11 +29,13 @@ Every operation is built with `fuzztape.NewRecordedOp`, so `Machine.Exec`
 reports each call with its drawn arguments, such as `put("a", "x", 2)`, and
 the tests compare those calls rather than bare op names.
 
+## Corpus and regression
+
 The fixed cache deletes an entry only if the expiration event still refers to
 that entry. The deliberately faulty variant skips this identity check and
 deletes whichever entry currently has the same key. An old event can therefore
 remove a refreshed value. The constructed regression tape is retained in
-[`testdata/fuzz/FuzzCache/refresh`](testdata/fuzz/FuzzCache/refresh). It is 94
+[`testdata/fuzz/FuzzCache/refresh`](https://github.com/tmc/fuzztape-examples/blob/main/ttlcache/testdata/fuzz/FuzzCache/refresh). It is 94
 bytes and decodes to 12 whole operations ending at clock 4:
 
 | Clock | Operation | Expected state |
@@ -50,6 +59,8 @@ a `Machine.Splits` terminal offset at the end of the input, which shows that
 no operation decoded from zeros past the end. The seed's byte values decode
 the same way under v0.2.0 and v0.3.0.
 
+## Planted bug
+
 `TestCacheCanary` runs the faulty variant two ways. `replay` executes the
 seed with `Machine.Exec` and requires the failure in the `Check` phase after
 the fourth call, with this message:
@@ -62,8 +73,11 @@ cache mismatch after advance(1) at now=2 key="a": got ("", false), want ("y", tr
 `Name: ""` so nothing is saved, and `-fuzztape.seed=1`. It takes the shrunk
 input from the child's log, runs it again with `Machine.Exec` in the parent,
 and requires a `put, put, advance` sequence failing the oracle after the
-advance. It also requires that the child wrote no files. With fuzztape v0.3.0
-the parent logs:
+advance. It also requires that the child wrote no files.
+
+<Accordion title="Historical v0.3.0 notes">
+
+With fuzztape v0.3.0 the parent logs:
 
 ```text
 mutant discovered and shrunk to 89 bytes:
@@ -79,6 +93,10 @@ the start of the message, not the arguments, which depend on how far
 shrinking gets. The shrinker does not trim the 7 bytes after the last
 operation, and the child's `op sequence` log shows the 12 operations of the
 unshrunk input, so the parent's `Exec` output is the one to read.
+
+</Accordion>
+
+## Run
 
 `TestCache`, `TestCacheRefreshReplay`, `TestCacheCorpusAudit`, and `FuzzCache`
 use the fixed variant. `TestCache` wraps the operations with `stats.Wrap` and
@@ -111,6 +129,8 @@ operations over four keys (`"a"`–`"d"`), values drawn from `""`, `"x"`, `"y"`,
 and `"z"`, and TTLs and clock advances from 0 through 8 ticks drawn with
 `fuzztape.Duration`. These bounds keep clock arithmetic below overflow and
 frequently exercise empty values and same-value refreshes.
+
+## Limits
 
 All operations are sequential. Replaying the same tape starts the clock at zero
 and makes the same explicit advances, so timer delivery and wall-clock sleeps

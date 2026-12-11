@@ -1,4 +1,7 @@
-# Local evidence
+---
+title: "Evidence: swiftcoverexample"
+description: Measured deterministic controls, uncontrolled overlay smoke-run caveats, and Apple Swift 6.3.3 branch and MC/DC frontend limits on macOS arm64.
+---
 
 Measured on macOS arm64 with Apple Swift 6.3.3
 (`swiftlang-6.3.3.1.3 clang-2100.1.1.101`). Ordinary tests run with Go 1.26.3

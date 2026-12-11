@@ -1,4 +1,7 @@
-# leasepool
+---
+title: leasepool — Resource Leaks
+description: "Sequential resource lease pool tested for leak freedom with fuzztape/budget.Ledger and lifecycle hooks."
+---
 
 ## Contract
 

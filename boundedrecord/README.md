@@ -1,4 +1,7 @@
-# boundedrecord
+---
+title: boundedrecord — Alloc Bounds
+description: "Length-prefixed record decoder checked for framing correctness and bounded allocations with fuzztape/budget.Alloc."
+---
 
 ## Contract
 
@@ -82,6 +85,8 @@ decoder must pass the same input.
   The parent requires that this saved seed is the only file written, then
   executes it.
 
+<Accordion title="Historical v0.3.0 notes">
+
 With `-fuzztape.seed=1`, the first random case (353 bytes, 19 ops)
 allocates 207448 bytes against a 22032-byte ceiling. It shrinks to 46
 bytes:
@@ -103,6 +108,8 @@ output come from the shrinker, not from the example:
   still breaks the budget. Halving its high byte gives 7936, whose
   8192-byte buffer fits under the ceiling. The margin is about 800 bytes
   (about 1000 under `-race`).
+
+</Accordion>
 
 ## Limits of budget.Alloc
 

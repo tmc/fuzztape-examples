@@ -1,4 +1,7 @@
-# Fuzztape + C with libFuzzer
+---
+title: c-libfuzzer — C + ASan
+description: Drive a C packet parser from a Go fuzztape Machine under libFuzzer with Clang sanitizer coverage, ASan, and UBSan (Arrangement B).
+---
 
 | Tier | OS | Toolchain | ASan/UBSan | Bare `go test`? |
 | --- | --- | --- | --- | --- |
@@ -17,13 +20,17 @@ The Go code is a `-buildmode=c-archive` library built with
 `-tags=libfuzzer_carchive` (so the archive contains no uninstrumented copy
 of `c/parser.c`); it is not instrumented itself.
 
-	libFuzzer input -> parserMachine.Exec -> cgo call -> instrumented C parser
+```text
+libFuzzer input -> parserMachine.Exec -> cgo call -> instrumented C parser
+```
 
 ## Contract
 
 `c/parser.c`'s header comment specifies the packet format:
 
-	magic 'F' | version 1 or 2 | payload length | flags | payload | checksum
+```text
+magic 'F' | version 1 or 2 | payload length | flags | payload | checksum
+```
 
 `parser_parse` returns 0 for a malformed packet, and otherwise 2 if flag
 bit 1 is set and 1 if not. A packet is malformed if it is short, has the
@@ -109,30 +116,40 @@ Building with `-DPARSER_BUG` drops the checksum test from `c/parser.c`.
 
 A real run, reproduced with:
 
-	mkdir -p build
-	CGO_CFLAGS=-DPARSER_BUG go test -c -o build/parser_bug.test .
-	PARSER_BUG_CANARY=run build/parser_bug.test \
-		-test.run='^TestParserBugCanary$' -fuzztape.seed=1
+```sh
+mkdir -p build
+CGO_CFLAGS=-DPARSER_BUG go test -c -o build/parser_bug.test .
+PARSER_BUG_CANARY=run build/parser_bug.test \
+	-test.run='^TestParserBugCanary$' -fuzztape.seed=1
+```
+
+<Accordion title="Historical v0.3.0 notes">
 
 Historical `fuzztape v0.3.0` output:
 
-	--- FAIL: TestParserBugCanary (0.00s)
-	    machine.go:193: fuzztape: seed 1 (rerun with -fuzztape.seed=1)
-	    --- FAIL: TestParserBugCanary/case0003 (0.00s)
-	        harness.go:95: parser_parse(46020303e7aa09d5) = 2, reference says 0
-	        machine.go:302: fuzztape: op sequence (1 ops):
-	                parse_corrupt
-	    machine.go:210: fuzztape: shrunk failing input to 10 bytes: 055b0000000000000001
+```text
+--- FAIL: TestParserBugCanary (0.00s)
+    machine.go:193: fuzztape: seed 1 (rerun with -fuzztape.seed=1)
+    --- FAIL: TestParserBugCanary/case0003 (0.00s)
+        harness.go:95: parser_parse(46020303e7aa09d5) = 2, reference says 0
+        machine.go:302: fuzztape: op sequence (1 ops):
+                parse_corrupt
+    machine.go:210: fuzztape: shrunk failing input to 10 bytes: 055b0000000000000001
+```
+
+</Accordion>
 
 `fuzztape v0.4.0` (`go1.27.0`) output for the same command:
 
-	--- FAIL: TestParserBugCanary (0.00s)
-	    machine.go:238: fuzztape: seed 1 (rerun with -fuzztape.seed=1)
-	    --- FAIL: TestParserBugCanary/case0003 (0.00s)
-	        harness.go:95: parser_parse(46020303e7aa09d5) = 2, reference says 0
-	        machine.go:352: fuzztape: op sequence (1 ops):
-	                parse_corrupt
-	    machine.go:255: fuzztape: shrunk failing input to 10 bytes: 055b0000000000000001
+```text
+--- FAIL: TestParserBugCanary (0.00s)
+    machine.go:238: fuzztape: seed 1 (rerun with -fuzztape.seed=1)
+    --- FAIL: TestParserBugCanary/case0003 (0.00s)
+        harness.go:95: parser_parse(46020303e7aa09d5) = 2, reference says 0
+        machine.go:352: fuzztape: op sequence (1 ops):
+                parse_corrupt
+    machine.go:255: fuzztape: shrunk failing input to 10 bytes: 055b0000000000000001
+```
 
 Run found a version-2 packet with flags 3 and a three-byte payload; the
 shrunk tape decodes to `parse_corrupt(4601000001)`, an empty v1 packet
@@ -157,15 +174,19 @@ pins `-fuzztape.seed=1`, the run quoted here, and requires exactly
 60 seconds. libFuzzer finds it in under a second; in five runs the last status
 line before the crash was between `#12` and `#814`:
 
-	panic: parser_parse(4601000001) = 1, reference says 0
+```text
+panic: parser_parse(4601000001) = 1, reference says 0
+```
 
 ## Run
 
-	make check    # build the Go archive, syntax-check the C
-	make fuzz     # build build/fuzz-parser and run 1,000 inputs
-	make canary   # -DPARSER_BUG under libFuzzer: must crash
-	make mcdc     # MC/DC coverage of c/parser.c over the seeds
-	go test -race ./...
+```sh
+make check    # build the Go archive, syntax-check the C
+make fuzz     # build build/fuzz-parser and run 1,000 inputs
+make canary   # -DPARSER_BUG under libFuzzer: must crash
+make mcdc     # MC/DC coverage of c/parser.c over the seeds
+go test -race ./...
+```
 
 `make check` does not need libFuzzer's runtime. The others need a clang
 that includes it; some Apple Xcode toolchains omit it. The Makefile
@@ -173,8 +194,10 @@ prefers `$(brew --prefix llvm)/bin/clang` and accepts
 `make CLANG=/path/to/clang`. Everything they produce stays under `build/`,
 which Git ignores. To keep fuzzing:
 
-	mkdir -p build/corpus
-	build/fuzz-parser -max_total_time=60 build/corpus
+```sh
+mkdir -p build/corpus
+build/fuzz-parser -max_total_time=60 build/corpus
+```
 
 libFuzzer corpus files are raw tape bytes. Do not pass `testdata/seeds`
 (`go test fuzz v1` text files) to libFuzzer directly; `make mcdc`
@@ -186,7 +209,7 @@ adds.
 
 - Only `c/parser.c` is instrumented. The Go harness, fuzztape, and the
   reference contribute no coverage signal; for that, see
-  [../combined-libfuzzer](../combined-libfuzzer).
+  [../combined-libfuzzer](../combined-libfuzzer/README.md).
 - The oracle is only as good as `reference`. A bug that the C and the
   reference share — a misreading of the specification — is invisible.
 - `go test` without `-fuzz` runs a few hundred random tapes per `Run`
@@ -196,5 +219,5 @@ adds.
   for coverage-guided fuzzing.
 
 For feeding C coverage back into Go's native `go test -fuzz` engine, see
-[../ccoverexample](../ccoverexample). For a comparison of all
+[../ccoverexample](../ccoverexample/README.md). For a comparison of all
 arrangements, see [../docs/fuzzing-c-libraries.md](../docs/fuzzing-c-libraries.md).

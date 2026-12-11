@@ -1,4 +1,7 @@
-# Evidence ledger
+---
+title: "Evidence: ccoverexample"
+description: Provenance, overlay base hashes, mutator-seeding measurements, corpus isolation, and quarantined historical runs for the ccoverexample prototype.
+---
 
 ## Provenance
 

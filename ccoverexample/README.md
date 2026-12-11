@@ -1,4 +1,11 @@
-# C coverage experiment (Research / Upstream Prototype)
+---
+title: ccoverexample (Prototype)
+description: Research prototype feeding C sanitizer coverage into native go test -fuzz via a version-pinned internal/fuzz overlay, plus stock-Go cgo budget and differential tests.
+---
+
+<Warning>
+This module is a **research prototype**, not a supported fuzztape or Go API. Live C coverage feedback requires a version-pinned Go `internal/fuzz` overlay (`scripts/make-overlay.sh`), and bare `go test` fails at link time because the C target is compiled externally — run `scripts/test-local.sh` for stock-Go tests or `scripts/run-matrix.sh` for the overlay experiment.
+</Warning>
 
 | Tier | OS | Toolchain | ASan/UBSan | Bare `go test`? |
 | --- | --- | --- | --- | --- |
@@ -8,7 +15,7 @@ This module is a **research / upstream prototype**, not a Fuzztape or Go API.
 It is not the way to get combined C and Go coverage feedback today — building
 with `-d=libfuzzer` and letting libFuzzer consume both languages' counters
 already does that on a released toolchain (see
-[../combined-libfuzzer](../combined-libfuzzer)).
+[../combined-libfuzzer](../combined-libfuzzer/README.md)).
 
 The module contains two distinct surfaces:
 
@@ -134,8 +141,12 @@ does not poison `testdata/fuzz/FuzzMachine/`.
 
 Shrinking keeps the failure it started from, so every shrunk canary input
 still fails in the same phase, at the same call site. It does not always
-reach the shortest sequence. Over 200 unseeded child runs each, measured
-with fuzztape v0.3.0:
+reach the shortest sequence, so the canaries assert only what holds for
+every run.
+
+<Accordion title="Historical v0.3.0 notes">
+
+Over 200 unseeded child runs each, measured with fuzztape v0.3.0:
 
 | Canary | Shortest sequence | Runs that reached it |
 | --- | --- | --- |
@@ -147,7 +158,9 @@ The other phase-2 runs kept one extra step, for example
 ops around the leak, for example
 `acquire(0xff) acquire(0x00) acquire(0x00) acquire(0x00) acquire(0x00)`.
 That happens because shrinking zeroes bytes after it truncates, and does not
-truncate again. So the canaries assert only what holds for every run.
+truncate again.
+
+</Accordion>
 
 ### The step layout
 

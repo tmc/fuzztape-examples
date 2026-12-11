@@ -1,4 +1,7 @@
-# Combined Go and C coverage under libFuzzer, from scratch
+---
+title: combined-libfuzzer — Go + C
+description: Fuzz a stateful C machine from Go with combined Go and C coverage feedback under libFuzzer using stock Go (-d=libfuzzer) and LLVM clang (Arrangement C).
+---
 
 | Tier | OS | Toolchain | ASan/UBSan | Bare `go test`? |
 | --- | --- | --- | --- | --- |
@@ -8,7 +11,9 @@ This example fuzzes a buggy C state machine from a Go harness with
 coverage feedback from **both** languages, using only a released Go
 toolchain and an LLVM clang. No modified toolchain, no source overlay.
 
-	make fuzz
+```sh
+make fuzz
+```
 
 That command "fails": the harness panics, libFuzzer exits non-zero, and
 the crashing input lands in `build/crash-*`. That failure is the example
@@ -46,7 +51,7 @@ with `fuzztape.NewRecordedOp`. Both check the invariant after every step.
 Each step is one op-selector byte, `IntN(1)`, which is 0 whatever it
 reads, then the input byte. A selector of 4 or more also reads a uint64,
 so a step is two bytes only while selectors stay in 0..3. The layout and
-`MaxOps` of 8 match [../ccoverexample](../ccoverexample)'s machine, so
+`MaxOps` of 8 match [../ccoverexample](../ccoverexample/README.md)'s machine, so
 `testdata/crash-canary`, `00 01 00 02 00 03 00 01 00 02`, means steps
 1, 2, 3, 1, 2 under both engines.
 
@@ -65,28 +70,30 @@ Three mechanisms, one per build step:
    contains no uninstrumented copy of `c/machine.c`. `-buildmode=c-archive`
    turns the harness into a C library exporting `LLVMFuzzerTestOneInput`:
 
-		go build -tags=libfuzzer,libfuzzer_carchive \
-			-gcflags=all=-d=libfuzzer \
-			-buildmode=c-archive -o build/harness.a .
+   ```sh
+   go build -tags=libfuzzer,libfuzzer_carchive \
+   	-gcflags=all=-d=libfuzzer \
+   	-buildmode=c-archive -o build/harness.a .
+   ```
 
 2. **Clang instruments the C the same way.** `-fsanitize=fuzzer`
    compiles `c/machine.c` with the identical counter ABI and links
    libFuzzer's runtime, which supplies `main`:
 
-		clang -O1 -g -fsanitize=fuzzer -Ic c/machine.c build/harness.a \
-			-o build/fuzz-machine
+   ```sh
+   clang -O1 -g -fsanitize=fuzzer -Ic c/machine.c build/harness.a \
+   	-o build/fuzz-machine
+   ```
 
 3. **At startup each side registers its counters** with the one
    engine via `__sanitizer_cov_8bit_counters_init`. libFuzzer then
    retains any input that makes progress in either language.
 
-   Historical `go1.27.0`, `fuzztape v0.3.0` (`make verify`):
-
-		INFO: Loaded 2 modules   (5909 inline 8-bit counters): 21 [...], 5888 [...]
-
    `go1.27.0`, `fuzztape v0.4.0` (`make verify`):
 
-		INFO: Loaded 2 modules   (6002 inline 8-bit counters): 21 [0x104654000, 0x104654015), 5981 [0x10668ccd0, 0x10668e42d),
+   ```text
+   INFO: Loaded 2 modules   (6002 inline 8-bit counters): 21 [0x104654000, 0x104654015), 5981 [0x10668ccd0, 0x10668e42d),
+   ```
 
    21 counters are the C machine; the rest are the Go harness, fuzztape,
    and the runtime. `make verify` asserts this line. The harness also
@@ -95,31 +102,47 @@ Three mechanisms, one per build step:
    before libFuzzer begins; without that barrier the registration races
    the banner, though counters register and guide fuzzing either way.
 
+<Accordion title="Historical v0.3.0 notes">
+
+Historical `go1.27.0`, `fuzztape v0.3.0` (`make verify`):
+
+```text
+INFO: Loaded 2 modules   (5909 inline 8-bit counters): 21 [...], 5888 [...]
+```
+
+</Accordion>
+
 ## What fuzzing finds
 
 A real `make fuzz` run ends:
 
-	panic: C machine committed a privileged write after revocation
-	==71347== ERROR: libFuzzer: deadly signal
-	artifact_prefix='build/'; Test unit written to build/crash-597b9764075a0f4c22823fbd3588cffe8fbc8bbf
+```text
+panic: C machine committed a privileged write after revocation
+==71347== ERROR: libFuzzer: deadly signal
+artifact_prefix='build/'; Test unit written to build/crash-597b9764075a0f4c22823fbd3588cffe8fbc8bbf
+```
 
 Replay a crash with `build/fuzz-machine build/crash-<hash>`, or decode it
 in Go:
 
-	$ go test -run TestCrashFile -crash build/crash-597b9764075a0f4c22823fbd3588cffe8fbc8bbf
-	--- FAIL: TestCrashFile (0.00s)
-	    harness_test.go:178: 0201030201037f037b030c040404040404040404040430020201010102020104040401040404010101 decodes to steps [1 2 3 4 1 1 2]
-	    harness_test.go:180: check after op 6: C machine committed a privileged write after revocation
+```text
+$ go test -run TestCrashFile -crash build/crash-597b9764075a0f4c22823fbd3588cffe8fbc8bbf
+--- FAIL: TestCrashFile (0.00s)
+    harness_test.go:178: 0201030201037f037b030c040404040404040404040430020201010102020104040401040404010101 decodes to steps [1 2 3 4 1 1 2]
+    harness_test.go:180: check after op 6: C machine committed a privileged write after revocation
+```
 
 That crash is 41 bytes, and its steps include ones that change nothing
 (4 in phase 3, a second 1 in phase 4). libFuzzer's minimizer reduces it to
 the 10-byte minimum, steps 1, 2, 3, 1, 2:
 
-	$ build/fuzz-machine -minimize_crash=1 -runs=20000 -exact_artifact_path=build/minimized \
-		build/crash-597b9764075a0f4c22823fbd3588cffe8fbc8bbf
-	CRASH_MIN: failed to minimize beyond build/minimized (10 bytes), exiting
-	$ go test -run TestCrashFile -crash build/minimized
-	    harness_test.go:178: 02010302010301010102 decodes to steps [1 2 3 1 2]
+```text
+$ build/fuzz-machine -minimize_crash=1 -runs=20000 -exact_artifact_path=build/minimized \
+	build/crash-597b9764075a0f4c22823fbd3588cffe8fbc8bbf
+CRASH_MIN: failed to minimize beyond build/minimized (10 bytes), exiting
+$ go test -run TestCrashFile -crash build/minimized
+    harness_test.go:178: 02010302010301010102 decodes to steps [1 2 3 1 2]
+```
 
 The minimized tape keeps nonzero selector bytes; any of 0..3 decodes to
 the same step. `testdata/crash-canary` is the same sequence with zero
@@ -183,7 +206,7 @@ after 0.4 to 2.2 million executions each.
   `testing.F`, no typed `f.Fuzz` arguments, and no `testdata/fuzz`
   corpus management — the entry point is a raw `LLVMFuzzerTestOneInput`
   and corpus and crash handling are libFuzzer's. The sibling
-  [../ccoverexample](../ccoverexample) explores the other direction:
+  [../ccoverexample](../ccoverexample/README.md) explores the other direction:
   keeping the native Go fuzzer and feeding it C counters, which today
   requires overlaying two files of `internal/fuzz` on a pinned toolchain.
   See [../docs/fuzzing-c-libraries.md](../docs/fuzzing-c-libraries.md)

@@ -1,4 +1,11 @@
-# Swift coverage example
+---
+title: swiftcoverexample (Prototype)
+description: macOS/Xcode research prototype collecting live sanitizer edge feedback and offline llvm-cov source regions from a Swift state machine called through cgo.
+---
+
+<Warning>
+This module is a **macOS/Xcode research prototype**, not a supported fuzztape or Go API. Live Swift edge feedback into `go test -fuzz` requires a version-pinned Go `internal/fuzz` overlay (`SWIFTCOVER_GO`), and bare `go test` fails because `libswiftcover.dylib` is built externally — run `./scripts/test-local.sh` or `./scripts/check-controls.sh`.
+</Warning>
 
 | Tier | OS | Toolchain | ASan/UBSan | Bare `go test`? |
 | --- | --- | --- | --- | --- |
@@ -62,11 +69,18 @@ in a child process whose working directory is a `t.TempDir`, so the shrunk
 input `Run` saves lands there. The child replays it with `Exec` and returns
 the result as JSON. The test requires that the shrunk sequence ends in the
 `step(0xc3)` where Swift resets to phase 0 and the model reaches phase 4,
-and that the failure is in `PhaseApply` (`Apply` in v0.3.0) at that op. Over 200
-unseeded runs with fuzztape v0.3.0, 197 shrank to exactly
+and that the failure is in `PhaseApply` at that op. Shrinking keeps the
+original failure but does not always reach the shortest sequence, so the test
+does not require it.
+
+<Accordion title="Historical v0.3.0 notes">
+
+In `fuzztape v0.3.0`, `PhaseApply` was named `Apply`. Over 200 unseeded runs
+with `fuzztape v0.3.0`, 197 shrank to exactly
 `step(0x81) step(0xa6) step(0x50) step(0xc3)` and 3 kept a leading
-`step(0x0)`. Shrinking keeps the original failure but does not always reach
-the shortest sequence, so the test does not require it.
+`step(0x0)`.
+
+</Accordion>
 
 ### Verified output (`fuzztape v0.4.0`)
 
@@ -153,7 +167,7 @@ registers an equally sized all-zero provider for a feedback control
 when running `check-controls.sh` to run the full control suite (including both
 providers and the missing-overlay link failure); when `SWIFTCOVER_GO` is unset,
 `check-controls.sh` reports a partial pass. See the C example's hash-gated
-[overlay setup](../ccoverexample/scripts/make-overlay.sh); Go's version string
+[overlay setup](https://github.com/tmc/fuzztape-examples/blob/main/ccoverexample/scripts/make-overlay.sh); Go's version string
 alone does not establish compatibility.
 
 ## Offline source coverage design

@@ -1,4 +1,7 @@
-# WAL-reset race
+---
+title: walreset — WAL-Reset Race
+description: "Yield-instrumented model of the SQLite WAL-reset race checked with fuzztape/sched under testing/synctest."
+---
 
 `walreset` is a small model of the WAL-reset bug in SQLite. The model is
 yield-instrumented and checked with fuzztape's `sched` package (fuzztape
@@ -119,7 +122,7 @@ drops the stale checkpoint, and the final checkpoint copies the frame:
 
 ### `same-generation-overlap` (22 bytes, 12 ops)
 
-```
+```text
 write(0) step step checkpoint step write(0) step step checkpoint step step step
 ```
 
@@ -141,7 +144,7 @@ as it was when the invariant broke. No log text is matched.
 
 It shrinks to 9 ops (126 bytes):
 
-```
+```text
 checkpoint write(0) checkpoint step write(1) step step step step
 
 WAL-index claims 1 backfilled frames in generation 2, but DB pages [1 0 0 0]
@@ -158,7 +161,7 @@ The schedule shows SQLite's steps 2 to 4:
 Page 1 of `db` is still 0. The second checkpoint and the page-0 write
 play no part in the bug, and the shrinker could not remove them.
 
-### How well it shrinks
+<Accordion title="Historical v0.3.0 notes">
 
 Measured with `-fuzztape.seed=1`:
 
@@ -191,6 +194,8 @@ did not change. Over seeds 1 to 10 the range narrowed to 6–10 ops
 (median 9), but only because the cap truncates the random cases. It
 would also cut `same-generation-overlap`, a 12-op seed, short, and limit
 what the fixed model's random cases explore.
+
+</Accordion>
 
 ## Run
 

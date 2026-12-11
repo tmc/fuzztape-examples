@@ -1,4 +1,7 @@
-# walstore
+---
+title: walstore — Crash-Safe WAL
+description: "Write-ahead log key-value store tested with fuzztape state machines, TLA+ trace checking, fault injection, and allocation budgets."
+---
 
 A key-value store backed by a write-ahead log, in the shape of Redis
 AOF or Bitcask, and the fuzztape machines that test it. Mutations are
@@ -10,7 +13,9 @@ The git history is the walkthrough. Each bug was introduced by an
 ordinary-looking commit, reproduced by a seed the fuzzer shrank, and
 fixed by the commit after it:
 
-	git log --reverse -p -- walstore
+```sh
+git log --reverse -p -- walstore
+```
 
 ## The contract
 
@@ -103,20 +108,24 @@ the one corpus file the child saved and checks it with
 
 ## Real output
 
+<Accordion title="Historical v0.3.0 notes">
+
 At the commit that first reproduced Bug 1 (`2bdd69f`, "walstore: add
 a fuzztape machine over the store and a map"), the saved seed replays
 under fuzztape v0.3.0 as follows. The tree was extracted with `git
 archive 2bdd69f` and given this module's current `go.mod` and `go.sum`:
 
-	--- FAIL: TestStore (0.00s)
-	    --- FAIL: TestStore/seed/fuzztape-dfe855a09949204 (0.00s)
-	        machine_test.go:141: reopen: walstore: replay seg-000000.log at offset 0: walstore: corrupt record
-	        machine.go:302: fuzztape: op sequence (4 ops):
-	            	put
-	            	crash
-	            	put
-	            	reopen
-	    machine.go:247: fuzztape: seed testdata/fuzz/FuzzStore/fuzztape-dfe855a09949204 still fails; it is already minimal, so it is not reshrunk
+```text
+--- FAIL: TestStore (0.00s)
+    --- FAIL: TestStore/seed/fuzztape-dfe855a09949204 (0.00s)
+        machine_test.go:141: reopen: walstore: replay seg-000000.log at offset 0: walstore: corrupt record
+        machine.go:302: fuzztape: op sequence (4 ops):
+            	put
+            	crash
+            	put
+            	reopen
+    machine.go:247: fuzztape: seed testdata/fuzz/FuzzStore/fuzztape-dfe855a09949204 still fails; it is already minimal, so it is not reshrunk
+```
 
 The op that failed is the last one listed. Replayed the same way under
 v0.2.0, the list stops at `put`, `crash`, `put` (3 ops).
@@ -126,28 +135,30 @@ Bug 1, runs the machine with a pinned seed, and then replays what it
 saved. The binary comes from `go test -c -o /some/scratch/walstore.test
 ./walstore`, and the commands run in an empty scratch directory:
 
-	$ WALSTORE_CANARY=store-skip-tail-truncate ./walstore.test -test.run='^TestCanary$' -fuzztape.seed=5
-	--- FAIL: TestCanary (0.03s)
-	    machine.go:193: fuzztape: seed 5 (rerun with -fuzztape.seed=5)
-	    --- FAIL: TestCanary/case0004 (0.00s)
-	        model.go:97: state diverged: system under test map[], model map[c:He+]
-	        machine.go:302: fuzztape: op sequence (17 ops):
-	        ...
-	    machine.go:210: fuzztape: shrunk failing input to 100 bytes: 0500…c34d
-	    machine.go:217: fuzztape: saved failing input to testdata/fuzz/canary/fuzztape-067c7df4c396158
-	FAIL
+```text
+$ WALSTORE_CANARY=store-skip-tail-truncate ./walstore.test -test.run='^TestCanary$' -fuzztape.seed=5
+--- FAIL: TestCanary (0.03s)
+    machine.go:193: fuzztape: seed 5 (rerun with -fuzztape.seed=5)
+    --- FAIL: TestCanary/case0004 (0.00s)
+        model.go:97: state diverged: system under test map[], model map[c:He+]
+        machine.go:302: fuzztape: op sequence (17 ops):
+        ...
+    machine.go:210: fuzztape: shrunk failing input to 100 bytes: 0500…c34d
+    machine.go:217: fuzztape: saved failing input to testdata/fuzz/canary/fuzztape-067c7df4c396158
+FAIL
 
-	$ WALSTORE_CANARY=store-skip-tail-truncate ./walstore.test -test.run='^TestCanary$'
-	--- FAIL: TestCanary (0.00s)
-	    --- FAIL: TestCanary/seed/fuzztape-067c7df4c396158 (0.00s)
-	        model.go:97: state diverged: system under test map[], model map[c:He+]
-	        machine.go:302: fuzztape: op sequence (4 ops):
-	            	delete
-	            	crash
-	            	put
-	            	reopen
-	    machine.go:247: fuzztape: seed testdata/fuzz/canary/fuzztape-067c7df4c396158 still fails; it is already minimal, so it is not reshrunk
-	FAIL
+$ WALSTORE_CANARY=store-skip-tail-truncate ./walstore.test -test.run='^TestCanary$'
+--- FAIL: TestCanary (0.00s)
+    --- FAIL: TestCanary/seed/fuzztape-067c7df4c396158 (0.00s)
+        model.go:97: state diverged: system under test map[], model map[c:He+]
+        machine.go:302: fuzztape: op sequence (4 ops):
+            	delete
+            	crash
+            	put
+            	reopen
+    machine.go:247: fuzztape: seed testdata/fuzz/canary/fuzztape-067c7df4c396158 still fails; it is already minimal, so it is not reshrunk
+FAIL
+```
 
 The bug takes four operations. The crash tears a record, the `put`
 after it is appended behind the remains, and the `reopen` stops at
@@ -165,12 +176,14 @@ Shrinking does not reach a single minimum. `go test -v -run
 TestCanary ./walstore` logs each canary's result, and it changes with
 the random seed:
 
-	canary_test.go:132: shrunk to 91 bytes, 5 ops: delete, delete, crash, put, crash
-	canary_test.go:132: shrunk to 101 bytes, 4 ops: put, delete_live, put, crash
-	canary_test.go:132: shrunk to 78 bytes, 4 ops: short_write, delete, put, reopen
-	canary_test.go:132: shrunk to 29 bytes, 6 ops: open, write_huge_header, open, write_huge_header, write_huge_header, write_huge_header
-	canary_test.go:132: shrunk to 203 bytes, 9 ops: put, put, delete, delete, put, delete, crash, put, reopen
-	canary_test.go:132: shrunk to 90 bytes, 4 ops: delete, put, delete, crash
+```text
+canary_test.go:132: shrunk to 91 bytes, 5 ops: delete, delete, crash, put, crash
+canary_test.go:132: shrunk to 101 bytes, 4 ops: put, delete_live, put, crash
+canary_test.go:132: shrunk to 78 bytes, 4 ops: short_write, delete, put, reopen
+canary_test.go:132: shrunk to 29 bytes, 6 ops: open, write_huge_header, open, write_huge_header, write_huge_header, write_huge_header
+canary_test.go:132: shrunk to 203 bytes, 9 ops: put, put, delete, delete, put, delete, crash, put, reopen
+canary_test.go:132: shrunk to 90 bytes, 4 ops: delete, put, delete, crash
+```
 
 Over 50 runs of all six canaries (300 shrunk inputs), results ranged
 from 2 to 28 ops.
@@ -178,6 +191,8 @@ Removing an op changes the bytes later ops draw, such as where a
 crash cuts, so some sequences cannot shrink further. This is why the
 canaries check the shape of a sequence and not exact op names. The
 committed seeds pin exact sequences.
+
+</Accordion>
 
 ## The corpus
 
@@ -192,6 +207,8 @@ with the bug on. A seed is only bytes, and its meaning can change
 when the machine or fuzztape's decoder changes. Pinning catches a
 seed that has quietly stopped reproducing its bug.
 
+<Accordion title="Historical v0.3.0 notes">
+
 The fault seed was regenerated for v0.3.0. Moving `short_write` to
 `faults.ShortWriteOp` changed how its prefix length is drawn, and the
 old seed `corpus-a7b3dcae2a408420` still decoded to `short_write
@@ -199,6 +216,8 @@ delete put reopen` but no longer failed with the bug on. The new seed
 is the shrunk input from a `fault-skip-short-repair` canary run that
 landed on the same four ops. It is named `corpus-` plus the first 16
 hex digits of its SHA-256.
+
+</Accordion>
 
 The tests also use the corpus in three other ways:
 
@@ -232,10 +251,12 @@ go test -count=1 -v -run '^Test(Canary|Repro)$' ./walstore
 
 ## Running it
 
-	go test ./walstore                                   # everything, including the canaries
-	go test -run '^$' -fuzz '^FuzzStore$' ./walstore
-	go test -run '^$' -fuzz '^FuzzStoreSpec$' ./walstore
-	go test -run '^$' -fuzz '^FuzzFaultStore$' ./walstore
+```sh
+go test ./walstore                                   # everything, including the canaries
+go test -run '^$' -fuzz '^FuzzStore$' ./walstore
+go test -run '^$' -fuzz '^FuzzStoreSpec$' ./walstore
+go test -run '^$' -fuzz '^FuzzFaultStore$' ./walstore
+```
 
 ## What is not tested
 

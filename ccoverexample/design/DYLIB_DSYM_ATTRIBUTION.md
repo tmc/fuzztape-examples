@@ -1,4 +1,7 @@
-# dSYM-backed attribution for instrumented dylibs
+---
+title: "Design: dSYM Attribution"
+description: Proposed reporting design for mapping sanitizer-instrumented dylib guard IDs to source locations using matching dSYM bundles and sidecar records.
+---
 
 Status: proposed reporting extension. It does not alter the C recorder's fuzz
 feedback contract and is not implemented by `ccoverexample` or `covutil`.
@@ -68,7 +71,7 @@ architecture.
 
 Neither design may put dSYM lookup, string allocation, file I/O, or Go calls in
 `__sanitizer_cov_trace_pc_guard`. The existing callback is deliberately only a
-mask-and-increment operation over sequential guard IDs ([recorder.c](../internal/ccover/recorder.c)).
+mask-and-increment operation over sequential guard IDs ([recorder.c](https://github.com/tmc/fuzztape-examples/blob/main/ccoverexample/internal/ccover/recorder.c)).
 
 ## Export to covutil
 

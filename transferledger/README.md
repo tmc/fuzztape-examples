@@ -1,4 +1,7 @@
-# transferledger
+---
+title: transferledger — Conservation
+description: "Atomic multi-account transfer ledger tested with model.Pair, recorded ops, balance conservation invariants, and precondition strategies."
+---
 
 ## Contract
 

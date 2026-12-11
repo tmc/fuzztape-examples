@@ -1,4 +1,7 @@
-# Evidence ledger
+---
+title: "Evidence: c-libfuzzer"
+description: Measured MC/DC, branch, line, and region coverage of c/parser.c comparing hand-written seeds against libFuzzer-generated corpora.
+---
 
 ## MC/DC of c/parser.c
 
@@ -28,10 +31,12 @@ fuzztape v0.3.0:
 
 Reproduce:
 
-    make mcdc                                     # extracted seeds
-    make all && mkdir -p build/corpus && cp build/seeds/* build/corpus/
-    build/fuzz-parser -max_total_time=25 build/corpus
-    make mcdc CORPUS=build/corpus                 # after fuzzing
+```sh
+make mcdc                                     # extracted seeds
+make all && mkdir -p build/corpus && cp build/seeds/* build/corpus/
+build/fuzz-parser -max_total_time=25 build/corpus
+make mcdc CORPUS=build/corpus                 # after fuzzing
+```
 
 Both decisions in `c/parser.c` are multi-condition —
 `version != 1 && version != 2` (line 24) and

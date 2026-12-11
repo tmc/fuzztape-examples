@@ -1,11 +1,14 @@
-# Bounded FIFO queue
+---
+title: workqueue — FIFO Queue
+description: "Three-item concurrent FIFO queue checked for linearizability with fuzztape/sched and fuzztape/linear."
+---
 
 `workqueue` checks a three-item concurrent FIFO for linearizability with
 fuzztape's `sched` and `linear` packages (originally written on fuzztape
 v0.3.0, upgraded to v0.4.0). It is the minimal concurrency stepping stone
-in this repository: read `workqueue` first, then [`walreset`](../walreset)
+in this repository: read `workqueue` first, then [`walreset`](../walreset/README.md)
 (SQLite WAL-reset race under `testing/synctest`), then
-[`cachedstore`](../cachedstore) (WAL-backed concurrent snapshot cache).
+[`cachedstore`](../cachedstore/README.md) (WAL-backed concurrent snapshot cache).
 
 ## Contract
 
@@ -99,7 +102,7 @@ none parked, only enqueue (0) and dequeue (1) are enabled.
 
 Fixed queue:
 
-```
+```text
 [0, 1) enqueue({Kind:0 Value:1}) = {Value:0 OK:true}
 [2, 4) enqueue({Kind:0 Value:2}) = {Value:0 OK:true}
 [3, 5) dequeue({Kind:1 Value:0}) = {Value:1 OK:true}
@@ -126,7 +129,7 @@ The fixed queue gives B the 1 and A an empty result. Under
 `mutantSplitDequeue`, A runs while B is parked between reading the head
 and removing it:
 
-```
+```text
 [0, 1) enqueue({Kind:0 Value:1}) = {Value:0 OK:true}
 [2, 5) dequeue({Kind:1 Value:0}) = {Value:1 OK:true}
 [3, 4) dequeue({Kind:1 Value:0}) = {Value:1 OK:true}
@@ -148,7 +151,7 @@ and the exact history. No log text is matched.
 
 `mutantLIFO` shrinks to 4 ops (38 bytes):
 
-```
+```text
 enqueue(1) enqueue(0) dequeue enqueue(0)
 
 [0, 1) enqueue({Kind:0 Value:1}) = {Value:0 OK:true}
@@ -163,7 +166,7 @@ left over: the shrinker did not remove it.
 
 `mutantSplitDequeue` shrinks to 13 ops (236 bytes):
 
-```
+```text
 enqueue(0) step settle enqueue(2) step step enqueue(5) step step
 dequeue step dequeue settle
 
@@ -178,7 +181,7 @@ Only one 0 was enqueued, and it was at the head before either dequeue
 began. Both dequeues returned it. In any legal order the second dequeue
 must return 2 or 5.
 
-### How well it shrinks
+<Accordion title="Historical v0.3.0 notes">
 
 Measured with `-fuzztape.seed=1`, the same seed the canary pins:
 
@@ -216,6 +219,8 @@ because none improved the results:
   `mutantLIFO`);
 - replacing `When` gates with `Reject`, so the op choice stops depending
   on scheduler state.
+
+</Accordion>
 
 ## Not tested
 

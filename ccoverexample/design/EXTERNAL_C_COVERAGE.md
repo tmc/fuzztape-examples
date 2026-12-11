@@ -1,4 +1,7 @@
-# External C coverage feedback
+---
+title: "Design: External C Coverage"
+description: Design note for importing synchronous C sanitizer coverage counters into Go's native go test -fuzz loop via a minimal internal/fuzz overlay.
+---
 
 Status: demonstrated on the pinned toolchain described in
 [EVIDENCE.md](../EVIDENCE.md). The authoritative result of any run is its
@@ -18,23 +21,23 @@ The current recorder assigns a sequential nonzero ID to each sanitizer guard
 and masks that ID into a fixed byte array. Its increment wraps 255 to 1, preserving the
 never-zero property. The reset and snapshot functions are marked
 `no_sanitize("coverage")`; they clear and copy the entire array in C
-([recorder.c](../internal/ccover/recorder.c)).
+([recorder.c](https://github.com/tmc/fuzztape-examples/blob/main/ccoverexample/internal/ccover/recorder.c)).
 
 The Go bridge separates target-state reset (`ResetMachine`) from C counter reset
-(`ResetCoverage`) and exposes a size-checked raw snapshot ([bridge.go](../internal/ccover/bridge.go)).
+(`ResetCoverage`) and exposes a size-checked raw snapshot ([bridge.go](https://github.com/tmc/fuzztape-examples/blob/main/ccoverexample/internal/ccover/bridge.go)).
 The overlay appends the external bytes after Go's counter bytes, then applies Go's
 existing power-of-two bucketization to the C suffix
-([coverage.go](../gooverlay/internal/fuzz/coverage.go)). The coordinator uses
+([coverage.go](https://github.com/tmc/fuzztape-examples/blob/main/ccoverexample/gooverlay/internal/fuzz/coverage.go)). The coordinator uses
 the resulting `coverageSize`, rather than the linker-owned Go counter section
-length ([fuzz.go](../gooverlay/internal/fuzz/fuzz.go)).
+length ([fuzz.go](https://github.com/tmc/fuzztape-examples/blob/main/ccoverexample/gooverlay/internal/fuzz/fuzz.go)).
 
 The deterministic tests prove recorder reset, counter/state reset decoupling,
 snapshot-size rejection, deterministic replay, a disabled-reset contamination
-control, and monotonic handle allocation ([bridge_test.go](../internal/ccover/bridge_test.go)),
-plus model-based differential testing with C mutants ([machine_test.go](../machine_test.go)),
-resource-budget leak detection ([budget_test.go](../budget_test.go)),
-corpus ladder measurement ([ladder_test.go](../ladder_test.go)), and
-generated trace replay ([regression_test.go](../regression_test.go)).
+control, and monotonic handle allocation ([bridge_test.go](https://github.com/tmc/fuzztape-examples/blob/main/ccoverexample/internal/ccover/bridge_test.go)),
+plus model-based differential testing with C mutants ([machine_test.go](https://github.com/tmc/fuzztape-examples/blob/main/ccoverexample/machine_test.go)),
+resource-budget leak detection ([budget_test.go](https://github.com/tmc/fuzztape-examples/blob/main/ccoverexample/budget_test.go)),
+corpus ladder measurement ([ladder_test.go](https://github.com/tmc/fuzztape-examples/blob/main/ccoverexample/ladder_test.go)), and
+generated trace replay ([regression_test.go](https://github.com/tmc/fuzztape-examples/blob/main/ccoverexample/regression_test.go)).
 They do not by themselves prove the overlaid native-fuzz lifecycle; `scripts/run-matrix.sh` does.
 
 ## Feedback contract
@@ -76,7 +79,7 @@ Every result must carry a build identity: source-tree digest, compiler version,
 full compiler command, architecture, counter bucket count, guard count, and
 the Go overlay base hashes. The current overlay generator already rejects a
 selected GOROOT whose two replaced source hashes differ from its pinned values
-([make-overlay.sh](../scripts/make-overlay.sh)).
+([make-overlay.sh](https://github.com/tmc/fuzztape-examples/blob/main/ccoverexample/scripts/make-overlay.sh)).
 
 A mismatched target archive, recorder, or source-map sidecar is a setup error.
 It must not be merged into an existing corpus report or silently reused for

@@ -1,6 +1,9 @@
-# Cached store
+---
+title: cachedstore — Snapshot Cache
+description: "Concurrent snapshot cache over walstore.Store checked for linearizability with fuzztape/sched and fuzztape/linear."
+---
 
-`cachedstore` is a concurrent front end over [`walstore.Store`](../walstore),
+`cachedstore` is a concurrent front end over [`walstore.Store`](../walstore/README.md),
 checked for linearizability with fuzztape's `sched` and `linear` packages
 (fuzztape v0.4.0).
 
@@ -87,7 +90,7 @@ and settle is 12.
 The fixed store publishes under the mutex, so get(b) returns `"x"`.
 The racy store fails:
 
-```
+```text
 [0, 3) put({Kind:1 Key:0 Value:x}) = {Value: OK:false}
 [1, 2) put({Kind:1 Key:1 Value:x}) = {Value: OK:false}
 [4, 5) get({Kind:0 Key:1 Value:}) = {Value: OK:false}
@@ -110,7 +113,7 @@ matched.
 
 It shrinks to 13 ops (245 bytes):
 
-```
+```text
 put(a, "") step step delete(d) step step step put(c, "") step step step step get(c)
 
 [0, 1) put({Kind:1 Key:0 Value:}) = {Value: OK:false}
@@ -127,7 +130,7 @@ presence flag tells the two apart, which is why `result` carries one.
 The leading `put(a, "")` plays no part in the bug, and the shrinker
 could not remove it.
 
-### How well it shrinks
+<Accordion title="Historical v0.3.0 notes">
 
 Measured with `-fuzztape.seed=1`:
 
@@ -158,6 +161,8 @@ Seven of the ten sat exactly at the cap, and seed 1 grew from 245 to
 303 bytes. The cap bounds the result; it does not help the shrinker
 remove anything, and it halves what the fixed store's random cases
 explore.
+
+</Accordion>
 
 ## Not tested
 
