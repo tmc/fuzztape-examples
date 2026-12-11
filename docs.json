@@ -1,0 +1,67 @@
+{
+  "name": "fuzztape-examples",
+  "colors": {
+    "primary": "#007D9C"
+  },
+  "navigation": {
+    "groups": [
+      {
+        "group": "Start Here",
+        "pages": [
+          "README",
+          "docs/quickstart",
+          "docs/compare",
+          "docs/api-reference"
+        ]
+      },
+      {
+        "group": "Field Guide",
+        "pages": [
+          "docs/field-guide/01-four-op-bug",
+          "docs/field-guide/02-tautological-models",
+          "docs/field-guide/03-negative-controls",
+          "docs/field-guide/04-synctest-dpor"
+        ]
+      },
+      {
+        "group": "Go Examples",
+        "pages": [
+          "framedstream/README",
+          "transferledger/README",
+          "walstore/README",
+          "leasepool/README",
+          "ttlcache/README",
+          "boundedrecord/README"
+        ]
+      },
+      {
+        "group": "Concurrency",
+        "pages": [
+          "workqueue/README",
+          "walreset/README",
+          "cachedstore/README"
+        ]
+      },
+      {
+        "group": "C & Native Fuzzing",
+        "pages": [
+          "docs/fuzzing-c-libraries",
+          "c-libfuzzer/README",
+          "combined-libfuzzer/README"
+        ]
+      },
+      {
+        "group": "Research Labs & Evidence",
+        "pages": [
+          "ccoverexample/README",
+          "swiftcoverexample/README",
+          "c-libfuzzer/EVIDENCE",
+          "ccoverexample/EVIDENCE",
+          "swiftcoverexample/EVIDENCE",
+          "ccoverexample/design/EXTERNAL_C_COVERAGE",
+          "ccoverexample/design/DYLIB_DSYM_ATTRIBUTION"
+        ]
+      }
+    ]
+  }
+}
