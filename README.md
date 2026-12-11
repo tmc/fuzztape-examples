@@ -12,32 +12,30 @@ Stateful fuzzing and deterministic simulation in plain `go test`. Zero third-par
 Define a state machine once in plain Go and drive it with both `TestStore` and `FuzzStore` over the same `testdata/fuzz/` corpus ([walstore/machine_test.go](https://github.com/tmc/fuzztape-examples/blob/main/walstore/machine_test.go)):
 
 ```go
-// A Machine turns a flat []byte tape into a sequence of typed ops.
-// model.Pair runs the real WAL store alongside a small in-memory reference.
-var storeMachine = fuzztape.Machine[pair]{
+// Pair the real WAL store with an in-memory reference model.
+type state = model.Pair[*store, *logModel]
+
+var storeMachine = fuzztape.Machine[state]{
 	Name:   "FuzzStore", // shares testdata/fuzz/FuzzStore/ between Test and Fuzz
-	Bubble: true,        // runs each case in a testing/synctest bubble
-	Init: model.Init(
-		newStoreUnderTest,
-		func(*fuzztape.T) *logModel { return newLogModel() },
-	),
-	Ops: []fuzztape.Op[pair]{
-		// model.Op draws one argument from the tape and applies it to both SUT and model.
-		model.Op("put", genKeyValue, putSUT, putModel),
-		model.Op("delete", genKey, deleteSUT, deleteModel),
-		{Name: "reopen", Apply: reopenOp}, // close and replay the WAL from disk
-		{Name: "crash", Apply: crashOp},   // tear unsynced bytes and check prefix recovery
+	Bubble: true,        // runs each case inside a testing/synctest bubble
+	Init:   model.Init(openStore, newLogModel),
+	Ops: []fuzztape.Op[state]{
+		// Each op draws arguments from the tape and steps both store and model.
+		model.Op("put", genKeyValue, putStore, putModel),
+		model.Op("delete", genKey, deleteStore, deleteModel),
+		{Name: "reopen", Apply: reopenBoth}, // close and replay the WAL from disk
+		{Name: "crash", Apply: crashStore},  // tear unsynced bytes; check prefix recovery
 	},
-	// Runs after every op to verify the live store still matches the reference map.
-	Check: model.EqualFunc(
-		func(s *storeUnderTest) map[string]string { return s.snapshot() },
-		func(m *logModel) map[string]string { return m.live },
-		maps.Equal,
-	),
+	Check: func(t *fuzztape.T, s state) {
+		// After every op, live keys in the store must match the reference model.
+		if !maps.Equal(s.SUT.Keys(), s.Model.Live) {
+			t.Fatalf("diverged: got %v, want %v", s.SUT.Keys(), s.Model.Live)
+		}
+	},
 }
 
-func FuzzStore(f *testing.F) { storeMachine.Fuzz(f) }       // coverage-guided fuzzing
-func TestStore(t *testing.T) { storeMachine.Run(t, 2000) }  // deterministic replay + 2000 cases
+func FuzzStore(f *testing.F) { storeMachine.Fuzz(f) }      // coverage-guided fuzzing
+func TestStore(t *testing.T) { storeMachine.Run(t, 2000) } // replay seeds + 2000 cases
 ```
 
 When a planted crash-recovery bug in `walstore` leaves a torn tail behind in a segment, a 95-byte random input collapses to four named operations:

@@ -30,22 +30,21 @@ The store is self-consistent after ops 1, 2, and 3. The bug lives only in the se
 A `fuzztape.Machine` turns a flat `[]byte` fuzz input into a bounded sequence of typed operations. Reads from `fuzztape.Tape` move strictly front-to-back, and reads past the end return zero values. Because `storeMachine` in [`walstore/machine_test.go`](https://github.com/tmc/fuzztape-examples/blob/main/walstore/machine_test.go) draws segment sizes from 8 to 48 bytes and keys from `a` through `d`, rollover and key collisions happen in a handful of ops rather than millions.
 
 ```go
-var storeMachine = fuzztape.Machine[pair]{
+type state = model.Pair[*store, *logModel]
+
+var storeMachine = fuzztape.Machine[state]{
 	Name:   "FuzzStore", // shares testdata/fuzz/FuzzStore/ across Test and Fuzz
 	Bubble: true,        // runs each case in a testing/synctest bubble
-	Init: model.Init(
-		newStoreUnderTest,
-		func(t *fuzztape.T) *logModel { return newLogModel() },
-	),
-	Ops: []fuzztape.Op[pair]{
+	Init:   model.Init(openStore, newLogModel),
+	Ops: []fuzztape.Op[state]{
 		putOp, deleteOp, getOp, syncOp, reopenOp, deleteLiveOp, crashOp,
 	},
-	// After every op, verify the live store matches the reference model.
-	Check: model.EqualFunc(
-		func(s *storeUnderTest) map[string]string { return s.snapshot() },
-		func(m *logModel) map[string]string { return m.live },
-		maps.Equal,
-	),
+	Check: func(t *fuzztape.T, s state) {
+		// After every op, verify the live store matches the reference model.
+		if !maps.Equal(s.SUT.Keys(), s.Model.Live) {
+			t.Fatalf("diverged: got %v, want %v", s.SUT.Keys(), s.Model.Live)
+		}
+	},
 }
 ```
 

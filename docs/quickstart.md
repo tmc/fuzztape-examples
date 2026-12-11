@@ -60,27 +60,22 @@ go test -run '^$' -fuzz '^FuzzFramedStream$' -fuzztime 10s ./framedstream/
 Next, open [transferledger](../transferledger/README.md) ([machine_test.go](https://github.com/tmc/fuzztape-examples/blob/main/transferledger/machine_test.go)). It pairs the system under test with a simple reference model via `model.Pair`, drives both `TestTransfers` and `FuzzTransfers` over one shared corpus, and checks total-supply conservation:
 
 ```go
-// Pair the real ledger with a tiny reference model tracking expected balances.
-type pair = model.Pair[*ledger, *ledgerModel]
+// Pair the real ledger with a reference model tracking expected balances.
+type state = model.Pair[*ledger, *ledgerModel]
 
-m := fuzztape.Machine[pair]{
+m := fuzztape.Machine[state]{
 	Name:   "FuzzTransfers", // shares testdata/fuzz/FuzzTransfers/ between Test and Fuzz
 	MaxOps: 24,
-	Init: model.Init(
-		func(*fuzztape.T) *ledger { return &ledger{} },
-		func(*fuzztape.T) *ledgerModel { return new(ledgerModel) },
-	),
-	Ops: []fuzztape.Op[pair]{createOp, transferOp},
-	// Check runs after every op: total supply must be conserved and every
-	// account balance must match the reference model.
-	Check: func(t *fuzztape.T, p pair) {
-		if totalBalance(p.SUT) != p.Model.initialTotal {
+	Init:   model.Init(newLedger, newLedgerModel),
+	Ops:    []fuzztape.Op[state]{createOp, transferOp},
+	Check: func(t *fuzztape.T, s state) {
+		// Total supply must be conserved and every account balance must match.
+		if totalBalance(s.SUT) != s.Model.initialTotal {
 			t.Errorf("balance conservation violated")
 		}
-		model.Equal(
-			snapshot,
-			func(m *ledgerModel) map[string]int { return m.snapshot() },
-		)(t, p)
+		if !maps.Equal(s.SUT.Balances(), s.Model.Balances()) {
+			t.Fatalf("balances diverged: got %v, want %v", s.SUT.Balances(), s.Model.Balances())
+		}
 	},
 }
 ```
@@ -97,14 +92,13 @@ go test -run '^$' -fuzz '^FuzzTransfers$' -fuzztime 10s ./transferledger/
 Finally, read [walstore](../walstore/README.md) ([machine_test.go](https://github.com/tmc/fuzztape-examples/blob/main/walstore/machine_test.go)). It combines a crash-prefix oracle (`logModel.recover`), `fuzztape.OpOver` for rejection-free operations on live keys, `Bubble: true` for goroutine-leak detection, a TLA+ specification ([WAL.tla](https://github.com/tmc/fuzztape-examples/blob/main/walstore/testdata/WAL.tla)), and `repro.WriteFile` regression generation:
 
 ```go
-var storeMachine = fuzztape.Machine[pair]{
+type state = model.Pair[*store, *logModel]
+
+var storeMachine = fuzztape.Machine[state]{
 	Name:   "FuzzStore",
 	Bubble: true, // isolate each case inside a testing/synctest bubble
-	Init: model.Init(
-		newStoreUnderTest,
-		func(*fuzztape.T) *logModel { return newLogModel() },
-	),
-	Ops: []fuzztape.Op[pair]{
+	Init:   model.Init(openStore, newLogModel),
+	Ops: []fuzztape.Op[state]{
 		putOp,
 		deleteOp,
 		getOp,
@@ -114,12 +108,12 @@ var storeMachine = fuzztape.Machine[pair]{
 		fuzztape.OpOver("delete_live", liveKeys, deleteLiveOp),
 		crashOp,
 	},
-	// Compare the reopened store's live keys against the reference model after every op.
-	Check: model.EqualFunc(
-		func(s *storeUnderTest) map[string]string { return s.snapshot() },
-		func(m *logModel) map[string]string { return m.live },
-		maps.Equal,
-	),
+	Check: func(t *fuzztape.T, s state) {
+		// Compare live keys in the store against the reference model after every op.
+		if !maps.Equal(s.SUT.Keys(), s.Model.Live) {
+			t.Fatalf("diverged: got %v, want %v", s.SUT.Keys(), s.Model.Live)
+		}
+	},
 }
 ```
 
