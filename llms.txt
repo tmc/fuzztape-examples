@@ -1,0 +1,49 @@
+# fuzztape-examples
+
+> Drive your Go system with random operation sequences, shrink failures to minimal reproducers, and share one corpus between go test and go test -fuzz.
+
+## Start Here
+
+- [Stateful fuzzing in plain go test](index.html): Drive your Go system with random operation sequences, shrink failures to minimal reproducers, and share one corpus between go test and go test -fuzz.
+- [Quickstart](docs/quickstart.html): Run, fix, and fuzz the TTL cache hero from the home page, upgrade it to model.Pair and OpOver, and climb the three-rung stateful fuzzing ladder.
+- [Compare & FAQ](docs/compare.html): Architectural comparison of fuzztape against go test -fuzz, pgregory.net/rapid, and hegel-go, plus answers to common engineering questions.
+- [API & Capability Tour](docs/api-reference.html): Complete 16-row map of fuzztape v0.4.0 capabilities across fuzztape-examples, CLI commands, and pkg.go.dev package links.
+- [Cheat Sheet & Agent Guide](docs/cheat-sheet.html): Copyable fuzztape v0.4.0 model-based fuzzing skeleton, exact Go signatures, common failure modes, and deterministic verification loop.
+
+## Field Guide
+
+- [01. Four-Op Sequence Bugs](docs/field-guide/01-four-op-bug.html): Why sequence bugs like put, crash, put, reopen defeat single-state assertions, how choice-tape shrinking minimizes them, and how repro.WriteFile turns a seed...
+- [02. Non-Tautological Oracles](docs/field-guide/02-tautological-models.html): How to write non-tautological oracles: crash-prefix recovery in walstore and balance conservation in transferledger versus twin implementations that mirror SUT...
+- [03. Negative-Control Canaries](docs/field-guide/03-negative-controls.html): Why a green fuzz run and a saved seed are not proof of coverage, and how canarytest.CheckDual, canarytest.HasShape, stats.Report.Check, and corpus.Audit verify...
+- [04. Deterministic Concurrency](docs/field-guide/04-synctest-dpor.html): How testing/synctest bubbles, sched.Scheduler, and linear.Assert make concurrent bugs deterministic in walreset, workqueue, and cachedstore — and where the...
+
+## Go Examples
+
+- [framedstream — Partial I/O](framedstream/README.html): Length-prefixed stream framing tested with fuzztape/faults short-write injection, scripted I/O errors, and typed packet generators.
+- [transferledger — Conservation](transferledger/README.html): Atomic multi-account transfer ledger tested with model.Pair, recorded ops, balance conservation invariants, and precondition strategies.
+- [walstore — Crash-Safe WAL](walstore/README.html): Write-ahead log key-value store tested with fuzztape state machines, TLA+ trace checking, fault injection, and allocation budgets.
+- [leasepool — Resource Leaks](leasepool/README.html): Sequential resource lease pool tested for leak freedom with fuzztape/budget.Ledger and lifecycle hooks.
+- [ttlcache — Stale Expiry](ttlcache/README.html): Logical-clock TTL cache tested with fuzztape recorded ops, expiration invariants, and a stale-expiry canary.
+- [boundedrecord — Alloc Bounds](boundedrecord/README.html): Length-prefixed record decoder checked for framing correctness and bounded allocations with fuzztape/budget.Alloc.
+
+## Concurrency
+
+- [workqueue — FIFO Queue](workqueue/README.html): Three-item concurrent FIFO queue checked for linearizability with fuzztape/sched and fuzztape/linear.
+- [walreset — WAL-Reset Race](walreset/README.html): Yield-instrumented model of the SQLite WAL-reset race checked with fuzztape/sched under testing/synctest.
+- [cachedstore — Snapshot Cache](cachedstore/README.html): Concurrent snapshot cache over walstore.Store checked for linearizability with fuzztape/sched and fuzztape/linear.
+
+## C & Native Fuzzing
+
+- [Fuzzing C Libraries](docs/fuzzing-c-libraries.html): Compare four arrangements for fuzzing stateful C libraries from Go with fuzztape, from native go test -fuzz to combined libFuzzer and pinned-overlay C coverage.
+- [c-libfuzzer — C + ASan](c-libfuzzer/README.html): Drive a C packet parser from a Go fuzztape Machine under libFuzzer with Clang sanitizer coverage, ASan, and UBSan (Arrangement B).
+- [combined-libfuzzer — Go + C](combined-libfuzzer/README.html): Fuzz a stateful C machine from Go with combined Go and C coverage feedback under libFuzzer using stock Go (-d=libfuzzer) and LLVM clang (Arrangement C).
+
+## Research Labs & Evidence
+
+- [ccoverexample (Prototype)](ccoverexample/README.html): Research prototype feeding C sanitizer coverage into native go test -fuzz via a version-pinned internal/fuzz overlay, plus stock-Go cgo budget and differential...
+- [swiftcoverexample (Prototype)](swiftcoverexample/README.html): macOS/Xcode research prototype collecting live sanitizer edge feedback and offline llvm-cov source regions from a Swift state machine called through cgo.
+- [Evidence: c-libfuzzer](c-libfuzzer/EVIDENCE.html): Measured MC/DC, branch, line, and region coverage of c/parser.c comparing hand-written seeds against libFuzzer-generated corpora.
+- [Evidence: ccoverexample](ccoverexample/EVIDENCE.html): Provenance, overlay base hashes, mutator-seeding measurements, corpus isolation, and quarantined historical runs for the ccoverexample prototype.
+- [Evidence: swiftcoverexample](swiftcoverexample/EVIDENCE.html): Measured deterministic controls, uncontrolled overlay smoke-run caveats, and Apple Swift 6.3.3 branch and MC/DC frontend limits on macOS arm64.
+- [Design: External C Coverage](ccoverexample/design/EXTERNAL_C_COVERAGE.html): Design note for importing synchronous C sanitizer coverage counters into Go's native go test -fuzz loop via a minimal internal/fuzz overlay.
+- [Design: dSYM Attribution](ccoverexample/design/DYLIB_DSYM_ATTRIBUTION.html): Proposed reporting design for mapping sanitizer-instrumented dylib guard IDs to source locations using matching dSYM bundles and sidecar records.
