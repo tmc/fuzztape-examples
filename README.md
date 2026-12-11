@@ -7,32 +7,53 @@ Drive your Go system with random operation sequences, shrink failures to minimal
 
 0 deps · Go 1.26+ · v0.4.0 · [GitHub](https://github.com/tmc/fuzztape) · [pkg.go.dev](https://pkg.go.dev/github.com/tmc/fuzztape) · [Agent Guide](docs/cheat-sheet.md)
 
+Suppose a TTL cache schedules each key's expiration on a future tick, and forgets to cancel the old timer when a key is overwritten:
+
 ```go
-type cache struct { now int; sut, ref map[string]int; exp map[int][]string }
-var cacheMachine = fuzztape.Machine[*cache]{
-	Name: "FuzzCache",
-	Init: func(*fuzztape.T) *cache {
-		return &cache{sut: map[string]int{}, ref: map[string]int{}, exp: map[int][]string{}}
+type state struct {
+	now      int
+	live     map[string]int   // cache under test: key -> expiry tick
+	want     map[string]int   // reference model: key -> latest expiry tick
+	expireAt map[int][]string // scheduled expirations per tick
+}
+
+var cacheMachine = fuzztape.Machine[*state]{
+	Name: "FuzzCache", // shares testdata/fuzz/FuzzCache/ between Test and Fuzz
+	Init: func(*fuzztape.T) *state {
+		return &state{
+			live:     map[string]int{},
+			want:     map[string]int{},
+			expireAt: map[int][]string{},
+		}
 	},
-	Ops: []fuzztape.Op[*cache]{
-		{Name: "put", Apply: func(t *fuzztape.T, s *cache) {
-			k, ttl := fuzztape.Pick(t.Tape, []string{"a", "b"}), fuzztape.IntRange(1, 4)(t.Tape)
-			s.sut[k], s.ref[k] = s.now+ttl, s.now+ttl
-			s.exp[s.now+ttl] = append(s.exp[s.now+ttl], k) // BUG: stale timer not canceled
+	Ops: []fuzztape.Op[*state]{
+		{Name: "put", Apply: func(t *fuzztape.T, s *state) {
+			key := fuzztape.Pick(t.Tape, []string{"a", "b"})
+			ttl := fuzztape.IntRange(1, 4)(t.Tape)
+			exp := s.now + ttl
+
+			s.live[key] = exp
+			s.want[key] = exp
+			s.expireAt[exp] = append(s.expireAt[exp], key) // BUG: old timer still queued
 		}},
-		{Name: "tick", Apply: func(t *fuzztape.T, s *cache) {
+		{Name: "tick", Apply: func(_ *fuzztape.T, s *state) {
 			s.now++
-			for _, k := range s.exp[s.now] { delete(s.sut, k) }
+			for _, key := range s.expireAt[s.now] {
+				delete(s.live, key)
+			}
 		}},
 	},
-	Check: func(t *fuzztape.T, s *cache) {
-		for k, at := range s.ref {
-			if at > s.now && s.sut[k] != at { t.Fatalf("key %q evicted early at t=%d", k, s.now) }
+	Check: func(t *fuzztape.T, s *state) {
+		for key, exp := range s.want {
+			if exp > s.now && s.live[key] != exp {
+				t.Fatalf("key %q evicted early at t=%d", key, s.now)
+			}
 		}
 	},
 }
-func FuzzCache(f *testing.F) { cacheMachine.Fuzz(f) }
-func TestCache(t *testing.T) { cacheMachine.Run(t, 500) }
+
+func FuzzCache(f *testing.F) { cacheMachine.Fuzz(f) }     // coverage-guided fuzzing
+func TestCache(t *testing.T) { cacheMachine.Run(t, 500) } // replay seeds + 500 cases
 ```
 
 `go test` collapses random bytes into a 3-op minimal reproducer and saves it to `testdata/fuzz/FuzzCache/`:
@@ -46,6 +67,8 @@ fuzztape: draws (3 ops, 7 choices, 7 bytes):
     op 2 tick  (t=1)
     failure: check: key "a" evicted early at t=1
 ```
+
+Overwriting `"a"` at `t=0` with `ttl=2` left the `ttl=1` timer queued, so `tick` at `t=1` evicted the refreshed key.
 
 **[Follow the 5-minute Quickstart →](docs/quickstart.md)**
 
