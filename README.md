@@ -12,21 +12,32 @@ Stateful fuzzing and deterministic simulation in plain `go test`. Zero third-par
 Define a state machine once in plain Go and drive it with both `TestStore` and `FuzzStore` over the same `testdata/fuzz/` corpus ([walstore/machine_test.go](https://github.com/tmc/fuzztape-examples/blob/main/walstore/machine_test.go)):
 
 ```go
+// A Machine turns a flat []byte tape into a sequence of typed ops.
+// model.Pair runs the real WAL store alongside a small in-memory reference.
 var storeMachine = fuzztape.Machine[pair]{
-	Name:   "FuzzStore",
-	Bubble: true,
-	Init:   model.Init(newStoreUnderTest, func(*fuzztape.T) *logModel { return newLogModel() }),
+	Name:   "FuzzStore", // shares testdata/fuzz/FuzzStore/ between Test and Fuzz
+	Bubble: true,        // runs each case in a testing/synctest bubble
+	Init: model.Init(
+		newStoreUnderTest,
+		func(*fuzztape.T) *logModel { return newLogModel() },
+	),
 	Ops: []fuzztape.Op[pair]{
+		// model.Op draws one argument from the tape and applies it to both SUT and model.
 		model.Op("put", genKeyValue, putSUT, putModel),
 		model.Op("delete", genKey, deleteSUT, deleteModel),
-		{Name: "reopen", Apply: reopenOp},
-		{Name: "crash", Apply: crashOp},
+		{Name: "reopen", Apply: reopenOp}, // close and replay the WAL from disk
+		{Name: "crash", Apply: crashOp},   // tear unsynced bytes and check prefix recovery
 	},
-	Check: model.EqualFunc((*storeUnderTest).snapshot, (*logModel).snapshot, maps.Equal),
+	// Runs after every op to verify the live store still matches the reference map.
+	Check: model.EqualFunc(
+		func(s *storeUnderTest) map[string]string { return s.snapshot() },
+		func(m *logModel) map[string]string { return m.live },
+		maps.Equal,
+	),
 }
 
-func FuzzStore(f *testing.F) { storeMachine.Fuzz(f) }
-func TestStore(t *testing.T) { storeMachine.Run(t, 2000) }
+func FuzzStore(f *testing.F) { storeMachine.Fuzz(f) }       // coverage-guided fuzzing
+func TestStore(t *testing.T) { storeMachine.Run(t, 2000) }  // deterministic replay + 2000 cases
 ```
 
 When a planted crash-recovery bug in `walstore` leaves a torn tail behind in a segment, a 95-byte random input collapses to four named operations:

@@ -31,8 +31,8 @@ A `fuzztape.Machine` turns a flat `[]byte` fuzz input into a bounded sequence of
 
 ```go
 var storeMachine = fuzztape.Machine[pair]{
-	Name:   "FuzzStore",
-	Bubble: true,
+	Name:   "FuzzStore", // shares testdata/fuzz/FuzzStore/ across Test and Fuzz
+	Bubble: true,        // runs each case in a testing/synctest bubble
 	Init: model.Init(
 		newStoreUnderTest,
 		func(t *fuzztape.T) *logModel { return newLogModel() },
@@ -40,8 +40,9 @@ var storeMachine = fuzztape.Machine[pair]{
 	Ops: []fuzztape.Op[pair]{
 		putOp, deleteOp, getOp, syncOp, reopenOp, deleteLiveOp, crashOp,
 	},
+	// After every op, verify the live store matches the reference model.
 	Check: model.EqualFunc(
-		(*storeUnderTest).snapshot,
+		func(s *storeUnderTest) map[string]string { return s.snapshot() },
 		func(m *logModel) map[string]string { return m.live },
 		maps.Equal,
 	),

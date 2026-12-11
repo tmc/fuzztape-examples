@@ -34,9 +34,11 @@ Climb these three examples in order. Each rung adds one new idea on top of the p
 Start with [framedstream](../framedstream/README.md) ([machine_test.go](https://github.com/tmc/fuzztape-examples/blob/main/framedstream/machine_test.go)). It wraps an `io.ReadWriter` in `faults.ReadWriter` so the tape drives short writes and read errors, then checks exact byte conservation on retry:
 
 ```go
+// NewRecordedOp draws a message from the tape, records a readable label for
+// failure traces (e.g. append("A")), and runs the op against the stream.
 var appendOp = fuzztape.NewRecordedOp(
 	"append",
-	func(t *fuzztape.Tape) []byte { return t.Bytes(maxMessage + 1) },
+	func(t *fuzztape.Tape) []byte { return t.Bytes(maxMessage + 1) }, // +1 exercises oversized rejection
 	func(p []byte) string { return strconv.Quote(string(p)) },
 	func(t *fuzztape.T, s *streamState, p []byte) {
 		if got := s.w.append(p); got != expectedAppendErr(s, p) {
@@ -58,21 +60,27 @@ go test -run '^$' -fuzz '^FuzzFramedStream$' -fuzztime 10s ./framedstream/
 Next, open [transferledger](../transferledger/README.md) ([machine_test.go](https://github.com/tmc/fuzztape-examples/blob/main/transferledger/machine_test.go)). It pairs the system under test with a simple reference model via `model.Pair`, drives both `TestTransfers` and `FuzzTransfers` over one shared corpus, and checks total-supply conservation:
 
 ```go
+// Pair the real ledger with a tiny reference model tracking expected balances.
 type pair = model.Pair[*ledger, *ledgerModel]
 
 m := fuzztape.Machine[pair]{
-	Name:   "FuzzTransfers",
+	Name:   "FuzzTransfers", // shares testdata/fuzz/FuzzTransfers/ between Test and Fuzz
 	MaxOps: 24,
 	Init: model.Init(
 		func(*fuzztape.T) *ledger { return &ledger{} },
 		func(*fuzztape.T) *ledgerModel { return new(ledgerModel) },
 	),
 	Ops: []fuzztape.Op[pair]{createOp, transferOp},
+	// Check runs after every op: total supply must be conserved and every
+	// account balance must match the reference model.
 	Check: func(t *fuzztape.T, p pair) {
 		if totalBalance(p.SUT) != p.Model.initialTotal {
 			t.Errorf("balance conservation violated")
 		}
-		model.Equal(snapshot, (*ledgerModel).snapshot)(t, p)
+		model.Equal(
+			snapshot,
+			func(m *ledgerModel) map[string]int { return m.snapshot() },
+		)(t, p)
 	},
 }
 ```
@@ -91,7 +99,7 @@ Finally, read [walstore](../walstore/README.md) ([machine_test.go](https://githu
 ```go
 var storeMachine = fuzztape.Machine[pair]{
 	Name:   "FuzzStore",
-	Bubble: true,
+	Bubble: true, // isolate each case inside a testing/synctest bubble
 	Init: model.Init(
 		newStoreUnderTest,
 		func(*fuzztape.T) *logModel { return newLogModel() },
@@ -102,10 +110,16 @@ var storeMachine = fuzztape.Machine[pair]{
 		getOp,
 		syncOp,
 		reopenOp,
+		// OpOver picks only from currently live keys, avoiding wasted rejections.
 		fuzztape.OpOver("delete_live", liveKeys, deleteLiveOp),
 		crashOp,
 	},
-	Check: model.EqualFunc((*storeUnderTest).snapshot, (*logModel).snapshot, maps.Equal),
+	// Compare the reopened store's live keys against the reference model after every op.
+	Check: model.EqualFunc(
+		func(s *storeUnderTest) map[string]string { return s.snapshot() },
+		func(m *logModel) map[string]string { return m.live },
+		maps.Equal,
+	),
 }
 ```
 
