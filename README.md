@@ -10,15 +10,20 @@ Drive your Go system with random operation sequences, shrink failures to minimal
 Suppose a TTL cache schedules each key's expiration on a future tick, and forgets to cancel the old timer when a key is overwritten:
 
 ```go
+// state holds the cache under test alongside a tiny reference model.
 type state struct {
-	now      int
+	now      int              // logical clock, advanced by tick
 	live     map[string]int   // cache under test: key -> expiry tick
 	want     map[string]int   // reference model: key -> latest expiry tick
-	expireAt map[int][]string // scheduled expirations per tick
+	expireAt map[int][]string // timing wheel: tick -> keys scheduled to expire
 }
 
+// A Machine turns a flat []byte input ("choice tape") into a sequence of
+// typed operations, shrinking any failing sequence automatically.
 var cacheMachine = fuzztape.Machine[*state]{
 	Name: "FuzzCache", // shares testdata/fuzz/FuzzCache/ between Test and Fuzz
+
+	// Init creates a fresh system and reference model for each fuzz case.
 	Init: func(*fuzztape.T) *state {
 		return &state{
 			live:     map[string]int{},
@@ -26,23 +31,31 @@ var cacheMachine = fuzztape.Machine[*state]{
 			expireAt: map[int][]string{},
 		}
 	},
+
+	// Ops are selected and parameterized from t.Tape until the tape runs out.
 	Ops: []fuzztape.Op[*state]{
 		{Name: "put", Apply: func(t *fuzztape.T, s *state) {
+			// Draw a small key space and short TTL so collisions happen quickly.
 			key := fuzztape.Pick(t.Tape, []string{"a", "b"})
 			ttl := fuzztape.IntRange(1, 4)(t.Tape)
 			exp := s.now + ttl
 
-			s.live[key] = exp
-			s.want[key] = exp
-			s.expireAt[exp] = append(s.expireAt[exp], key) // BUG: old timer still queued
+			s.live[key] = exp // update cache under test
+			s.want[key] = exp // record expected expiry in reference model
+			// BUG: overwriting a key leaves its earlier timer entry queued.
+			s.expireAt[exp] = append(s.expireAt[exp], key)
 		}},
 		{Name: "tick", Apply: func(_ *fuzztape.T, s *state) {
+			// Advance the clock and evict every key scheduled for this tick.
 			s.now++
 			for _, key := range s.expireAt[s.now] {
 				delete(s.live, key)
 			}
 		}},
 	},
+
+	// Check runs after every op: any key whose latest expiry is in the future
+	// must still be present in the cache with that expiry.
 	Check: func(t *fuzztape.T, s *state) {
 		for key, exp := range s.want {
 			if exp > s.now && s.live[key] != exp {
@@ -52,8 +65,10 @@ var cacheMachine = fuzztape.Machine[*state]{
 	},
 }
 
-func FuzzCache(f *testing.F) { cacheMachine.Fuzz(f) }     // coverage-guided fuzzing
-func TestCache(t *testing.T) { cacheMachine.Run(t, 500) } // replay seeds + 500 cases
+// FuzzCache uses Go's coverage-guided fuzzer; TestCache replays saved seeds
+// from testdata/fuzz/FuzzCache/ and runs 500 fresh cases under plain `go test`.
+func FuzzCache(f *testing.F) { cacheMachine.Fuzz(f) }
+func TestCache(t *testing.T) { cacheMachine.Run(t, 500) }
 ```
 
 `go test` collapses random bytes into a 3-op minimal reproducer and saves it to `testdata/fuzz/FuzzCache/`:
