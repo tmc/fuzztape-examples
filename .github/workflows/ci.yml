@@ -47,6 +47,27 @@ jobs:
           go test -race -short -v ./...
         working-directory: combined-libfuzzer
 
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Install mdvet and md2html
+        run: |
+          go install github.com/tmc/md2html/cmd/mdvet@v0.1.2
+          go install github.com/tmc/md2html/cmd/md2html@v0.1.2
+
+      - name: Vet Markdown docs and verify static site build
+        run: |
+          mdvet .
+          md2html -nav -llms -vet -html "$RUNNER_TEMP/site"
+
   swiftcover:
     runs-on: macos-latest
     steps:
