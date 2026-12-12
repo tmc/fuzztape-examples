@@ -58,7 +58,8 @@
           "docs/exp/README",
           "docs/exp/oracles-and-tools",
           "docs/exp/app-and-cloud-drivers",
-          "docs/exp/ui-net-and-gpu-drivers"
+          "docs/exp/ui-net-and-gpu-drivers",
+          "fullstackshop/README"
         ]
       },
       {

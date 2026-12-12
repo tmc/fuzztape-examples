@@ -1,0 +1,16 @@
+# Bombadil-style browserscript spec for fullstackshop (work/exp-browserscript).
+# Drives the checkout wizard against Options{BugDeepUI: true}, checking both
+# page-level safety invariants (always) and progress (eventually/within).
+
+action 3 click
+action 2 input
+action 2 select
+
+# Safety: the displayed total must never be negative and no uncaught errors.
+always 'window.__shopState && window.__shopState.total_cents >= 0'
+always '!document.getElementById("status").textContent.includes("$-")'
+
+# Progress: once the wizard reaches review, placing an order eventually confirms.
+eventually within 3 'window.__shopState && window.__shopState.step === "confirmed"'
+
+explore -cases 100 -seed 1

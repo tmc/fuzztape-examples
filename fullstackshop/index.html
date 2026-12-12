@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Fullstack Shop — fuzztape browser &amp; cross-language coverage example</title>
+</head>
+<body>
+  <main>
+    <h1>Checkout Wizard</h1>
+    <p id="status" data-testid="status">Step: browse | Items: 0 | Total: $0.00</p>
+
+    <section id="step-browse">
+      <button id="add-widget" type="button">Add Widget ($40)</button>
+      <button id="add-pro" type="button">Add Pro Pack ($100)</button>
+      <button id="to-shipping" type="button">Continue to Shipping</button>
+    </section>
+
+    <section id="step-shipping" hidden>
+      <label for="shipping-select">Shipping</label>
+      <select id="shipping-select">
+        <option value="standard">Standard ($0)</option>
+        <option value="express">Express ($15)</option>
+      </select>
+      <button id="to-promo" type="button">Continue to Promo</button>
+    </section>
+
+    <section id="step-promo" hidden>
+      <label for="promo-input">Promo Code</label>
+      <input id="promo-input" type="text" placeholder="SAVE10, VIP50, STACK25">
+      <button id="apply-promo" type="button">Apply Promo</button>
+      <button id="to-review" type="button">Review Order</button>
+    </section>
+
+    <section id="step-review" hidden>
+      <button id="place-order" type="button">Place Order</button>
+      <button id="back-browse" type="button">Back to Browse</button>
+    </section>
+
+    <section id="step-confirmed" hidden>
+      <p id="receipt">Order confirmed.</p>
+      <button id="new-order" type="button">Start New Order</button>
+    </section>
+  </main>
+  <script src="/app.js"></script>
+</body>
+</html>
