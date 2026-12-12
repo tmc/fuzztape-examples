@@ -1,11 +1,13 @@
 ---
 title: "Stateful fuzzing in plain go test"
-description: "Drive your Go system with random operation sequences, shrink failures to minimal reproducers, and share one corpus between go test and go test -fuzz."
+description: "Drive your Go system with random operation sequences, shrink failures to small reproducers, and share one corpus between go test and go test -fuzz."
 ---
 
-Drive your Go system with random operation sequences, shrink failures to minimal reproducers, and share one corpus between `go test` and `go test -fuzz`.
+Drive your Go system with random operation sequences, shrink failures to small reproducers, and share one corpus between `go test` and `go test -fuzz`.
 
 0 deps · Go 1.26+ · v0.4.0 · [GitHub](https://github.com/tmc/fuzztape) · [pkg.go.dev](https://pkg.go.dev/github.com/tmc/fuzztape) · [Agent Guide](docs/cheat-sheet.md)
+
+**[Preview v0.6.0](docs/replay.md)** — Shrink a saved failure, replay it against a fix, and read the JSON verdict. The default examples still use v0.4.0.
 
 Suppose a TTL cache schedules each key's expiration on a future tick, and forgets to cancel the old timer when a key is overwritten:
 
@@ -71,26 +73,25 @@ func FuzzCache(f *testing.F) { cacheMachine.Fuzz(f) }
 func TestCache(t *testing.T) { cacheMachine.Run(t, 500) }
 ```
 
-`go test` collapses random bytes into a 3-op minimal reproducer and saves it to `testdata/fuzz/FuzzCache/`:
+The [quickstart](docs/quickstart.md) reproduces the bug with seed 1.
+Here is the sequence that matters, with the logical clock shown explicitly.
 
-```text
-fuzztape: shrunk failing input to 7 bytes: 00000000000101
-fuzztape: saved failing input to testdata/fuzz/FuzzCache/fuzztape-d4ce9aa2142381c
-fuzztape: draws (3 ops, 7 choices, 7 bytes):
-    op 0 put   ("a", ttl=1)
-    op 1 put   ("a", ttl=2)
-    op 2 tick  (t=1)
-    failure: check: key "a" evicted early at t=1
-```
+| Time | Operation | What happens |
+| --- | --- | --- |
+| 0 | `put("a", 1)` | Queue an expiration at tick 1. |
+| 0 | `put("a", 2)` | Move the deadline to tick 2. |
+| 1 | `tick()` | The old timer deletes the new entry a tick early. |
 
-Overwriting `"a"` at `t=0` with `ttl=2` left the `ttl=1` timer queued, so `tick` at `t=1` evicted the refreshed key.
+The fix is to check the current deadline before deleting the entry.
 
 **[Follow the 5-minute Quickstart →](docs/quickstart.md)**
 
-## Try it and climb the 3-rung progression
+## Run the examples
+
+From the root of this checkout, run the saved regression first, then the Go suite.
 
 ```sh
-go get github.com/tmc/fuzztape@v0.4.0
+go test -count=1 -v ./ttlcache -run '^TestCacheRefreshReplay$'
 go test -race ./...
 ```
 

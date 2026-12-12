@@ -55,7 +55,7 @@ bytes and decodes to 12 whole operations ending at clock 4:
 
 `TestCacheRefreshReplay` runs the fixed cache on the seed with `Machine.Exec`
 and requires exactly these calls, the value of `a` and `b` after each one, and
-a `Machine.Splits` terminal offset at the end of the input, which shows that
+a `Result.Splits` terminal offset at the end of the input, which shows that
 no operation decoded from zeros past the end. The seed's byte values decode
 the same way under v0.2.0 and v0.3.0.
 
@@ -69,11 +69,15 @@ the fourth call, with this message:
 cache mismatch after advance(1) at now=2 key="a": got ("", false), want ("y", true)
 ```
 
-`discover` runs `Machine.Run` in a subprocess in an empty `t.TempDir()`, with
-`Name: ""` so nothing is saved, and `-fuzztape.seed=1`. It takes the shrunk
-input from the child's log, runs it again with `Machine.Exec` in the parent,
-and requires a `put, put, advance` sequence failing the oracle after the
-advance. It also requires that the child wrote no files.
+`discover` runs the faulty cache in a fresh temporary directory with
+`-fuzztape.seed=1`. The child must fail and write exactly one seed under
+`testdata/fuzz/FuzzCache/`. The parent reads that file and checks that the
+fixed cache passes while the faulty cache fails after a final advance.
+The sequence must include a put followed by a put or update before that
+advance. The checked-in corpus stays untouched.
+
+The [v0.6.0 replay guide](../docs/replay.md) shows how to shrink the
+retained seed directly and verify the repair with a replay token.
 
 <Accordion title="Historical v0.3.0 notes">
 

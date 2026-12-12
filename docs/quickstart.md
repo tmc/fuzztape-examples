@@ -10,9 +10,12 @@ This guide continues directly from the TTL cache machine on the home page. In fi
 - **Go 1.26+** (`testing/synctest` bubbles and deterministic scheduler support rely on Go 1.26 standard library APIs).
 - **Zero third-party dependencies:** `github.com/tmc/fuzztape` depends only on the Go standard library.
 
-Add `fuzztape` to your module:
+Start in a new directory so the failing example saves its input outside your project.
 
 ```sh
+mkdir cache-demo
+cd cache-demo
+go mod init example.com/cache-demo
 go get github.com/tmc/fuzztape@v0.4.0
 ```
 
@@ -96,35 +99,19 @@ Run it with a fixed seed:
 go test -v -run '^TestCache$' -fuzztape.seed=1
 ```
 
-`TestCache` hits the bug on the first case, shrinks it to 3 ops (7 bytes), prints every tape draw with source lines, and saves the reproducer under `testdata/fuzz/FuzzCache/`:
+Expect this test to fail. With v0.4.0 and seed 1, the first case
+evicted a refreshed key. These lines are from that run, with file names
+and the raw bytes omitted.
 
 ```text
-=== RUN   TestCache
-    machine.go:323: fuzztape: seed 1 (rerun: go test -run '^TestCache$' -fuzztape.seed=1)
 === RUN   TestCache/case0000
-    cache_test.go:28: key "a" evicted early at t=1
-    machine.go:656: fuzztape: op sequence (4 ops):
-        	put
-        	put
-        	put
-        	tick
-=== NAME  TestCache
-    machine.go:480: fuzztape: shrunk failing input to 7 bytes: 00000000000101
-    machine.go:488: fuzztape: saved failing input to testdata/fuzz/FuzzCache/fuzztape-d4ce9aa2142381c
-    machine.go:495: fuzztape: draws (3 ops, 7 choices, 7 bytes):
-        	op 0 put
-        	  @0    intN(2) = 0
-        	  @1    intN(2) = 0  cache_test.go:17  | k, ttl := fuzztape.Pick(t.Tape, []string{"a", "b"}), fuzztape.IntRange(1, 4)(t.Tape)
-        	  @2    intN(4) = 0  cache_test.go:17  | k, ttl := fuzztape.Pick(t.Tape, []string{"a", "b"}), fuzztape.IntRange(1, 4)(t.Tape)
-        	op 1 put
-        	  @3    intN(2) = 0
-        	  @4    intN(2) = 0  cache_test.go:17  | k, ttl := fuzztape.Pick(t.Tape, []string{"a", "b"}), fuzztape.IntRange(1, 4)(t.Tape)
-        	  @5    intN(4) = 1  cache_test.go:17  | k, ttl := fuzztape.Pick(t.Tape, []string{"a", "b"}), fuzztape.IntRange(1, 4)(t.Tape)
-        	op 2 tick
-        	  @6    intN(2) = 1
-        	failure: check: key "a" evicted early at t=1
---- FAIL: TestCache (0.01s)
+key "a" evicted early at t=1
+fuzztape: shrunk failing input to 48 bytes
+fuzztape: saved failing input to testdata/fuzz/FuzzCache/fuzztape-9c935f3aa425611
 ```
+
+The seed chooses a search. The file preserves one failing input.
+Keep the file while changing the code so the next run checks the same case.
 
 Now apply the one-line fix in `tick` so stale timer entries only delete keys whose current expiry has actually arrived:
 
@@ -142,17 +129,8 @@ Re-run the same command:
 go test -v -run '^TestCache$' -fuzztape.seed=1
 ```
 
-`TestCache` replays the saved seed first (`TestCache/seed/fuzztape-d4ce9aa2142381c`) and then runs all 500 randomized cases:
-
-```text
-=== RUN   TestCache
-=== RUN   TestCache/seed/fuzztape-d4ce9aa2142381c
-=== NAME  TestCache
-    machine.go:323: fuzztape: seed 1 (rerun: go test -run '^TestCache$' -fuzztape.seed=1)
-...
---- PASS: TestCache (0.02s)
-PASS
-```
+Look for `TestCache/seed/fuzztape-9c935f3aa425611` before the first
+random case. The saved case and all 500 fresh cases should now pass.
 
 Commit `testdata/fuzz/FuzzCache/` with your fix so the bug stays a permanent regression test.
 
@@ -167,13 +145,13 @@ go test -run '^$' -fuzz '^FuzzCache$' -fuzztime 10s
 Setting `Name: "FuzzCache"` on `cacheMachine` matches the function name `func FuzzCache(f *testing.F)`. That links both entry points to one corpus directory (`testdata/fuzz/FuzzCache/`):
 
 - Failures shrunk by `go test` (`TestCache`) are saved to `testdata/fuzz/FuzzCache/` and immediately seed `go test -fuzz`.
-- Interesting inputs discovered by `go test -fuzz` (`FuzzCache`) are replayed automatically by plain `go test` on every CI run.
+- Failing inputs saved by `go test -fuzz` become regression tests when you commit them. Coverage-increasing inputs kept only in the Go fuzz cache do not travel with your checkout.
 
-If you leave `Machine.Name` empty, `TestCache` saves seeds under `testdata/fuzz/TestCache/` instead, splitting the corpus in two.
+In v0.4.0, leaving `Machine.Name` empty disables saving from `Run`. Starting in v0.5.0, it defaults to the test name, which here would split the corpus. Set it explicitly to `FuzzCache` on both versions.
 
 ## Step 3 — Upgrade to `model.Pair` and `OpOver`
 
-In `cache_test.go`, the system under test (`sut`, `exp`) and the reference map (`ref`) lived in one struct. For real packages, separate them with `github.com/tmc/fuzztape/model`:
+In `cache_test.go`, the cache (`live`, `expireAt`) and reference map (`want`) share one struct. Save the next example as `pair_test.go` alongside it. For real packages, separate them with `github.com/tmc/fuzztape/model`:
 
 - `model.Pair[S, M]` holds `.SUT` and `.Model` side by side.
 - `model.Init(newSUT, newModel)` constructs both per case.
@@ -294,6 +272,12 @@ func FuzzPairedCache(f *testing.F) { pairedCacheMachine.Fuzz(f) }
 func TestPairedCache(t *testing.T) { pairedCacheMachine.Run(t, 500) }
 ```
 
+Run the paired test before starting a fuzz campaign.
+
+```sh
+go test -run '^TestPairedCache$' -fuzztape.seed=1
+```
+
 Choosing the right precondition mechanism keeps the fuzzer from wasting tape bytes on invalid draws:
 
 | Mechanism | When to use it | Tape cost when inapplicable |
@@ -304,7 +288,7 @@ Choosing the right precondition mechanism keeps the fuzzer from wasting tape byt
 
 ## Step 4 — Zero-import multi-target CLI
 
-Standard `go test -fuzz` runs only one target in one package per invocation. The `fuzztape` CLI discovers every `Fuzz*` target in your module — even before you add `fuzztape` to `go.mod` — and runs them sequentially within a shared time budget:
+Standard `go test -fuzz` runs only one target in one package per invocation. The `fuzztape` CLI discovers every `Fuzz*` target in your module — even before you add `fuzztape` to `go.mod` — and runs them sequentially with a separate time budget for each target. With two targets, the second command budgets about two minutes plus build time.
 
 ```sh
 go run github.com/tmc/fuzztape/cmd/fuzztape@v0.4.0 list
@@ -316,11 +300,12 @@ go run github.com/tmc/fuzztape/cmd/fuzztape@v0.4.0 run -time 60s
 This repository organizes three progressively deeper examples. Climb them in order — each rung adds one new technique on top of what you just built:
 
 1. **Rung 1 — Typed generators & I/O faults:** [framedstream](../framedstream/README.md) ([machine_test.go](https://github.com/tmc/fuzztape-examples/blob/main/framedstream/machine_test.go)) wraps an `io.ReadWriter` in `faults.ReadWriter` to inject short writes and read errors while recording readable labels with `NewRecordedOp`.
-2. **Rung 2 — Differential models & preconditions:** [transferledger](../transferledger/README.md) ([machine_test.go](https://github.com/tmc/fuzztape-examples/blob/main/transferledger/machine_test.go)) pairs a ledger with a reference model via `model.Pair`, enforces total-supply conservation, and exercises `Op.When` and `T.Rejectf`.
+2. **Rung 2 — Differential models & preconditions:** [transferledger](../transferledger/README.md) ([machine_test.go](https://github.com/tmc/fuzztape-examples/blob/main/transferledger/machine_test.go)) pairs a ledger with a reference model via `model.Pair`, enforces total-supply conservation, and demonstrates `T.Rejectf` for self-transfers.
 3. **Rung 3 — Crash-recovery system & zero lock-in:** [walstore](../walstore/README.md) ([machine_test.go](https://github.com/tmc/fuzztape-examples/blob/main/walstore/machine_test.go)) combines a crash-prefix oracle, `fuzztape.OpOver`, `Bubble: true` (`testing/synctest`), a TLA+ spec ([WAL.tla](https://github.com/tmc/fuzztape-examples/blob/main/walstore/testdata/WAL.tla)), and `repro.WriteFile` regression generation.
 
-Where to go next:
+## Where to go next
 
+- [Preview v0.6.0](replay.md) — Replay a saved TTL regression and inspect the verdict.
 - [Field Guide 01: The 4-Op Bug](field-guide/01-four-op-bug.md) — why single-state unit tests miss multi-step sequences.
 - [API Cheat Sheet & Agent Guide](cheat-sheet.md) — exact `v0.4.0` signatures, copyable `model.Pair` + `OpOver` skeleton, and common traps.
 - [API Reference & Capability Tour](api-reference.md) — every package in `fuzztape v0.4.0`.

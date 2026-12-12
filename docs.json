@@ -10,6 +10,7 @@
         "pages": [
           "README",
           "docs/quickstart",
+          "docs/replay",
           "docs/compare",
           "docs/api-reference",
           "docs/cheat-sheet"
