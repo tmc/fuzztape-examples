@@ -29,6 +29,23 @@ After every op, `Check` verifies `len(accounts) == count`, per-account
 bounds `[0, 9]`, conservation of the total created balance, and, through
 `model.Equal`, a snapshot of `balance(id)` for every ID in `-1..4`.
 
+## Keep the meaning of a seed
+
+The ledger draws values from `-1` through an upper bound. Its saved tapes
+encode each value as an offset from `-1`. Starting in v0.5.0, `IntRange`
+across zero draws the sign separately. That changes where the next
+operation begins. The ledger uses `t.IntN(high+2) - 1` to keep the old
+encoding explicit.
+
+```sh
+go test -count=1 -v ./transferledger -run '^TestTransfer(Replay|Canary)$'
+```
+
+Check the calls as well as the outcome. The missing-destination tape
+must still create an account with balance 1 and attempt to transfer 1
+to account 4. A tape that never attempts that transfer can pass on the
+faulty ledger too.
+
 ## `When` vs `OpOver` vs `T.Rejectf`
 
 `fuzztape` provides three ways to handle preconditions:

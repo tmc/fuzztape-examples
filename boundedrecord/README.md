@@ -41,11 +41,27 @@ At most 24 ops per tape. Ops with an argument use
 - `append_record(n, seed, step)` (`When: len(frame) <= 512`): appends
   another valid record.
 - `decode(reader)`: decodes through `bytes` (`bytes.Reader`), `one-byte`
-  (`iotest.OneByteReader`), `data-err` (`iotest.DataErrReader`), or
+  (`iotest.OneByteReader`), `data-err` (EOF with the final bytes), or
   `err-after` (an injected error after a tape-chosen cut).
 
 `TestRecordMachine` wraps the ops with `stats.Wrap` and fails if any never
 runs.
+
+## Count the harness too
+
+The budget includes the reader and the cost of recording state. Allocating
+a lookahead buffer for every decode can exhaust it even for valid records.
+The machine already knows how many bytes remain, so `eofReader` returns
+EOF with the last bytes directly. The state summary prints the frame
+length and error instead of copying the payload into each replay log.
+
+```sh
+go test -count=1 -v ./boundedrecord -run '^Test(RepeatedDataEOF|RecordAllocationCanary)$'
+```
+
+The first test decodes a valid 256-byte payload 16 times. The canary
+checks the opposite case, where a faulty decoder allocates an oversized
+payload before rejecting its length. Both tests use the same budget.
 
 ## Corpus
 

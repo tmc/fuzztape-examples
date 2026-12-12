@@ -72,10 +72,16 @@ func (m *ledgerModel) snapshot() [maxAccounts + 2]reading {
 	return out
 }
 
+// The saved tapes encode [-1, high] as a single offset from -1.
+// IntRange across zero draws a separate sign starting in v0.5.
+func ledgerInt(high int) fuzztape.Gen[int] {
+	return func(t *fuzztape.Tape) int { return t.IntN(high+2) - 1 }
+}
+
 var (
-	genBalance = fuzztape.IntRange(-1, maxBalance+1)
-	genAccount = fuzztape.IntRange(-1, maxAccounts)
-	genAmount  = fuzztape.IntRange(-1, maxBalance+1)
+	genBalance = ledgerInt(maxBalance + 1)
+	genAccount = ledgerInt(maxAccounts)
+	genAmount  = ledgerInt(maxBalance + 1)
 )
 
 var genTransfer fuzztape.Gen[transfer] = func(t *fuzztape.Tape) transfer {

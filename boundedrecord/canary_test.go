@@ -145,3 +145,25 @@ func checkOverBudget(t *testing.T, data []byte) fuzztape.Result {
 	}
 	return r
 }
+
+// Repeated reads of a valid frame must fit the same budget as other tapes.
+// A fresh lookahead buffer per read used to exhaust it in the harness.
+func TestRepeatedDataEOF(t *testing.T) {
+	data := []byte{0, 2, 0, 0} // build a 256-byte payload
+	for range 16 {
+		data = append(data, 2, 3) // decode(data-err)
+	}
+	r := machine(false).Exec(data)
+	if r.Failure != nil {
+		t.Fatal(r.Failure.Message)
+	}
+	got := calls(r)
+	if len(got) != 17 || got[0] != "build(256, 0x00, 0x00)" {
+		t.Fatalf("unexpected sequence: %v", got)
+	}
+	for _, call := range got[1:] {
+		if call != "decode(data-err)" {
+			t.Fatalf("unexpected call: %s", call)
+		}
+	}
+}

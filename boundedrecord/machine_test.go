@@ -51,9 +51,26 @@ var (
 
 func readerName(i int) string { return readers[i] }
 
+// eofReader returns EOF alongside the last bytes. The frame is already
+// in memory, so the allocation budget need not pay for a lookahead buffer.
+type eofReader struct{ *bytes.Reader }
+
+func (r eofReader) Read(p []byte) (int, error) {
+	n, err := r.Reader.Read(p)
+	if r.Len() == 0 {
+		err = io.EOF
+	}
+	return n, err
+}
+
 type state struct {
 	frame   []byte
 	lastErr error
+}
+
+// Keep replay snapshots independent of the payload size.
+func (s *state) String() string {
+	return fmt.Sprintf("frame=%d bytes err=%v", len(s.frame), s.lastErr)
 }
 
 func when(cond func(*state) bool, op fuzztape.Op[*state]) fuzztape.Op[*state] {
@@ -160,7 +177,8 @@ func machine(lateCheck bool) fuzztape.Machine[*state] {
 					base = bytes.NewReader(s.frame)
 					r = iotest.OneByteReader(base)
 				case "data-err":
-					r = iotest.DataErrReader(bytes.NewReader(s.frame))
+					base = bytes.NewReader(s.frame)
+					r = eofReader{base}
 				case "err-after":
 					cut := t.IntN(len(s.frame) + 1)
 					avail = s.frame[:cut]

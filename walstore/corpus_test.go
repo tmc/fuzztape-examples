@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -161,21 +162,23 @@ func TestRepro(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ftOut, err := exec.Command(goTool, "list", "-m", "-f", "{{.Version}} {{.Dir}}", "github.com/tmc/fuzztape").Output()
+	ftOut, err := exec.Command(goTool, "list", "-m", "-f", "{{.Dir}}", "github.com/tmc/fuzztape").Output()
 	if err != nil {
 		t.Fatalf("locate fuzztape module: %v", err)
 	}
-	ftVersion, ftDir, _ := strings.Cut(strings.TrimSpace(string(ftOut)), " ")
+	// A workspace module has no version. Both requirements are local
+	// replacements, so use a placeholder version for each.
+	ftDir := strings.TrimSpace(string(ftOut))
 
 	dir := t.TempDir()
 	goMod := "module repro\n\ngo 1.26\n\n" +
 		"require (\n" +
 		"\tgithub.com/tmc/fuzztape-examples v0.0.0\n" +
-		"\tgithub.com/tmc/fuzztape " + ftVersion + "\n" +
+		"\tgithub.com/tmc/fuzztape v0.0.0\n" +
 		")\n\n" +
 		"replace (\n" +
-		"\tgithub.com/tmc/fuzztape-examples => " + modRoot + "\n" +
-		"\tgithub.com/tmc/fuzztape => " + ftDir + "\n" +
+		"\tgithub.com/tmc/fuzztape-examples => " + strconv.Quote(modRoot) + "\n" +
+		"\tgithub.com/tmc/fuzztape => " + strconv.Quote(ftDir) + "\n" +
 		")\n"
 	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte(goMod), 0o644); err != nil {
 		t.Fatal(err)
