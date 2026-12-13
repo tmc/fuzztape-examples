@@ -3,10 +3,22 @@ title: Experimental Packages (fuzztape-exp)
 description: Overview of the 22 experimental tools, oracles, and system drivers in github.com/tmc/fuzztape-exp.
 ---
 
-`fuzztape-exp` (`github.com/tmc/fuzztape-exp`) is the experimental companion repository for `fuzztape`—modeled on `golang.org/x/exp`. Packages live here while their APIs settle; packages that prove broadly useful graduate into core `fuzztape`.
+The `fuzztape-exp` repository (`github.com/tmc/fuzztape-exp`) is the experimental
+companion repository for Fuzztape. Packages live there while their APIs
+settle. Read the package's own `go.mod` before importing it. The root tools
+and the larger drivers are separate modules.
 
 > [!NOTE]
 > `fuzztape-exp` carries no compatibility promise. APIs may change or move between commits. Core `fuzztape` stays zero-dependency; `fuzztape-exp` isolates heavier drivers in nested Go modules.
+
+## Start with a question
+
+| If the test needs to… | Read |
+| --- | --- |
+| Prove its oracle can fail | [Oracles and core tools](oracles-and-tools.md) |
+| Drive a workflow, controller, authorization engine or CLI | [Application drivers](app-and-cloud-drivers.md) |
+| Drive a browser, terminal, macOS app, Linux network or GPU API | [UI, network and GPU drivers](ui-net-and-gpu-drivers.md) |
+| Combine a browser with the example server | [Checkout example](../../fullstackshop/README.md) |
 
 ## Repository layout
 
@@ -65,3 +77,21 @@ Every `*test` driver in `fuzztape-exp` follows four rules so shrunk failures loo
 
 > [!NOTE]
 > `flaky` and `linearize` in `fuzztape-exp` complement core `fuzztape v0.6.0`'s `Machine.Shrink`/confirmation replays and `linear`/`sched.Explore` (DPOR) packages.
+
+## Verify the lightweight packages
+
+From a `fuzztape-exp` checkout whose `go.work` points at the candidate,
+run focused tests before choosing an API.
+
+```sh
+go test -count=1 ./mutant ./schedule ./ltl
+(cd cudatest && GOWORK=off go test -count=1 .)
+(cd machinegen && go test -count=1 -run '^TestGenerateRealStdlibTypes$' .)
+```
+
+This docs pass verified `mutant.TestCatchDeterministic`,
+`schedule.TestDrawSlice`, `ltl.TestMonitor`,
+`cudatest.TestMockBackendDeviceAndContexts` and the three standard-library
+types in `machinegen.TestGenerateRealStdlibTypes`. Those checks establish the
+named paths only. The browser, Linux, cloud and GPU integrations require their
+own hosts or services.

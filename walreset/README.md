@@ -1,11 +1,25 @@
 ---
-title: walreset — WAL-Reset Race
-description: "Yield-instrumented model of the SQLite WAL-reset race checked with fuzztape/sched under testing/synctest."
+title: Catch a stale checkpoint
+description: "A checkpoint may only credit frames from the log generation it copied."
 ---
 
-`walreset` is a small model of the WAL-reset bug in SQLite. The model is
-yield-instrumented and checked with fuzztape's `sched` package (fuzztape
-v0.4.0). It is not SQLite code, and it does not drive SQLite.
+A checkpoint may only credit frames from the log generation it copied. The `walreset` test uses `sched.StepOp`.
+
+## Run the test
+
+From the [examples root](../docs/quickstart.md#use-the-examples-checkout), run the following command.
+
+```sh
+go test -count=1 -v ./walreset -run '^TestWALResetSeeds$'
+```
+
+Output excerpt from Go 1.26.3 on macOS arm64.
+
+```text
+--- PASS: TestWALResetSeeds (0.00s)
+```
+
+Compare the generation before and after a yield. The same frame offset can refer to different data after a reset.
 
 ## The bug being modeled
 
@@ -133,91 +147,4 @@ to the same page. Checkpoint C2 snapshots both frames, then copies them
 It must neither lower `backfill` to 1 nor write the older value back to
 page 0. The planted bug is not on this path, and both models pass.
 
-## Canary: organic discovery and shrinking
-
-`TestWALResetCanary` runs the buggy model under `Machine.Run` in a
-child process, with `-fuzztape.seed=1` and `cmd.Dir = t.TempDir()`. The
-shrunk input Run saves there must be the only file the child writes.
-The parent decodes it with `Machine.Exec` inside a `synctest` bubble.
-It checks the exact op sequence, a `Check`-phase failure, and the store
-as it was when the invariant broke. No log text is matched.
-
-It shrinks to 9 ops (126 bytes):
-
-```text
-checkpoint write(0) checkpoint step write(1) step step step step
-
-WAL-index claims 1 backfilled frames in generation 2, but DB pages [1 0 0 0]
-!= expected [1 2 0 0] (wal=[{1 2}]) after schedule [checkpoint write write yield yield]
-```
-
-The schedule shows SQLite's steps 2 to 4:
-
-- One checkpoint snapshots generation 1 and parks.
-- Both writes see a fully backfilled WAL and park.
-- The page-1 write resets the WAL to generation 2 and appends `{1 2}`.
-- The checkpoint resumes and sets `backfill` to 1.
-
-Page 1 of `db` is still 0. The second checkpoint and the page-0 write
-play no part in the bug, and the shrinker could not remove them.
-
-<Accordion title="Historical v0.3.0 notes">
-
-Measured with `-fuzztape.seed=1`:
-
-| | bytes | ops |
-| --- | --- | --- |
-| first failing case | 458 | 9 |
-| shrunk by v0.3.0 | 126 | 9 |
-| smallest known that fails in `Check` | 11 | 6 |
-| `reset-race`, which fails in cleanup | 5 | 3 |
-
-Over seeds 1 to 10, the shrunk sequences run from 6 to 15 ops (median
-9.5).
-
-Since v0.3.0, shrinking keeps the failure's identity, phase included.
-The 6-op `Check` witness is `write(0) checkpoint step step step step`.
-The organic failure occurs in `Check`, so shrinking can never reach the
-3-op `reset-race`, which fails during the cleanup drain. Within `Check`,
-two shrinker limits stop it short of 6 ops:
-
-- deleting an earlier spawn shifts the index of every later `step`;
-- the shrinker never replaces `IntN`'s 9-byte form with the equivalent
-  1-byte one.
-
-A budget-free shrinker with that replacement pass, written to measure
-this, reached 14 bytes. It stayed at 9 ops, even when it could delete
-runs of up to four ops.
-
-Lowering `MaxOps` from 32 to 10 was measured and not adopted. Seed 1
-did not change. Over seeds 1 to 10 the range narrowed to 6–10 ops
-(median 9), but only because the cap truncates the random cases. It
-would also cut `same-generation-overlap`, a 12-op seed, short, and limit
-what the fixed model's random cases explore.
-
-</Accordion>
-
-## Run
-
-From the module root (`fuzztape v0.4.0`):
-
-```sh
-go test -race -count=1 ./walreset
-go test -count=5 ./walreset -run '^TestWALReset(Seeds|Canary)$' -v
-go test ./walreset -run '^$' -fuzz '^FuzzWALReset$' -fuzztime=5s -parallel=1
-```
-
-On `fuzztape v0.4.0`, `TestWALResetCanary` uses `internal/canarytest`
-(`Discover`, `HasShape`, and dual-`Exec` verifying the fixed model passes)
-and `TestWALResetStats` uses `stats.Report.Check`:
-
-```text
-machine_test.go:319: shrunk to 126 bytes, 9 ops: ["checkpoint" "write(0)" "checkpoint" "step" "write(1)" "step" "step" "step" "step"]
-```
-
-`TestFixedWALResetPasses` replays the seeds and runs 300 random cases
-against the fixed model. `TestWALResetStats` uses `stats.Report.Check` to fail
-if any op never applied. `TestWALResetCorpusAudit` runs `corpus.Audit`
-on `testdata/fuzz/FuzzWALReset`. The yield points model where SQLite's
-threads can interleave. They do not substitute for `-race`, and the
-model's correctness says nothing about SQLite's.
+[Next, publish snapshots in order](../cachedstore/README.md)

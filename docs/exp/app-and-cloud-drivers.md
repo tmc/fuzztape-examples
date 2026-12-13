@@ -3,6 +3,10 @@ title: Application, Protocol & Cloud Drivers
 description: Nested-module fuzztape-exp drivers for Temporal workflows, OpenFGA/ReBAC, Kubernetes controllers, etcd Raft + TLA+, Go CLIs, and Machine scaffolding.
 ---
 
+Each driver is a separate Go module. Run commands from that driver's
+directory with `GOWORK=off` when you want to verify its declared module
+dependencies instead of a local workspace.
+
 Each driver below lives in its own nested Go module under `github.com/tmc/fuzztape-exp/<driver>` so its dependencies stay isolated.
 
 ## The schedule-then-run pattern
@@ -74,3 +78,25 @@ res, err := machinegen.Generate(machinegen.Config{
 ```
 
 Each supported exported method becomes one `fuzztape.Op` with type-driven argument draws, a state struct holding the value under test (plus returned pointer handles), and `TODO` hooks for your reference model and `Check` invariants.
+
+## Run a local proof
+
+The `machinegen` package has a host-only proof that generates, compiles and runs machines
+for `container/list.List`, `sync.Map` and `strings.Builder`.
+
+```sh
+(cd machinegen && go test -count=1 -run '^TestGenerateRealStdlibTypes$' .)
+```
+
+Verified output on Go 1.26.3 and macOS arm64:
+
+```text
+--- PASS: TestGenerateRealStdlibTypes (1.38s)
+    --- PASS: TestGenerateRealStdlibTypes/container/list.List (0.41s)
+    --- PASS: TestGenerateRealStdlibTypes/sync.Map (0.50s)
+    --- PASS: TestGenerateRealStdlibTypes/strings.Builder (0.47s)
+```
+
+The Temporal, Kubernetes, OpenFGA
+and Raft drivers need their own dependency and service fixtures. Run the
+package tests in the exact driver module you plan to use.

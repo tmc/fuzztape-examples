@@ -1,124 +1,64 @@
 ---
-title: "Stateful fuzzing in plain go test"
-description: "Drive your Go system with random operation sequences, shrink failures to small reproducers, and share one corpus between go test and go test -fuzz."
+title: Stateful fuzzing in Go
+description: Shrink a cache failure to three operations and replay the same input in a Go test and a fuzz target.
 ---
 
 ![Fuzztape](docs/assets/brand/signature-cobalt.svg)
 
-0 deps · Go 1.26+ · v0.6.0 · [GitHub](https://github.com/tmc/fuzztape) · [pkg.go.dev](https://pkg.go.dev/github.com/tmc/fuzztape) · [Agent Guide](docs/cheat-sheet.md)
+Fuzztape turns bytes into calls on your Go code. You define the operations and
+a rule that should hold after each one. When the rule breaks, `go test` shrinks
+the sequence and saves it for the next run.
 
-**[Replay & JSON Verdicts](docs/replay.md)** — Shrink a saved failure with `Machine.Shrink`, replay its verified `ft1_` token against a fix, and read the `-fuzztape.report` JSONL verdict.
+**[Write your first test](docs/quickstart.md)** · [Field guide](docs/field-guide/01-four-op-bug.md) · [Examples](#examples) · [API reference](docs/api-reference.md) · [Agent cheat sheet](docs/cheat-sheet.md)
 
-Suppose a TTL cache schedules each key's expiration on a future tick, and forgets to cancel the old timer when a key is overwritten:
+## Why did the cache lose a fresh entry?
 
-```go
-// state holds the cache under test alongside a tiny reference model.
-type state struct {
-	now      int              // logical clock, advanced by tick
-	live     map[string]int   // cache under test: key -> expiry tick
-	want     map[string]int   // reference model: key -> latest expiry tick
-	expireAt map[int][]string // timing wheel: tick -> keys scheduled to expire
-}
-
-// A Machine turns a flat []byte input ("choice tape") into a sequence of
-// typed operations, shrinking any failing sequence automatically.
-var cacheMachine = fuzztape.Machine[*state]{
-	Name: "FuzzCache", // shares testdata/fuzz/FuzzCache/ between Test and Fuzz
-
-	// Init creates a fresh system and reference model for each fuzz case.
-	Init: func(*fuzztape.T) *state {
-		return &state{
-			live:     map[string]int{},
-			want:     map[string]int{},
-			expireAt: map[int][]string{},
-		}
-	},
-
-	// Ops are selected and parameterized from t.Tape until the tape runs out.
-	Ops: []fuzztape.Op[*state]{
-		{Name: "put", Apply: func(t *fuzztape.T, s *state) {
-			// Draw a small key space and short TTL so collisions happen quickly.
-			key := fuzztape.Pick(t.Tape, []string{"a", "b"})
-			ttl := fuzztape.IntRange(1, 4)(t.Tape)
-			exp := s.now + ttl
-
-			s.live[key] = exp // update cache under test
-			s.want[key] = exp // record expected expiry in reference model
-			// BUG: overwriting a key leaves its earlier timer entry queued.
-			s.expireAt[exp] = append(s.expireAt[exp], key)
-		}},
-		{Name: "tick", Apply: func(_ *fuzztape.T, s *state) {
-			// Advance the clock and evict every key scheduled for this tick.
-			s.now++
-			for _, key := range s.expireAt[s.now] {
-				delete(s.live, key)
-			}
-		}},
-	},
-
-	// Check runs after every op: any key whose latest expiry is in the future
-	// must still be present in the cache with that expiry.
-	Check: func(t *fuzztape.T, s *state) {
-		for key, exp := range s.want {
-			if exp > s.now && s.live[key] != exp {
-				t.Fatalf("key %q evicted early at t=%d", key, s.now)
-			}
-		}
-	},
-}
-
-// FuzzCache uses Go's coverage-guided fuzzer; TestCache replays saved seeds
-// from testdata/fuzz/FuzzCache/ and runs 500 fresh cases under plain `go test`.
-func FuzzCache(f *testing.F) { cacheMachine.Fuzz(f) }
-func TestCache(t *testing.T) { cacheMachine.Run(t, 500) }
-```
-
-The [quickstart](docs/quickstart.md) reproduces the bug with seed 1.
-Here is the sequence that matters, with the logical clock shown explicitly.
-
-| Time | Operation | What happens |
-| --- | --- | --- |
-| 0 | `put("a", 1)` | Queue an expiration at tick 1. |
-| 0 | `put("a", 2)` | Move the deadline to tick 2. |
-| 1 | `tick()` | The old timer deletes the new entry a tick early. |
-
-The fix is to check the current deadline before deleting the entry.
-
-**[Follow the 5-minute Quickstart →](docs/quickstart.md)**
-
-## Run the examples
-
-From the root of this checkout, run the saved regression first, then the Go suite.
+Run this from the [examples checkout](docs/quickstart.md#use-the-examples-checkout).
+The test checks both a deliberately faulty cache and its repair.
 
 ```sh
-go test -count=1 -v ./ttlcache -run '^TestCacheRefreshReplay$'
-go test -race ./...
+go test -count=1 -v ./ttlcache -run '^TestShrinkRefresh$'
 ```
 
-<CardGroup cols={3}>
-<Card title="1. framedstream" href="framedstream/README.md">
-Typed `Gen` draws and partial I/O fault injection verifying exact byte conservation on retry.
-</Card>
-<Card title="2. transferledger" href="transferledger/README.md">
-Differential models with `model.Pair`, preconditions (`When` vs. `OpOver` vs. `T.Rejectf`), and conservation invariants.
-</Card>
-<Card title="3. walstore" href="walstore/README.md">
-Crash-recovery WAL with a prefix oracle, TLA+ spec checking, allocation budgets, `repro` regression generation, and the `introduce -> reproduce -> fix` git history.
-</Card>
-</CardGroup>
+```text
+94 → 26 bytes: put("a", "", 1), put("a", "", 2), advance(1)
+```
 
-## More examples
+| At tick | Call | Deadline for a | What the faulty cache does |
+| --- | --- | --- | --- |
+| 0 | `put("a", "", 1)` | 1 | Queues a timer. |
+| 0 | `put("a", "", 2)` | 2 | Queues another timer. |
+| 1 | `advance(1)` | 2 | Fires the first timer and deletes the new entry. |
 
-- **[httpapi](httpapi/README.md)** — Bearer-authenticated HTTP notes service driven over `httptest.Server`, with a canary for a missing `DELETE` ownership check.
-- **[leasepool](leasepool/README.md)** — Sequential resource pool checked for leaks with `budget.Ledger`.
-- **[ttlcache](ttlcache/README.md)** — Logical-clock TTL cache with a stale-expiry canary.
-- **[boundedrecord](boundedrecord/README.md)** — Length-prefixed record decoder bounded with `budget.Alloc`.
-- **[workqueue](workqueue/README.md)**, **[walreset](walreset/README.md)**, **[cachedstore](cachedstore/README.md)** — Concurrency harnesses using `sched` and `linear`.
+The test **passes** when only the faulty cache loses the key.
+[Replay the three calls](docs/replay.md) or [write a smaller cache from scratch](docs/quickstart.md).
 
-## Where to go next
+## One machine, two entry points
 
-- **[Quickstart](docs/quickstart.md)** — Run, fix, and upgrade the TTL cache hero to `model.Pair` + `OpOver`.
-- **[Field Guide](docs/field-guide/01-four-op-bug.md)** — Sequence bugs, non-tautological models, negative-control canaries, concurrency (`sched`/`linear`), and C/Swift harnesses.
-- **[API Reference](docs/api-reference.md)** — Package-by-package catalog of `fuzztape v0.6.0`.
-- **[API Cheat Sheet & Agent Guide](docs/cheat-sheet.md)** — Exact `v0.6.0` signatures, copyable `model.Pair` + `OpOver` skeleton, and Wrong-vs-Right traps.
-- **[Compare & FAQ](docs/compare.md)** — Zero lock-in (`repro.WriteFile`) and architectural comparison with `go test -fuzz`, `rapid`, and `hegel-go`.
+The quickstart names its machine `FuzzCache`. Both functions read saved
+inputs from `testdata/fuzz/FuzzCache/`.
+
+```go
+func TestCache(t *testing.T) { cacheMachine.Run(t, 500) }
+func FuzzCache(f *testing.F) { cacheMachine.Fuzz(f) }
+```
+
+Run `TestCache` for a bounded search. Run `FuzzCache` with `go test -fuzz`
+to let Go use coverage to choose new inputs. [Compare testing tools](docs/compare.md).
+
+## Examples
+
+| What can go wrong? | Start here |
+| --- | --- |
+| A retry sends bytes twice | [Partial writes](framedstream/README.md) · [Network faults](netframe/README.md) |
+| A transfer creates money | [Ledger](transferledger/README.md) · [Checkout](fullstackshop/README.md) |
+| A crash loses durable data | [Write-ahead log](walstore/README.md) |
+| Old state survives a change | [Cache](ttlcache/README.md) · [HTTP notes](httpapi/README.md) |
+| A request consumes too much | [Allocation bounds](boundedrecord/README.md) · [Resource leaks](leasepool/README.md) |
+| Two callers disagree | [Queue](workqueue/README.md) · [Log reset](walreset/README.md) · [Snapshot cache](cachedstore/README.md) |
+| A branch lives outside Go | [C and native coverage](docs/fuzzing-c-libraries.md) |
+| A test needs a driver | [Experimental packages](docs/exp/README.md) |
+
+## Contributing
+
+See the [writing guide](docs/style.md) and [Fuzztape source](https://github.com/tmc/fuzztape).

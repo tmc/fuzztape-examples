@@ -1,7 +1,25 @@
 ---
-title: boundedrecord — Alloc Bounds
-description: "Length-prefixed record decoder checked for framing correctness and bounded allocations with fuzztape/budget.Alloc."
+title: Bound decoder allocations
+description: "Reject an oversized length before allocating its payload."
 ---
+
+Reject an oversized length before allocating its payload. The `boundedrecord` test uses `budget.Alloc`.
+
+## Run the test
+
+From the [examples root](../docs/quickstart.md#use-the-examples-checkout), run the following command.
+
+```sh
+go test -count=1 -v ./boundedrecord -run '^TestRecordAllocationCanary$'
+```
+
+Output excerpt from Go 1.26.3 on macOS arm64.
+
+```text
+--- PASS: TestRecordAllocationCanary (0.02s)
+```
+
+Two decoders return the same error. Only the faulty one pays for a payload it will never read.
 
 ## Contract
 
@@ -106,32 +124,6 @@ decoder must pass the same input.
   The parent requires that this saved seed is the only file written, then
   executes it.
 
-<Accordion title="Historical v0.3.0 notes">
-
-With `-fuzztape.seed=1`, the first random case (353 bytes, 19 ops)
-allocates 207448 bytes against a 22032-byte ceiling. It shrinks to 46
-bytes:
-
-```text
-shrunk to 46 bytes: ["build(0, 0x00, 0x00)" "mutate(16128)" "decode(bytes)" "build(0, 0x00, 0x00)" "build(0, 0x00, 0x00)"]: budget: 46-byte input allocated 17912 bytes, over the 17120-byte ceiling (16/byte + 16384)
-```
-
-Under `-race` the same input allocates 18152 bytes. The byte counts in
-this README were measured with go1.27.0 on darwin/arm64 and shift with
-the toolchain; the tests assert only the comparisons. Two things in this
-output come from the shrinker, not from the example:
-
-- The trailing `build` ops remain because fuzztape v0.3.0 removes ops
-  before it lowers byte values. Those bytes became zero-length builds
-  only after op removal had finished. The first 40 bytes alone still
-  fail.
-- `mutate(16128)` is the smallest length value bisection reached that
-  still breaks the budget. Halving its high byte gives 7936, whose
-  8192-byte buffer fits under the ceiling. The margin is about 800 bytes
-  (about 1000 under `-race`).
-
-</Accordion>
-
 ## Limits of budget.Alloc
 
 `budget.Alloc` measures the process's cumulative allocation once, at the
@@ -156,18 +148,4 @@ The counter is process-wide, so none of these tests run in parallel, and
 allocations from adding noise to `budget.Alloc` measurements. `Read` on a
 blocking reader still needs its caller to arrange a deadline.
 
-## Run
-
-From the module root (`fuzztape v0.6.0`):
-
-```sh
-go test -race -count=1 ./boundedrecord
-go test -count=1 ./boundedrecord -run '^TestRecordAllocationCanary$' -v
-go test ./boundedrecord -run '^$' -fuzz '^FuzzRecord$' -fuzztime=5s -parallel=1
-```
-
-Measured output on `fuzztape v0.6.0`:
-
-```text
-canary_test.go:124: shrunk to 15 bytes: ["build(0, 0x00, 0x00)" "mutate(24577)" "decode(bytes)"]: budget: 15-byte input allocated 28248 bytes, over the 25536-byte ceiling (64/byte + 24576)
-```
+[Next, check HTTP responses and state](../httpapi/README.md)

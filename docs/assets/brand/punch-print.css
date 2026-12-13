@@ -8,6 +8,12 @@
   --ft-cobalt: #1845EB;
   --ft-periwinkle: #8AA7FF;
   --ft-vermilion: #C03818;
+  --bg: var(--ft-paper);
+  --text-1: var(--ft-carbon);
+  --accent: var(--ft-cobalt);
+  --accent-hover: #1238C4;
+  --accent-soft: rgba(24, 69, 235, 0.09);
+  --accent-line: rgba(24, 69, 235, 0.35);
 }
 
 @media (prefers-color-scheme: light) {
@@ -23,6 +29,12 @@
 }
 
 @media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --accent: var(--ft-periwinkle);
+    --accent-hover: #A9BCFF;
+    --accent-soft: rgba(138, 167, 255, 0.14);
+    --accent-line: rgba(138, 167, 255, 0.45);
+  }
   a {
     color: var(--ft-periwinkle);
   }
@@ -40,13 +52,19 @@ html[data-theme="light"] .ft-brand-light { display: inline-block; }
 
 html[data-theme="dark"] .ft-brand-light { display: none; }
 html[data-theme="dark"] .ft-brand-dark { display: inline-block; }
+html[data-theme="dark"] {
+  --accent: var(--ft-periwinkle);
+  --accent-hover: #A9BCFF;
+  --accent-soft: rgba(138, 167, 255, 0.14);
+  --accent-line: rgba(138, 167, 255, 0.45);
+}
 
 blockquote, .callout-warning, [data-callout="warning"] {
   border-left-color: var(--ft-vermilion);
 }
 
 img[src*="signature-"] {
-  max-width: 240px;
+  max-width: min(366px, 82vw);
   height: auto;
 }
 

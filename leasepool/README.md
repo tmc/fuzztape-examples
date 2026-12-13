@@ -1,7 +1,25 @@
 ---
-title: leasepool — Resource Leaks
-description: "Sequential resource lease pool tested for leak freedom with fuzztape/budget.Ledger and lifecycle hooks."
+title: Release a failed lease
+description: "A resource acquired before initialization must be returned if initialization fails."
 ---
+
+A resource acquired before initialization must be returned if initialization fails. The `leasepool` test uses `budget.Ledger`.
+
+## Run the test
+
+From the [examples root](../docs/quickstart.md#use-the-examples-checkout), run the following command.
+
+```sh
+go test -count=1 -v ./leasepool -run '^TestLeasePoolCanary$'
+```
+
+Output excerpt from Go 1.26.3 on macOS arm64.
+
+```text
+--- PASS: TestLeasePoolCanary (0.01s)
+```
+
+The pool can look empty while the ledger still counts an acquisition. Check both after cleanup.
 
 ## Contract
 
@@ -80,36 +98,10 @@ outstanding once in the ledger. The fixed pool must pass the same input.
   The parent requires that this saved seed is the only file written, then
   executes it and requires the ops `fail_init`, `open`.
 
-With `-fuzztape.seed=1`, the first random case (353 bytes, 27 ops) leaks
-`resource/0` twice. It shrinks to 10 bytes:
-
-```text
-shrunk to 10 bytes: ["fail_init" "open"]: budget: resources outstanding at end of sequence: resource/0 x1
-```
-
-The committed `init-error` seed is the same sequence in 2 bytes. The
-shrunk input is longer because the first op selector reads a whole
-`uint64`, and value bisection lowers bytes but does not shorten that
-read.
-
-## Run
-
-From the module root (`fuzztape v0.4.0`):
-
-```sh
-go test -race -count=1 ./leasepool
-go test -count=1 ./leasepool -run '^TestLeasePoolCanary$' -v
-go test -count=1 ./leasepool -run '^$' -fuzz '^FuzzLeasePool$' -fuzztime=5s -parallel=1
-```
-
-Measured output on `fuzztape v0.4.0`:
-
-```text
-canary_test.go:96: shrunk to 10 bytes: ["fail_init" "open"]: budget: resources outstanding at end of sequence: resource/0 x1
-```
-
 ## Limits
 
 This tests sequential ownership of a fixed set of in-memory identities.
 It does not test concurrent use, real connection cleanup, throughput, or
 faults other than one failed acquire and one failed initialize at a time.
+
+[Next, bound decoder allocations](../boundedrecord/README.md)

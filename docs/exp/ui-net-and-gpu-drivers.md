@@ -68,3 +68,24 @@ link := &netemtest.Link{Dev: "lo", Seed: 1}
 
 - `BuildTool` compiles `libnvbit_bb_cov.so` into a caller-supplied output directory (skipping cleanly when `NVBIT_PATH` or `nvcc` is absent).
 - Parsed `CoverageMap` values expose a deterministic `Digest`, hit-bucketed counters (`Counters`, `FoldCounters` into `DefaultExtCovSlots = 4096`), and fail-closed liveness checks for steering GPU fuzzers.
+
+## Run without special hardware
+
+The CUDA mock is the host-only starting point.
+
+```sh
+(cd cudatest && GOWORK=off go test -count=1 .)
+```
+
+Verified output for the focused device and context test on Go 1.26.3 and
+macOS arm64:
+
+```text
+--- PASS: TestMockBackendDeviceAndContexts (0.00s)
+ok  github.com/tmc/fuzztape-exp/cudatest
+```
+
+That test needs no GPU. This docs pass did not run the Linux network
+namespace, Accessibility, browser, PTY or NVBit integrations. Those results
+remain host-specific until their own module tests execute on the required
+platform.

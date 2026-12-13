@@ -3,7 +3,8 @@ title: Oracles, Linting & Core Tools
 description: Pure-Go root packages in fuzztape-exp for anti-vacuity, temporal properties, linearizability, flakiness, and synctest networking.
 ---
 
-These 10 packages live in the root `github.com/tmc/fuzztape-exp` module and depend only on the Go standard library and `github.com/tmc/fuzztape`.
+These packages live in the root `github.com/tmc/fuzztape-exp` module.
+Check that module's current dependency list before adopting one.
 
 ## `mutant` — anti-vacuity mutation checks
 
@@ -99,3 +100,21 @@ fault := pipenet.DrawFault(t.Tape, 256, 32, 5*time.Second)
 ## `shims/hegel` — drop-in `hegel-go` compatibility shim
 
 Swap `hegel.dev/go/hegel` for `github.com/tmc/fuzztape-exp/shims/hegel` to run existing `hegel-go` (`v0.10.x`) property and stateful tests on `fuzztape`'s pure-Go engine with choice-level shrinking, corpus persistence, and zero native FFI. For new Go tests, prefer `github.com/tmc/fuzztape` directly.
+
+## Run focused checks
+
+```sh
+go test -count=1 ./mutant ./schedule ./ltl
+```
+
+Verified output on Go 1.26.3 and macOS arm64:
+
+```text
+ok  github.com/tmc/fuzztape-exp/mutant
+ok  github.com/tmc/fuzztape-exp/schedule
+ok  github.com/tmc/fuzztape-exp/ltl
+```
+
+The package tests are the executable contract. The snippets on this page show
+shape and intent. Confirm signatures against the checkout you import because
+experimental APIs can move between commits.

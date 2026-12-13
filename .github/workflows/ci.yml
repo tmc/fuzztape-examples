@@ -12,6 +12,8 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up Go
         uses: actions/setup-go@v5
@@ -27,6 +29,12 @@ jobs:
         run: |
           go vet ./...
           go test -race -short -v ./...
+
+      - name: Check documentation
+        run: |
+          go run github.com/tmc/md2html/cmd/mdvet@v0.1.3-0.20261208070003-7aef4b615d52 .
+          scripts/style-gates.sh -since origin/main -width 112 -tabwidth 4 \
+            -forbid docs/style-forbid.txt .
 
       - name: Run ccoverexample deterministic tests
         run: ./scripts/test-local.sh

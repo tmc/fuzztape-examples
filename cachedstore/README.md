@@ -1,11 +1,25 @@
 ---
-title: cachedstore — Snapshot Cache
-description: "Concurrent snapshot cache over walstore.Store checked for linearizability with fuzztape/sched and fuzztape/linear."
+title: Publish snapshots in order
+description: "A read after both writers finish must include both updates."
 ---
 
-`cachedstore` is a concurrent front end over [`walstore.Store`](../walstore/README.md),
-checked for linearizability with fuzztape's `sched` and `linear` packages
-(fuzztape v0.4.0).
+A read after both writers finish must include both updates. The `cachedstore` test uses `linear.Assert`.
+
+## Run the test
+
+From the [examples root](../docs/quickstart.md#use-the-examples-checkout), run the following command.
+
+```sh
+go test -count=1 -v ./cachedstore -run '^TestCachedStoreStalePublish$'
+```
+
+Output excerpt from Go 1.26.3 on macOS arm64.
+
+```text
+--- PASS: TestCachedStoreStalePublish (0.00s)
+```
+
+Atomic publication protects a pointer. The order in which writers publish determines whether readers see the latest state.
 
 ## Contract
 
@@ -101,69 +115,6 @@ order, then, the put comes first. Nothing deletes `b`, so the get must
 return `("x", true)`. It found `b` absent because put(a) took its
 snapshot before put(b) committed, and published it after put(b) did.
 
-## Canary: organic discovery and shrinking
-
-`TestCachedStoreCanary` runs the racy store under `Machine.Run` in a
-child process, with `-fuzztape.seed=1` and `cmd.Dir = t.TempDir()`. The
-shrunk input Run saves there must be the only file the child writes.
-The parent decodes it with `Machine.Exec` inside a `synctest` bubble.
-It checks the exact op sequence, a `Cleanup`-phase failure,
-`linear.Check` reporting false, and the exact history. No log text is
-matched.
-
-It shrinks to 13 ops (245 bytes):
-
-```text
-put(a, "") step step delete(d) step step step put(c, "") step step step step get(c)
-
-[0, 1) put({Kind:1 Key:0 Value:}) = {Value: OK:false}
-[2, 5) delete({Kind:2 Key:3 Value:}) = {Value: OK:false}
-[3, 4) put({Kind:1 Key:2 Value:}) = {Value: OK:false}
-[6, 7) get({Kind:0 Key:2 Value:}) = {Value: OK:false}
-```
-
-This is the same bug in a different shape. delete(d) snapshotted the
-store before put(c, "") committed, and published that snapshot after
-put(c) returned. put(c) finished at time 4, and get(c) began at 6, so
-the get must return `("", true)`. It returned `("", false)`. Only the
-presence flag tells the two apart, which is why `result` carries one.
-The leading `put(a, "")` plays no part in the bug, and the shrinker
-could not remove it.
-
-<Accordion title="Historical v0.3.0 notes">
-
-Measured with `-fuzztape.seed=1`:
-
-| | first failing case | shrunk |
-| --- | --- | --- |
-| v0.2.0 | 17 ops | 245 bytes, 13 ops |
-| v0.3.0 | 319 bytes, 17 ops | 245 bytes, 13 ops |
-| smallest known | | 17 bytes, 6 ops (`stale-publish`) |
-
-v0.3.0's shrinking changes left seed 1's result unchanged. Over seeds
-1 to 10, v0.3.0 shrinks the race to between 5 and 15 ops (median 10.5).
-
-The limits are in fuzztape's shrinker, not in this harness:
-
-- **Op count.** Each `step` indexes the parked goroutines. Deleting an
-  earlier spawn shifts every later index, so the schedule changes and
-  the failure disappears. A budget-free shrinker, written to measure
-  this, removed one op from the 13, even when it could delete runs of up
-  to four ops.
-- **Bytes.** Random bytes almost always take `IntN`'s 9-byte form. With
-  a pass that replaces those 9 bytes with the equivalent 1-byte
-  selector, the same budget-free shrinker reached 34 bytes. fuzztape's
-  shrinker has no such pass.
-
-Lowering `MaxOps` from 20 to 10 was measured and not adopted. Over
-seeds 1 to 10 the shrunk sequences ran from 6 to 10 ops (median 10).
-Seven of the ten sat exactly at the cap, and seed 1 grew from 245 to
-303 bytes. The cap bounds the result; it does not help the shrinker
-remove anything, and it halves what the fixed store's random cases
-explore.
-
-</Accordion>
-
 ## Not tested
 
 The yield points sit before the mutex and after it. They do not
@@ -171,26 +122,4 @@ substitute for `-race`, because `sched` synchronizes every step. The
 model has four keys and three values. Errors from the WAL are reported
 but never injected. Fault injection lives in `walstore`.
 
-## Run
-
-From the module root (`fuzztape v0.4.0`):
-
-```sh
-go test -race -count=1 ./cachedstore
-go test -count=5 ./cachedstore -run '^TestCachedStore(StalePublish|Canary)$' -v
-go test ./cachedstore -run '^$' -fuzz '^FuzzCachedStore$' -fuzztime=5s -parallel=1
-```
-
-On `fuzztape v0.4.0`, `linear.Op.Done(out)` no longer takes `*History`,
-`TestCachedStoreStats` uses `stats.Report.Check`, and `TestCachedStoreCanary`
-uses `internal/canarytest` (`Discover`, `HasShape`, and dual-`Exec` verifying
-the fixed store passes):
-
-```text
-machine_test.go:424: shrunk to 245 bytes, 13 ops: ["put(a, \"\")" "step" "step" "delete(d)" "step" "step" "step" "put(c, \"\")" "step" "step" "step" "step" "get(c)"]
-```
-
-`TestCachedStore` replays the seed and runs 500 random cases.
-`TestCachedStoreStats` uses `stats.Report.Check` to fail if any op never applied.
-`TestCachedStoreCorpusAudit` runs `corpus.Audit` on
-`testdata/fuzz/FuzzCachedStore`.
+[Next, check a C packet parser](../c-libfuzzer/README.md)

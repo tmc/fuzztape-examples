@@ -1,5 +1,5 @@
 {
-  "name": "fuzztape-examples",
+  "name": "Fuzztape",
   "favicon": "/docs/assets/brand/punch-cobalt.svg",
   "colors": {
     "primary": "#1845EB",
@@ -9,18 +9,16 @@
   "navigation": {
     "groups": [
       {
-        "group": "Start Here",
+        "group": "Start here",
         "pages": [
           "README",
           "docs/quickstart",
           "docs/replay",
-          "docs/compare",
-          "docs/api-reference",
-          "docs/cheat-sheet"
+          "docs/compare"
         ]
       },
       {
-        "group": "Field Guide",
+        "group": "Field guide",
         "pages": [
           "docs/field-guide/01-four-op-bug",
           "docs/field-guide/02-tautological-models",
@@ -29,13 +27,20 @@
         ]
       },
       {
-        "group": "Go Examples",
+        "group": "Reference",
         "pages": [
+          "docs/api-reference",
+          "docs/cheat-sheet"
+        ]
+      },
+      {
+        "group": "Go examples",
+        "pages": [
+          "ttlcache/README",
           "framedstream/README",
           "transferledger/README",
           "walstore/README",
           "leasepool/README",
-          "ttlcache/README",
           "boundedrecord/README",
           "httpapi/README",
           "netframe/README"
@@ -50,7 +55,7 @@
         ]
       },
       {
-        "group": "C & Native Fuzzing",
+        "group": "C and native coverage",
         "pages": [
           "docs/fuzzing-c-libraries",
           "c-libfuzzer/README",
@@ -58,7 +63,7 @@
         ]
       },
       {
-        "group": "Experimental Packages",
+        "group": "Experimental drivers",
         "pages": [
           "docs/exp/README",
           "docs/exp/oracles-and-tools",
@@ -68,7 +73,7 @@
         ]
       },
       {
-        "group": "Research Labs & Evidence",
+        "group": "Research and evidence",
         "pages": [
           "ccoverexample/README",
           "swiftcoverexample/README",
@@ -80,5 +85,6 @@
         ]
       }
     ]
-  }
+  },
+  "theme": "mint"
 }

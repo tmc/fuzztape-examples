@@ -1,12 +1,25 @@
 ---
-title: httpapi — HTTP API Auth & Ownership
-description: "Bearer-authenticated HTTP notes service driven over httptest.Server with fuzztape, checking responses and server state against a reference model."
+title: Check HTTP responses and state
+description: "The notes service must return a response consistent with its stored notes."
 ---
 
-This example uses fuzztape to drive an HTTP notes service ([`Server`](https://github.com/tmc/fuzztape-examples/blob/main/httpapi/httpapi.go))
-over `net/http/httptest.Server`. Each operation sends one real HTTP request from
-`alice`, `bob`, an `anonymous` caller, or `mallory` with a forged bearer token,
-including malformed and empty JSON payloads the server must reject.
+The notes service must return a response consistent with its stored notes. The `httpapi` test uses `Machine.Check`.
+
+## Run the test
+
+From the [examples root](../docs/quickstart.md#use-the-examples-checkout), run the following command.
+
+```sh
+go test -count=1 -v ./httpapi -run '^TestHTTPAPI$'
+```
+
+Output excerpt from Go 1.26.3 on macOS arm64.
+
+```text
+--- PASS: TestHTTPAPI (0.24s)
+```
+
+Check the server snapshot after each response. A correct status alone cannot establish the final state.
 
 ## Endpoints
 
@@ -38,38 +51,9 @@ the in-memory `model` map. After every operation, `Check` calls
 `Server.Snapshot` to verify that the server's store holds the exact set of
 notes, owners, and bodies predicted by the model.
 
-## Planted bug
-
-When `ownerCheck` is disabled on `Server`, `DELETE /notes/{id}` omits the
-`n.Owner != user` check, allowing one authenticated user to delete another
-user's note.
-
-`TestHTTPAPICanary` uses `internal/canarytest` to run `noteMachine(false)` in a
-child process under a fresh `t.TempDir()` with `-fuzztape.seed=1`. `Machine.Run`
-discovers the authorization bypass organically and shrinks it to the minimal
-2-request sequence:
-
-```text
-mutant discovered and shrunk to 29 bytes: ops=["create" "delete"] requests=["POST /notes as bob -> 201" "DELETE /notes/1 as alice -> 204"] failure=DELETE /notes/1 as alice: got 204, want 404
-```
-
-`canarytest.CheckDual` replays the shrunk tape against both `noteMachine(true)`
-(which must pass) and `noteMachine(false)` (which must fail in `PhaseApply` on
-op 1).
-
-## Run
-
-From the repository root (`fuzztape v0.4.0`):
-
-```sh
-go test -race -count=1 ./httpapi
-go test -count=1 ./httpapi -run '^TestHTTPAPICanary$' -v
-go test ./httpapi -run '^$' -fuzz '^FuzzHTTPAPI$' -fuzztime=5s -parallel=1
-```
-
-## Limits
-
 Operations run sequentially against an in-memory `Server` over loopback TCP
 (`httptest.Server`). This example exercises HTTP routing, JSON decoding, bearer
 authentication, and ownership checks; it does not test concurrent HTTP clients,
 TLS, or persistent storage.
+
+[Next, retry a counter request](../netframe/README.md)

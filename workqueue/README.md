@@ -1,14 +1,25 @@
 ---
-title: workqueue — FIFO Queue
-description: "Three-item concurrent FIFO queue checked for linearizability with fuzztape/sched and fuzztape/linear."
+title: Check concurrent FIFO calls
+description: "Two dequeues cannot both claim the only item in a queue."
 ---
 
-`workqueue` checks a three-item concurrent FIFO for linearizability with
-fuzztape's `sched` and `linear` packages (originally written on fuzztape
-v0.3.0, upgraded to v0.4.0). It is the minimal concurrency stepping stone
-in this repository: read `workqueue` first, then [`walreset`](../walreset/README.md)
-(SQLite WAL-reset race under `testing/synctest`), then
-[`cachedstore`](../cachedstore/README.md) (WAL-backed concurrent snapshot cache).
+Two dequeues cannot both claim the only item in a queue. The `workqueue` test uses `linear.Assert`.
+
+## Run the test
+
+From the [examples root](../docs/quickstart.md#use-the-examples-checkout), run the following command.
+
+```sh
+go test -count=1 -v ./workqueue -run '^TestWorkqueueSeeds$'
+```
+
+Output excerpt from Go 1.26.3 on macOS arm64.
+
+```text
+--- PASS: TestWorkqueueSeeds (0.00s)
+```
+
+Check whether any sequential FIFO history explains the replies. A final length of zero alone misses duplicate returns.
 
 ## Contract
 
@@ -138,90 +149,6 @@ and removing it:
 Only one 1 was ever enqueued, and both dequeues returned it. No order
 explains two successful removals of one item.
 
-## Canaries: organic discovery and shrinking
-
-`TestWorkqueueCanary` runs each mutant under `Machine.Run` in a child
-process. The child uses `-fuzztape.seed=1` and runs in a `t.TempDir()`,
-so the shrunk input that Run saves lands there. The parent requires that
-this file is the only one the child wrote. It decodes the file with
-`Machine.Exec` inside a `synctest` bubble and checks the structured
-result: the exact op sequence (`Result.Records` with recorded
-arguments), a `Cleanup`-phase failure, `linear.Check` reporting false,
-and the exact history. No log text is matched.
-
-`mutantLIFO` shrinks to 4 ops (38 bytes):
-
-```text
-enqueue(1) enqueue(0) dequeue enqueue(0)
-
-[0, 1) enqueue({Kind:0 Value:1}) = {Value:0 OK:true}
-[2, 3) enqueue({Kind:0 Value:0}) = {Value:0 OK:true}
-[4, 5) dequeue({Kind:1 Value:0}) = {Value:0 OK:true}
-[6, 7) enqueue({Kind:0 Value:0}) = {Value:0 OK:true}
-```
-
-The spawn-order drain ran the calls one after another. The queue held
-1 then 0, and the dequeue returned the newer 0. The trailing enqueue is
-left over: the shrinker did not remove it.
-
-`mutantSplitDequeue` shrinks to 13 ops (236 bytes):
-
-```text
-enqueue(0) step settle enqueue(2) step step enqueue(5) step step
-dequeue step dequeue settle
-
-[0, 1) enqueue({Kind:0 Value:0}) = {Value:0 OK:true}
-[2, 4) enqueue({Kind:0 Value:2}) = {Value:0 OK:true}
-[3, 6) enqueue({Kind:0 Value:5}) = {Value:0 OK:true}
-[5, 9) dequeue({Kind:1 Value:0}) = {Value:0 OK:true}
-[7, 8) dequeue({Kind:1 Value:0}) = {Value:0 OK:true}
-```
-
-Only one 0 was enqueued, and it was at the head before either dequeue
-began. Both dequeues returned it. In any legal order the second dequeue
-must return 2 or 5.
-
-<Accordion title="Historical v0.3.0 notes">
-
-Measured with `-fuzztape.seed=1`, the same seed the canary pins:
-
-| mutant | v0.3.0 first failing case | v0.2.0 shrunk | v0.3.0 shrunk | smallest known |
-| --- | --- | --- | --- | --- |
-| `mutantLIFO` | 353 bytes, 19 ops | not recorded | 38 bytes, 4 ops | 3 ops |
-| `mutantSplitDequeue` | 363 bytes, 18 ops | 208 bytes, 15 ops | 236 bytes, 13 ops | 6 ops (`duplicate-dequeue`) |
-
-v0.3.0 decodes seed 1's random inputs differently, so its first failing
-case is not the one v0.2.0 shrank. Over seeds 1 to 10, v0.3.0 shrinks
-`mutantSplitDequeue` to between 4 and 13 ops (median 8.5).
-
-Two limits remain, and both are in fuzztape's shrinker rather than this
-harness:
-
-- **Op count.** Each `step` draws an index into the parked goroutines.
-  Deleting an earlier spawn shifts every later index, so deleting one
-  op usually changes the schedule and the failure goes away. fuzztape
-  deletes one op at a time. A budget-free shrinker written to measure
-  this removed only one op from the 13-op input that way. When it could
-  also delete runs of up to four consecutive ops, it reached 6 ops and
-  13 bytes, the size of `duplicate-dequeue`.
-- **Bytes.** A random byte of 4 or more makes `IntN` read 8 more bytes,
-  so almost every decision in a random input takes 9 bytes. The
-  shrinker never tries replacing those 9 bytes with the equivalent
-  1-byte form. The budget-free shrinker, given that pass, took the
-  236-byte input to 28 bytes.
-
-Three harness changes were measured over seeds 1 to 10 and rejected,
-because none improved the results:
-
-- dropping the yields before `mu`;
-- additionally recording a call's start when it is spawned, not when
-  first released (no change for `mutantSplitDequeue`, somewhat worse for
-  `mutantLIFO`);
-- replacing `When` gates with `Reject`, so the op choice stops depending
-  on scheduler state.
-
-</Accordion>
-
 ## Not tested
 
 The controlled schedules exercise only the queue's explicit yield
@@ -232,26 +159,4 @@ exactly once. Run it under `-race`. Nothing here covers other queue
 designs, larger capacities, blocking calls, cancellation, fairness, or
 throughput.
 
-## Run
-
-From the module root (`fuzztape v0.4.0`):
-
-```sh
-go test -race -count=1 ./workqueue
-go test -count=5 ./workqueue -run '^TestWorkqueue(Seeds|Canary)$' -v
-go test ./workqueue -run '^$' -fuzz '^FuzzWorkqueue$' -fuzztime=5s -parallel=1
-```
-
-On `fuzztape v0.4.0`, `linear.Op.Done(out)` no longer takes `*History`,
-`TestWorkqueue` uses `stats.Report.Check`, and `canary_test.go` uses
-`internal/canarytest` (`Discover`, `HasShape`, and dual-`Exec` so every
-shrunk mutant failure is also proven to pass the fixed queue):
-
-```text
-canary_test.go:174: shrunk to 38 bytes, 4 ops: ["enqueue(1)" "enqueue(0)" "dequeue" "enqueue(0)"]
-canary_test.go:174: shrunk to 236 bytes, 13 ops: ["enqueue(0)" "step" "settle" "enqueue(2)" "step" "step" "enqueue(5)" "step" "step" "dequeue" "step" "dequeue" "settle"]
-```
-
-`TestWorkqueue` replays the seeds, runs 300 random cases, and uses
-`stats.Report.Check` to fail if any op never ran. `TestWorkqueueCorpusAudit`
-runs `corpus.Audit` on `testdata/fuzz/FuzzWorkqueue`.
+[Next, catch a stale checkpoint](../walreset/README.md)

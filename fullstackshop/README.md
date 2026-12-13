@@ -1,60 +1,53 @@
 ---
-title: fullstackshop — Browser Specs & Cross-Language Coverage
-description: Full-stack Go + JS + C checkout app with planted deep-UI, backend, and C bugs for browserscript, browsercov, and Bombadil comparison.
+title: Check checkout totals
+description: "A checkout token must create at most one order. A discount must leave a nonnegative total."
 ---
 
-`fullstackshop` is a self-contained checkout application built to exercise **browser specs** (`work/exp-browserscript`), **full-stack coverage-guided search & minimization** (`work/exp-browsercov`), and **cross-language `extcoverage`** across three coverage sources in one app:
+A checkout token must create at most one order. A discount must leave a nonnegative total. The `fullstackshop` test uses `Machine.Run`.
 
-| Layer | File | Coverage Source | Planted Bug (`Options`) |
-| :--- | :--- | :--- | :--- |
-| **Frontend JS** | [app.js](app.js) + [index.html](index.html) | CDP `Profiler.takePreciseCoverage` | `BugDeepUI`: uncaught JS error + `$-5.00` DOM total reachable only via `Add → Shipping(express) → Promo("VIP50") → Review` |
-| **Backend Go** | [shop.go](shop.go) | `go build -cover` (`GOCOVERDIR` snapshots) | `BugBackendDoubleCharge`: duplicate `POST /api/checkout` with same token silently records duplicate orders |
-| **Foreign C** | [c/promo.c](c/promo.c) | `-fsanitize-coverage=trace-pc-guard` (`extcoverage`) | `BugCDiscountOverflow`: `STACK*` promo on subtotal `>= 10000` returns discount exceeding subtotal |
+## Run the test
 
-## Run the Step-1 Go & Canary Tests
-
-With zero external dependencies beyond `github.com/tmc/fuzztape`:
+From the [examples root](../docs/quickstart.md#use-the-examples-checkout) with cgo and a C compiler, run the following command.
 
 ```sh
-go test -race -v ./fullstackshop/...
+go test -count=1 -v ./fullstackshop -run '^TestShopCanaries$'
 ```
 
-`TestShopAPI` passes 200 clean cases; `TestShopCanaries` proves both `BugBackendDoubleCharge` and `BugCDiscountOverflow` fail first and shrink to `<= 3` ops while the clean twin passes.
-
-## Side-by-Side: `browserscript` vs. Bombadil
-
-Both specifications check the exact same invariants against `fullstackshop`: non-negative total in state and DOM (`always`) and checkout confirmation progress (`eventually`).
-
-**`fuzztape-exp/browserscript` ([testdata/shop.txtar](testdata/shop.txtar)):**
+Output excerpt from Go 1.26.3 on macOS arm64.
 
 ```text
-action 3 click
-action 2 input
-action 2 select
-
-always 'window.__shopState && window.__shopState.total_cents >= 0'
-always '!document.getElementById("status").textContent.includes("$-")'
-eventually within 3 'window.__shopState && window.__shopState.step === "confirmed"'
-
-explore -cases 100 -seed 1
+=== RUN   TestShopCanaries/backend-double-charge
+    shop_test.go:132: shrunk 5 bytes: 3 ops
+=== RUN   TestShopCanaries/c-discount-overflow
+    shop_test.go:145: shrunk 4 bytes: 2 ops
+--- PASS: TestShopCanaries (0.15s)
 ```
 
-**Bombadil ([testdata/shop.bombadil.ts](testdata/shop.bombadil.ts)):**
+The two checks observe different boundaries. Count orders on the server and compare the discount with the subtotal.
 
-```ts
-export const nonNegativeTotal = always(now(() => totalCents.current >= 0));
-export const noNegativeDomTotal = always(now(() => !statusText.current.includes("$-")));
-export const reviewConfirms = always(
-  now(() => step.current === "review").implies(
-    eventually(now(() => step.current === "confirmed"))
-  )
-);
-```
+## What each layer checks
 
-## Wiring the `fuzztape-exp` Branches
+| Layer | Signal | Failure planted for the example |
+| --- | --- | --- |
+| Frontend | Browser state and rendered total | Express shipping plus `VIP50` produces a negative display. |
+| Go server | Order count for one checkout token | Retrying checkout records a duplicate order. |
+| C promotion code | Discount compared with subtotal | `STACK25` returns a discount larger than the cart. |
 
-[browserscript_test.go](browserscript_test.go) and [browsercov_test.go](browsercov_test.go) are gated behind `//go:build browserexp` so `go test ./...` stays green on `main` with `fuzztape v0.4.0`. Once `work/exp-browserscript` and `work/exp-browsercov` land their APIs, point a local untracked `go.work` at those worktrees and run:
+The `TestShopCanaries` test currently checks the Go and C defects. The browser files
+are build-tagged integration points for `fuzztape-exp/browsertest` and the
+script runner. They are not part of the default test command.
 
-```sh
-go test -tags=browserexp -v ./fullstackshop/...
-```
+## Browser specifications
+
+The `testdata/shop.txtar` specification requires checkout to reach confirmation within
+three actions. `testdata/shop.bombadil.ts` states the related liveness rule
+as an implication from review to eventual confirmation. These are different
+bounds, so the files should not be treated as output-equivalent controls.
+
+The browser wiring stays behind the `browserexp` build tag while the driver
+APIs settle. The ordinary suite still exercises the complete HTTP server and
+the C promotion function without a browser dependency.
+
+
+
+[Next, refresh a cache entry](../ttlcache/README.md)

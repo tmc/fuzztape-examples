@@ -1,7 +1,25 @@
 ---
-title: framedstream — Partial I/O
-description: "Length-prefixed stream framing tested with fuzztape/faults short-write injection, scripted I/O errors, and typed packet generators."
+title: Retry a partial write
+description: "A writer can report progress and an error together. Account for both."
 ---
+
+A writer can report progress and an error together. Account for both. The `framedstream` test uses `faults.ReadWriter`.
+
+## Run the test
+
+From the [examples root](../docs/quickstart.md#use-the-examples-checkout), run the following command.
+
+```sh
+go test -count=1 -v ./framedstream -run '^TestShortWriteCanary$'
+```
+
+Output excerpt from Go 1.26.3 on macOS arm64.
+
+```text
+--- PASS: TestShortWriteCanary (0.01s)
+```
+
+Even an empty message has a two-byte header. Retrying its first byte corrupts the stream.
 
 This example queues messages with a two-byte big-endian length, flushes them
 through an `io.Writer`, and reads frames through an `io.Reader`. The types are
@@ -102,62 +120,11 @@ shrunk input from the child's log, runs it again with `Machine.Exec` in the
 parent, and requires an `append, flush` sequence whose flush fails either its
 error check or byte conservation, and that the child wrote no files.
 
-<Accordion title="Historical v0.3.0 notes">
-
-With fuzztape v0.3.0 the parent logs:
-
-```text
-mutant discovered and shrunk to 102 bytes:
-	append("\x00\x00\x00\x00\x00\x00\x00\x00"... (64 bytes))
-	flush
-apply after op 1: flush error after flush(endpoint 17, nil): got <nil>, want short write
-```
-
-The endpoint accepted 17 of 66 bytes with a nil error. The mutant then
-dropped the rest and reported success. For seed 1, shrinking did not reduce the message
-below 64 bytes. The child's `op sequence` log shows the unshrunk input, so the
-parent's `Exec` output is the one to read. Normal tests and fuzzing use the
-fixed implementation.
-
-</Accordion>
-
-## Run
-
-Run from the module root (`fuzztape v0.4.0`):
-
-```sh
-go test -count=1 ./framedstream
-go test -race -count=1 ./framedstream
-go test -count=1 -run '^Test(ShortWrite(Regression|Canary)|FramedStreamCorpusAudit|PacketBatchRoundTrip)$' -v ./framedstream
-go test -run '^$' -fuzz '^FuzzFramedStream$' -fuzztime=5s -parallel=1 ./framedstream
-```
-
-`packet_test.go` (`TestPacketBatchRoundTrip`) also demonstrates pure-Go
-`fuzztape.OneOf` and `fuzztape.SliceOf` generator combinators by building
-typed packet batches (ping, ASCII text, binary) and verifying round-trip
-framing across injected short writes. Canary tests live in `canary_test.go`
-using `internal/canarytest`.
-
-Measured output on `fuzztape v0.4.0`:
-
-```text
-canary_test.go:99: mutant discovered and shrunk to 102 bytes:
-	append("\x00\x00\x00\x00\x00\x00\x00\x00"... (64 bytes))
-	flush
---- PASS: TestPacketBatchRoundTrip (0.00s)
-```
-
-`TestFramedStream` runs 1,000 `Machine.Run` cases plus the saved corpus, wraps
-the ops with `stats.Wrap`, and verifies that every op and key fault branch
-(`errPendingFull`, short writes, whole writes with a trailing error,
-partial-read errors, complete-frame-with-error, and multi-`Read` loop faults)
-executed. `TestFaultShortWriteRetry` checks flush and retry under each
-`faults.ReadWriter.ShortWrite` shape directly. Each input executes at most 32
-operations.
-
 ## Limits
 
 This is a sequential in-memory example. It does not test concurrent calls,
 real sockets, deadlines, reconnects, durability, or a transport that claims
 to accept bytes and silently loses them. Fixed behavior is tested under
 scripted faults. These tests make no performance or coverage claim.
+
+[Next, conserve the balance](../transferledger/README.md)

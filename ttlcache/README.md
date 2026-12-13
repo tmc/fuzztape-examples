@@ -1,7 +1,25 @@
 ---
-title: ttlcache — Stale Expiry
-description: "Logical-clock TTL cache tested with fuzztape recorded ops, expiration invariants, and a stale-expiry canary."
+title: Refresh a cache entry
+description: "A timer for an old value must leave a newer value alone."
 ---
+
+A timer for an old value must leave a newer value alone. The `ttlcache` test uses `Machine.Exec`.
+
+## Run the test
+
+From the [examples root](../docs/quickstart.md#use-the-examples-checkout), run the following command.
+
+```sh
+go test -count=1 -v ./ttlcache -run '^TestCacheRefreshReplay$'
+```
+
+Output excerpt from Go 1.26.3 on macOS arm64.
+
+```text
+--- PASS: TestCacheRefreshReplay (0.00s)
+```
+
+The last get at tick 3 still sees the refreshed value. At tick 4 the same key is absent.
 
 This example uses fuzztape to check a cache whose entries expire on an explicit
 `uint64` logical clock. An entry is present only while `now < deadline`; a TTL of
@@ -79,64 +97,4 @@ advance. The checked-in corpus stays untouched.
 The [v0.6.0 replay guide](../docs/replay.md) shows how to shrink the
 retained seed directly and verify the repair with a replay token.
 
-<Accordion title="Historical v0.3.0 notes">
-
-With fuzztape v0.3.0 the parent logs:
-
-```text
-mutant discovered and shrunk to 89 bytes:
-	put("b", "", 4)
-	put("b", "", 6)
-	advance(5)
-check after op 2: cache mismatch after advance(5) at now=5 key="b": got ("", false), want ("", true)
-```
-
-The second `put` replaces `b` with a deadline of 6; the first one's expiration
-at 4 then removes it. The canary checks the operation names, the phase, and
-the start of the message, not the arguments, which depend on how far
-shrinking gets. The shrinker does not trim the 7 bytes after the last
-operation, and the child's `op sequence` log shows the 12 operations of the
-unshrunk input, so the parent's `Exec` output is the one to read.
-
-</Accordion>
-
-## Run
-
-`TestCache`, `TestCacheRefreshReplay`, `TestCacheCorpusAudit`, and `FuzzCache`
-use the fixed variant. `TestCache` wraps the operations with `stats.Wrap` and
-asserts every operation executed, including live-key updates and empty-string
-values. `TestCacheCorpusAudit` runs `corpus.Audit` over the seed directory.
-
-From the repository root (`fuzztape v0.4.0`):
-
-```sh
-go test -count=1 ./ttlcache
-go test -race -count=1 ./ttlcache
-go test -count=1 ./ttlcache -run='^TestCache(RefreshReplay|Canary|CorpusAudit)$' -v
-go test ./ttlcache -run='^$' -fuzz='^FuzzCache$' -fuzztime=5s -parallel=1
-```
-
-On `fuzztape v0.4.0`, `TestCache` checks op coverage with `stats.Report.Check`
-and `canary_test.go` uses `internal/canarytest` (`Discover`, `CheckDual`,
-`HasShape`):
-
-```text
-canary_test.go:129: mutant discovered and shrunk to 89 bytes:
-	put("b", "", 4)
-	put("b", "", 6)
-	advance(5)
-```
-
-`TestCache` runs 500 `Machine.Run` cases (using the default seed behavior; pass
-`-fuzztape.seed` to reproduce a specific run). Each case is limited to 128
-operations over four keys (`"a"`–`"d"`), values drawn from `""`, `"x"`, `"y"`,
-and `"z"`, and TTLs and clock advances from 0 through 8 ticks drawn with
-`fuzztape.Duration`. These bounds keep clock arithmetic below overflow and
-frequently exercise empty values and same-value refreshes.
-
-## Limits
-
-All operations are sequential. Replaying the same tape starts the clock at zero
-and makes the same explicit advances, so timer delivery and wall-clock sleeps
-cannot affect the result. This example checks logical expiry behavior; it does
-not exercise concurrent access, operating-system timers, or wall-clock scheduling.
+[Next, retry a partial write](../framedstream/README.md)

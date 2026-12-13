@@ -1,7 +1,25 @@
 ---
-title: transferledger — Conservation
-description: "Atomic multi-account transfer ledger tested with model.Pair, recorded ops, balance conservation invariants, and precondition strategies."
+title: Conserve the balance
+description: "A failed transfer must leave every account unchanged."
 ---
+
+A failed transfer must leave every account unchanged. The `transferledger` test uses `model.Pair`.
+
+## Run the test
+
+From the [examples root](../docs/quickstart.md#use-the-examples-checkout), run the following command.
+
+```sh
+go test -count=1 -v ./transferledger -run '^TestTransferCanary$'
+```
+
+Output excerpt from Go 1.26.3 on macOS arm64.
+
+```text
+--- PASS: TestTransferCanary (0.01s)
+```
+
+The error code can be right while the debit is wrong. Check the total after the call.
 
 ## Contract
 
@@ -112,37 +130,10 @@ the model, so the op passes; the next `Check` catches the lost money.
   failure. Arguments are logged, not asserted, so the test does not pin
   the shrinker.
 
-With `-fuzztape.seed=1`, the choice shrinker reduces the failing sequence to
-2 ops and 15 bytes:
-
-```text
-shrunk to 15 bytes: ["create(1)" "transfer(0, -1, 1)"]: balance conservation violated: total=0, want 1
-```
-
-Each op's recorded arguments appear in both `Result.Records` and
-`Machine.Run`'s `op sequence` log, and choice-level shrinking re-encodes
-the smaller values into 1-byte `Tape.IntN` selectors rather than leaving
-unused `uint64` payload bytes behind.
-
-## Run
-
-From the module root (`fuzztape v0.6.0`):
-
-```sh
-go test -race -count=1 ./transferledger
-go test -count=1 -run='^TestTransfer(Canary|Rejectf)$' -v ./transferledger
-go test -run='^$' -fuzz='^FuzzTransfers$' -fuzztime=5s -parallel=1 ./transferledger
-```
-
-Measured output on `fuzztape v0.6.0`:
-
-```text
-canary_test.go:125: shrunk to 15 bytes: ["create(1)" "transfer(0, -1, 1)"]: balance conservation violated: total=0, want 1
-machine_test.go:222: transfer_distinct: applied=282 rejected=225 (44.4% rejected)
-```
-
 ## Limits
 
 This is a sequential, in-memory ledger. It does not test persistence,
 concurrent transfers, overflow beyond the 0–9 balance range, or real
 payment systems.
+
+[Next, recover a log prefix](../walstore/README.md)

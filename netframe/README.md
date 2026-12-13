@@ -1,10 +1,25 @@
 ---
-title: netframe — Framed RPC over net.Conn
-description: "Framed counter RPC client and server over net.Conn tested with faults.Conn, faults.ConnOp, and FailReadAfter."
+title: Retry a counter request
+description: "A lost reply must never cause a second increment."
 ---
 
-A framed counter RPC client and server over `net.Conn` tested with
-`faults.Conn`, `faults.ConnOp`, and `faults.Conn.FailReadAfter`.
+A lost reply must never cause a second increment. The `netframe` test uses `faults.Conn`.
+
+## Run the test
+
+From the [examples root](../docs/quickstart.md#use-the-examples-checkout), run the following command.
+
+```sh
+go test -count=1 -v ./netframe -run '^TestNetFrameCanary$'
+```
+
+Output excerpt from Go 1.26.3 on macOS arm64.
+
+```text
+--- PASS: TestNetFrameCanary (0.02s)
+```
+
+The connection and the request have different lifetimes. Redial after a transport failure and keep the request ID.
 
 ## Contract
 
@@ -38,12 +53,6 @@ and registers `faults.ConnOp` as an op on `fuzztape.Machine`. A single
 
 A companion `reset_faults` op exercises `Conn.Reset()`.
 
-Sticky `FailReadAfter` safety: on `fuzztape` `main` (`20c41a6`),
-`(*faults.Conn).FailReadAfter` delegates to `(*faults.ReadWriter).Read`,
-which returns the armed error stickily until `Reset()`. Independently,
-`netframe` reads fixed-size frames directly via `io.ReadFull` (no
-`bufio.Reader`) and closes the connection on any read error.
-
 ## Planted bugs (negative controls)
 
 `TestNetFrameCanary` in `canary_test.go` proves the harness catches two
@@ -58,24 +67,4 @@ distinct transport-retry bugs organically via `internal/canarytest`:
    server committed `Add`, the retry applies the delta twice and breaks
    the reference balance oracle.
 
-## Running it
-
-```sh
-go test -race -v ./netframe/
-go test -run '^$' -fuzz '^FuzzNetFrame$' -fuzztime 15s ./netframe/
-```
-
-Tested with `go1.27.0` on `darwin/arm64` against local `fuzztape`
-`main` (`20c41a6`, via `replace github.com/tmc/fuzztape => ../fuzztape`),
-`go test -race -v ./netframe/` produces:
-
-```text
-=== RUN   TestNetFrameCanary/reuse-on-timeout
-    canary_test.go:50: reuse-on-timeout discovered and shrunk to 22 bytes ([get conn_fault get]): Get("a") failed: i/o timeout
-=== RUN   TestNetFrameCanary/new-id-on-retry
-    canary_test.go:50: new-id-on-retry discovered and shrunk to 21 bytes ([get conn_fault add]): Add("a", -3) = -6, want -3
---- PASS: TestNetFrameCanary (0.35s)
---- PASS: TestNetFrame (1.94s)
---- PASS: FuzzNetFrame (0.00s)
---- PASS: Example (0.00s)
-```
+[Next, check concurrent FIFO calls](../workqueue/README.md)

@@ -1,5 +1,5 @@
 ---
-title: "Replay a cache failure & read JSON verdicts"
+title: "Replay a failure in CI"
 description: "Shrink a saved TTL cache regression with Machine.Shrink, replay its verified ft1_ token against a fix, and check the -fuzztape.report JSONL verdict."
 ---
 
@@ -11,7 +11,7 @@ them via a verified `ft1_` replay token and `-fuzztape.report` JSONL verdict.
 
 ## Shrink the faulty case
 
-Run from the root of `fuzztape-examples`:
+Run from the [examples root](quickstart.md#use-the-examples-checkout).
 
 ```sh
 scratch=$(mktemp -d)
@@ -66,8 +66,22 @@ names, so keep the argument assertions in `TestCacheRefreshReplay` too.
 | `pass` | The fixed machine accepted this input. Run the full suite for other cases. |
 | `failure` | Read the failing check and post-op states (`Record.State`). The input still exposes a bug. |
 | `rejected` | Check the test name, op order, weights and selection rules before drawing conclusions. |
-| `health` | `Machine.Health` failed due to high rejection/overrun rates or unapplied ops. |
+| `health` | Inspect `failed`, `summary` and any `failures`. A healthy run can emit this record too. |
 | No new record | Confirm the test ran. `Run` and `Prop` report results. `Machine.Fuzz` does not write these records. |
+
+## Require a verdict in CI
+
+Use a fresh report for each job. Fail on a nonzero test exit, then require
+exactly one matching result with `jq`. A test filter that matches nothing
+can exit successfully without exercising the input.
+
+```sh
+jq -es --arg token "$token" '
+  length == 1 and (.[0] |
+    .v == 1 and .kind == "pass" and .source == "replay" and
+    .test == "TestReplayRefresh" and .token == $token)
+' "$scratch/verdict.jsonl"
+```
 
 Clean up the temporary directory when done (`rm -rf "$scratch"`), and keep
 the original corpus file in version control so future test runs exercise the
