@@ -1,114 +1,70 @@
 ---
-title: Fuzztape
-description: Model a system as operations and invariants, then search, shrink, save, and replay the sequences that break it.
+title: Stateful testing in Go
+description: Find the sequence of calls that breaks your code and keep it as a Go regression test.
 ---
 
 ![Fuzztape](docs/assets/brand/signature-cobalt.svg)
 
-Fuzztape is a Go library for testing systems whose behavior depends on a
-sequence of events. Describe the operations a system can perform and the rule
-that must remain true. Fuzztape turns bytes into calls, checks the rule after
-each call, and shrinks a failure to a short sequence you can keep as a test.
+Fuzztape is a Go library for testing what happens **between calls**.
+You write the operations and a rule they must preserve. Fuzztape tries
+different sequences and reduces a failure to a short example.
 
-Use it for caches, storage engines, protocols, queues, resource lifecycles,
-concurrent histories, and other code where one valid call changes what the
-next call may do.
+**[Write your first test](docs/quickstart.md)** · [How it works](docs/how-it-works.md) · [Compare tools](docs/compare.md)
 
-**[See how Fuzztape works](docs/how-it-works.md)** · [Write your first test](docs/quickstart.md) · [Explore examples](#examples-by-problem) · [API reference](docs/api-reference.md)
+## Why did the cache delete a fresh entry?
 
-## From a byte string to a useful failure
-
-A Fuzztape machine has four parts:
-
-1. **State** creates a fresh system for each case.
-2. **Operations** decode choices from a byte slice and call the system.
-3. **Checks** compare observed behavior with an invariant or reference model.
-4. **Entry points** run bounded random cases or register the same machine with
-   Go's fuzzing engine.
-
-When a check fails, the operation boundaries give the shrinker more structure
-than an opaque byte decoder. A long input can become a trace small enough to
-read, review, and replay.
+A key expires at tick 1. Refresh it until tick 2. At tick 1, the old
+timer fires and deletes the replacement. Here's the entire failure
+after Fuzztape shrinks a 94-byte input.
 
 ```text
-input bytes -> operations -> system under test -> invariant
-     |              |                |                |
-  saved corpus   short trace     real behavior     pass or fail
+94 → 26 bytes: put("a", "", 1), put("a", "", 2), advance(1)
 ```
 
-[Follow one tape through the machine](docs/how-it-works.md).
+Try it from the [configured examples checkout](docs/quickstart.md#use-the-examples-checkout).
 
-## One machine, two ways to search
+```sh
+go test -count=1 -v ./ttlcache -run '^(TestShrinkRefresh|TestCache|FuzzCache)$' -fuzztape.seed=1
+```
 
-Define a machine once and expose it as both a normal test and a Go fuzz target.
-Both entry points read saved inputs from `testdata/fuzz/FuzzCache/`.
+Look for these lines among the results.
+
+```text
+=== RUN   TestCache/seed/refresh
+--- PASS: TestShrinkRefresh
+=== RUN   FuzzCache/refresh
+```
+
+The shrink test passes when the three calls break the faulty cache and
+the repaired cache keeps the key. Both `refresh` lines refer to the
+original file in `testdata/fuzz/FuzzCache/`. To run just the shorter
+case against the repair, [replay the printed token](docs/replay.md).
+
+## One test, two ways to search
+
+The [quickstart](docs/quickstart.md) builds a smaller version from scratch.
+These two functions share its operations, checks and saved inputs.
 
 ```go
 func TestCache(t *testing.T) { cacheMachine.Run(t, 500) }
 func FuzzCache(f *testing.F) { cacheMachine.Fuzz(f) }
 ```
 
-The `Run` method performs a bounded, repeatable search that fits an ordinary
-test run. The `Fuzz` method lets Go use coverage feedback and parallel workers
-for a longer search.
-A failure found by either path can become a corpus file used by both.
-
-## What a failure looks like
-
-The cache example refreshes a key, then advances a logical clock. A faulty
-timer deletes the refreshed value when the first deadline arrives.
-
-```text
-94 -> 26 bytes: put("a", "", 1), put("a", "", 2), advance(1)
-```
-
-| At tick | Call | Current deadline | Fault |
-| --- | --- | --- | --- |
-| 0 | `put("a", "", 1)` | 1 | The cache queues a timer. |
-| 0 | `put("a", "", 2)` | 2 | The cache refreshes the entry. |
-| 1 | `advance(1)` | 2 | The old timer deletes the new entry. |
-
-The useful result is not only that a property failed. It is the three calls
-that explain why. [Build this test](docs/quickstart.md) or
-[replay the failure in CI](docs/replay.md).
-
-## Where Fuzztape fits
-
-Fuzztape complements ordinary example tests and Go fuzzing:
-
-| You have | Start with |
-| --- | --- |
-| One known input and one expected result | A table-driven test |
-| A parser or function with a byte-oriented input | A direct Go fuzz target |
-| Operations whose valid choices depend on current state | A Fuzztape machine |
-| A reference implementation or abstract model | Paired operations with `model` |
-| Timers or goroutines that need controlled scheduling | Fuzztape with `testing/synctest` or `sched` |
-| A C or Swift component whose counters should guide Go fuzzing | External coverage support |
-
-The machine remains your test code. Fuzztape supplies the tape, execution,
-shrinking, corpus, replay, and reporting machinery around it.
-[Compare the available tools](docs/compare.md).
+Run `go test` for saved inputs and 500 generated cases. Run
+`go test -fuzz '^FuzzCache$'` to let Go use coverage to guide the search.
+Keep a failing input with the fix so the next ordinary test run checks it.
 
 ## Examples by problem
 
-| What can go wrong? | Start here |
+| What can go wrong? | What to look for |
 | --- | --- |
-| A retry sends bytes twice | [Partial writes](framedstream/README.md) · [Network faults](netframe/README.md) |
-| A transfer creates money | [Ledger](transferledger/README.md) · [Checkout](fullstackshop/README.md) |
-| A crash loses durable data | [Write-ahead log](walstore/README.md) |
-| Old state survives a change | [Cache](ttlcache/README.md) · [HTTP notes](httpapi/README.md) |
-| A request consumes too much | [Allocation bounds](boundedrecord/README.md) · [Resource leaks](leasepool/README.md) |
-| Two callers disagree | [Queue](workqueue/README.md) · [Log reset](walreset/README.md) · [Snapshot cache](cachedstore/README.md) |
-| A branch lives outside Go | [C and native coverage](docs/fuzzing-c-libraries.md) |
-| A test needs a specialized driver | [Experimental packages](docs/exp/README.md) |
+| [A timer deletes a fresh entry](ttlcache/README.md) | Three calls explain a stale deadline. |
+| [Half an empty message goes missing](framedstream/README.md) | A write returns both progress and an error. |
+| [A write disappears on reopen](walstore/README.md) | A torn record hides a write made after the crash. |
+| [Two callers take the same item](workqueue/README.md) | A saved schedule exposes a mistake even with a mutex. |
+| [A C parser accepts a bad checksum](docs/native-coverage.md) | A Go reference checks the answer while C coverage guides the search. |
 
-## Start here
-
-- [Understand tapes, machines, shrinking, and replay](docs/how-it-works.md).
-- [Write a complete cache machine](docs/quickstart.md).
-- [Learn the traps that make stateful tests pass falsely](docs/field-guide/01-four-op-bug.md).
-- [Choose an API or package](docs/api-reference.md).
-- [Copy the compact machine template](docs/cheat-sheet.md).
+[More examples](docs/more-examples.md) · [Field guide](docs/field-guide/01-four-op-bug.md) · [API reference](docs/api-reference.md)
 
 ## Contributing
 

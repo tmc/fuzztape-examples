@@ -24,6 +24,16 @@
         ]
       },
       {
+        "group": "Featured examples",
+        "pages": [
+          "ttlcache/README",
+          "framedstream/README",
+          "walstore/README",
+          "workqueue/README",
+          "docs/native-coverage"
+        ]
+      },
+      {
         "group": "Field guide",
         "pages": [
           "docs/field-guide/01-four-op-bug",
@@ -36,58 +46,8 @@
         "group": "Reference",
         "pages": [
           "docs/api-reference",
-          "docs/cheat-sheet"
-        ]
-      },
-      {
-        "group": "Go examples",
-        "pages": [
-          "ttlcache/README",
-          "framedstream/README",
-          "transferledger/README",
-          "walstore/README",
-          "leasepool/README",
-          "boundedrecord/README",
-          "httpapi/README",
-          "netframe/README"
-        ]
-      },
-      {
-        "group": "Concurrency",
-        "pages": [
-          "workqueue/README",
-          "walreset/README",
-          "cachedstore/README"
-        ]
-      },
-      {
-        "group": "C and native coverage",
-        "pages": [
-          "docs/fuzzing-c-libraries",
-          "c-libfuzzer/README",
-          "combined-libfuzzer/README"
-        ]
-      },
-      {
-        "group": "Experimental drivers",
-        "pages": [
-          "docs/exp/README",
-          "docs/exp/oracles-and-tools",
-          "docs/exp/app-and-cloud-drivers",
-          "docs/exp/ui-net-and-gpu-drivers",
-          "fullstackshop/README"
-        ]
-      },
-      {
-        "group": "Research and evidence",
-        "pages": [
-          "ccoverexample/README",
-          "swiftcoverexample/README",
-          "c-libfuzzer/EVIDENCE",
-          "ccoverexample/EVIDENCE",
-          "swiftcoverexample/EVIDENCE",
-          "ccoverexample/design/EXTERNAL_C_COVERAGE",
-          "ccoverexample/design/DYLIB_DSYM_ATTRIBUTION"
+          "docs/cheat-sheet",
+          "docs/more-examples"
         ]
       }
     ]

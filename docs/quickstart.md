@@ -145,17 +145,21 @@ Go keeps extra coverage inputs in its local fuzz cache.
 
 ## Use the examples checkout
 
-The rest of this site uses `fuzztape-examples` on `next-v060`.
-Its root `go.mod` has a machine-specific replacement. From the examples
-root, in the same shell, create a temporary module file to point at
-your core checkout. Keep the original module file intact.
+To try the examples directly, use Go 1.26.3 or later and local checkouts of
+[Fuzztape at 080e686](https://github.com/tmc/fuzztape/tree/080e686) and
+`fuzztape-examples` on `next-v060`. Set `core` to the absolute path of
+the first checkout if you skipped the scratch module above.
+
+From the examples root, override the machine-specific path in a temporary
+copy of `go.mod`. This command runs the [homepage demo](../README.md).
 
 ```sh
 moddir=$(mktemp -d)
 cp go.mod "$moddir/examples.mod"
 go mod edit -modfile="$moddir/examples.mod" \
   -replace="github.com/tmc/fuzztape=$core"
-go test -modfile="$moddir/examples.mod" -v ./ttlcache -run '^TestShrinkRefresh$'
+go test -modfile="$moddir/examples.mod" -count=1 -v ./ttlcache \
+  -run '^(TestShrinkRefresh|TestCache|FuzzCache)$' -fuzztape.seed=1
 ```
 
 Add the same `-modfile` flag to root commands if you need this override.

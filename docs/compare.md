@@ -14,6 +14,7 @@ each of those things.
 | Generated Go values or a state machine | [rapid](https://pkg.go.dev/pgregory.net/rapid) | Draw lifetimes and use `T.Repeat` to select actions. |
 | Explicit generator and shrinker combinations | [gopter](https://pkg.go.dev/github.com/leanovate/gopter) | Define a generator for a sequence of calls and choose how to shrink it. |
 | A property testing engine with several language bindings | [Hegel](https://hegel.dev/) | Use `hegel.Draw` in Go to generate a list of updates and check the cache after each. |
+| Automated exploration through a browser | [Bombadil](https://antithesishq.github.io/bombadil/browser/1-introduction.html) | Exercise the UI and check what a user sees after a refresh. |
 | Fake time and a wait for blocked goroutines | [testing/synctest](https://pkg.go.dev/testing/synctest) | Run the timer in a bubble. Supply the calls yourself. |
 | One saved sequence for random tests and Go fuzzing | [Fuzztape](quickstart.md) | Define `put` and `tick` once. Give `Run` and `Fuzz` the same machine and corpus name. |
 
