@@ -5,6 +5,7 @@ const brave = process.env.BRAVE ||
   "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser";
 const base = process.env.DOCS_BASE || "http://127.0.0.1:8787";
 const port = Number(process.env.CDP_PORT || 9336);
+const screenshot = process.env.DOCS_SCREENSHOT;
 const pages = [
   "/README.html",
   "/docs/quickstart.html",
@@ -137,6 +138,10 @@ try {
           theme: getComputedStyle(document.documentElement).getPropertyValue("--accent").trim(),
         }))()`,
       });
+      if (screenshot && page === pages[0] && view.name === "dark-desktop") {
+        const proof = await cdp.send("Page.captureScreenshot", { format: "png" });
+        fs.writeFileSync(screenshot, Buffer.from(proof.data, "base64"));
+      }
       results.push({ page, view: view.name, ...evaluated.result.value, errors: [...errors] });
     }
   }
