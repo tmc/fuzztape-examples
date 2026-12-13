@@ -163,7 +163,11 @@ func TestReplayDeepPath(t *testing.T) {
 
 func TestReproMatchesRegressionFile(t *testing.T) {
 	data := []byte{0, 1, 0, 2, 0, 3, 0, 1, 0, 2}
-	ops := machine.Trace(t, data)
+	r := machine.Exec(data)
+	ops := make([]string, len(r.Records))
+	for i, rec := range r.Records {
+		ops[i] = rec.Name
+	}
 	want, err := repro.File(repro.Test{
 		Package: "ccoverexample",
 		Name:    "TestRevokedCommitRegression",
@@ -209,10 +213,11 @@ func TestRevokedCommitCanary(t *testing.T) {
 			if f := r.Failure; f == nil || f.Phase != fuzztape.PhaseCheck || f.Op != 4 {
 				t.Errorf("failure = %+v, want Check after op 4", f)
 			}
-			if r := machine.Exec(tt.data); r.Failure != nil {
-				t.Errorf("unarmed machine failed: %+v", r.Failure)
+			unarmed := machine.Exec(tt.data)
+			if unarmed.Failure != nil {
+				t.Errorf("unarmed machine failed: %+v", unarmed.Failure)
 			}
-			if got, want := machine.Splits(t, tt.data), []int{0, 2, 4, 6, 8, 10}; !slices.Equal(got, want) {
+			if got, want := unarmed.Splits, []int{0, 2, 4, 6, 8, 10}; !slices.Equal(got, want) {
 				t.Errorf("splits = %v, want %v", got, want)
 			}
 		})

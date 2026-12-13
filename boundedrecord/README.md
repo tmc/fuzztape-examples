@@ -22,9 +22,14 @@ only the 2-byte header; and truncated or erroring streams must fail with a
 `nil` payload and the expected `io.EOF`, `io.ErrUnexpectedEOF`, or injected
 error.
 
-`budget.Alloc(t, 16, 16384)`, registered from `Init`, fails a sequence
-that allocated more than 16 bytes per tape byte plus 16384 bytes of
-overhead. The overhead covers harness allocations and `-race`. Negative-control
+`budget.Alloc(t, allocPerByte, allocOverhead)` (`maxPayload/4` = 64 bytes
+per tape byte plus `maxOps*1024` = 24576 bytes of overhead), registered from
+`Init`, fails a sequence whose cumulative allocations exceed that ceiling.
+Under `Machine.Run`, the measurement window includes `Read`'s valid payloads,
+`fuzztape`'s `Run`-only `choiceLog` and `valueReuse` slices across up to 24
+ops, and roughly 20% `-race` instrumentation overhead; the formula leaves ~30–40%
+headroom above worst-case 24-op `-race` runs while keeping short-tape
+ceilings (~25 KiB) well below a 65535-byte oversized payload. Negative-control
 canaries live in `canary_test.go` using `internal/canarytest`.
 
 ## Ops
@@ -130,13 +135,14 @@ output come from the shrinker, not from the example:
 ## Limits of budget.Alloc
 
 `budget.Alloc` measures the process's cumulative allocation once, at the
-end of the sequence, against a ceiling of 16384 bytes plus 16 per tape
-byte. An oversized length from 257 up to that ceiling, less about 1 KB
-of harness allocation, stays under it, so the machine does not catch the
-planted bug for those lengths. For a 16-byte `build`, `mutate(n)`,
-`decode` tape, `n = 14000` passes and `n = 15000` fails. A 512-byte tape
-raises the ceiling to 24576. Lengths of `32768` and above, including
-`65535`, always fail.
+end of the sequence, against a ceiling of `maxOps*1024` (24576) bytes plus
+`maxPayload/4` (64) bytes per tape byte. An oversized length from 257 up to
+that ceiling, less about 1 KB of harness allocation, stays under it, so the
+machine does not catch the planted bug for those lengths. On an 8-byte
+`build`, `mutate(n)`, `decode` tape (`length-order`), the ceiling is 25088
+bytes, so `n = 65535` (allocating ~66.4 KB) is over 2.6x above it. A
+512-byte tape raises the ceiling to 57344 bytes, which `n = 65535` still
+exceeds on a single decode.
 
 `TestReadOversizedAllocation` covers the rest. For lengths 257, 300,
 4096, 16384, and 65535 it measures the mean bytes allocated by 1000
@@ -152,7 +158,7 @@ blocking reader still needs its caller to arrange a deadline.
 
 ## Run
 
-From the module root (`fuzztape v0.4.0`):
+From the module root (`fuzztape v0.6.0`):
 
 ```sh
 go test -race -count=1 ./boundedrecord
@@ -160,8 +166,8 @@ go test -count=1 ./boundedrecord -run '^TestRecordAllocationCanary$' -v
 go test ./boundedrecord -run '^$' -fuzz '^FuzzRecord$' -fuzztime=5s -parallel=1
 ```
 
-Measured output on `fuzztape v0.4.0`:
+Measured output on `fuzztape v0.6.0`:
 
 ```text
-canary_test.go:124: shrunk to 46 bytes: ["build(0, 0x00, 0x00)" "mutate(16128)" "decode(bytes)" "build(0, 0x00, 0x00)" "build(0, 0x00, 0x00)"]: budget: 46-byte input allocated 17896 bytes, over the 17120-byte ceiling (16/byte + 16384)
+canary_test.go:124: shrunk to 15 bytes: ["build(0, 0x00, 0x00)" "mutate(24577)" "decode(bytes)"]: budget: 15-byte input allocated 28248 bytes, over the 25536-byte ceiling (64/byte + 24576)
 ```

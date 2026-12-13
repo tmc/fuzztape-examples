@@ -80,8 +80,8 @@ runs.
 The seeds in `testdata/fuzz/FuzzTransfers/` are shared by `Machine.Run`
 and `FuzzTransfers`. `TestTransferReplay` pins each seed's calls with
 their arguments and the model state the fixed ledger ends in, so a
-decoding change (such as v0.3.0's `IntN`) that changes a seed's meaning
-fails the test:
+decoding change (such as v0.3.0's `IntN` or v0.5.0's signed `IntRange`)
+that changes a seed's meaning fails the test:
 
 | Seed | Calls |
 |------|-------|
@@ -112,23 +112,21 @@ the model, so the op passes; the next `Check` catches the lost money.
   failure. Arguments are logged, not asserted, so the test does not pin
   the shrinker.
 
-With `-fuzztape.seed=1`, the first random case (353 bytes) fails after 3
-ops, `create(9)`, `transfer(1, -1, 8)`, `transfer(0, 2, 2)`, with
-`total=7, want 9`. It shrinks to 51 bytes:
+With `-fuzztape.seed=1`, the choice shrinker reduces the failing sequence to
+2 ops and 15 bytes:
 
 ```text
-shrunk to 51 bytes: ["create(7)" "transfer(0, -1, 2)"]: balance conservation violated: total=5, want 7
+shrunk to 15 bytes: ["create(1)" "transfer(0, -1, 1)"]: balance conservation violated: total=0, want 1
 ```
 
-The arguments come from the test's rendering of `Result.Records`.
-`Machine.Run`'s own `op sequence` log prints op names only. The shrunk
-input stays at 51 bytes because `Tape.IntN` reads a whole `uint64` for
-any selector byte above 3, and value bisection only walks bytes toward
-zero; it does not remove the bytes a smaller value no longer needs.
+Each op's recorded arguments appear in both `Result.Records` and
+`Machine.Run`'s `op sequence` log, and choice-level shrinking re-encodes
+the smaller values into 1-byte `Tape.IntN` selectors rather than leaving
+unused `uint64` payload bytes behind.
 
 ## Run
 
-From the module root (`fuzztape v0.4.0`):
+From the module root (`fuzztape v0.6.0`):
 
 ```sh
 go test -race -count=1 ./transferledger
@@ -136,11 +134,11 @@ go test -count=1 -run='^TestTransfer(Canary|Rejectf)$' -v ./transferledger
 go test -run='^$' -fuzz='^FuzzTransfers$' -fuzztime=5s -parallel=1 ./transferledger
 ```
 
-Measured output on `fuzztape v0.4.0`:
+Measured output on `fuzztape v0.6.0`:
 
 ```text
-canary_test.go:125: shrunk to 51 bytes: ["create(7)" "transfer(0, -1, 2)"]: balance conservation violated: total=5, want 7
-machine_test.go:216: transfer_distinct: applied=282 rejected=225 (44.4% rejected)
+canary_test.go:125: shrunk to 15 bytes: ["create(1)" "transfer(0, -1, 1)"]: balance conservation violated: total=0, want 1
+machine_test.go:222: transfer_distinct: applied=282 rejected=225 (44.4% rejected)
 ```
 
 ## Limits

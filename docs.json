@@ -34,7 +34,8 @@
           "leasepool/README",
           "ttlcache/README",
           "boundedrecord/README",
-          "httpapi/README"
+          "httpapi/README",
+          "netframe/README"
         ]
       },
       {

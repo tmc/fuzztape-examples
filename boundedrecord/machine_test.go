@@ -18,8 +18,22 @@ import (
 const (
 	maxOps        = 24
 	maxFrameBytes = 2 * maxPayload
-	allocPerByte  = 16
-	allocOverhead = 16384
+
+	// Allocation budget for budget.Alloc(t, allocPerByte, allocOverhead).
+	//
+	// budget.Alloc measures process-wide runtime.MemStats.TotalAlloc between
+	// Init and Cleanup. Under Machine.Run, that window includes Read's valid
+	// payload allocations (up to maxFrameBytes+2+maxPayload = 770 B per decode)
+	// and fuzztape's Run-only choiceLog, span, and valueReuse slices across up
+	// to maxOps ops, plus ~20% overhead under -race.
+	//
+	// Sizing the slope at maxPayload/4 (64 B/tape byte) and the base overhead
+	// at maxOps*1024 (24 KiB) gives ~30-40% headroom above the worst-case
+	// 24-op -race sequence (~43 KiB on ~700 B tapes) while keeping short-tape
+	// ceilings (~25 KiB) far below a 65535-byte oversized payload so the
+	// planted-bug canary still trips reliably.
+	allocPerByte  = maxPayload / 4
+	allocOverhead = maxOps * 1024
 )
 
 var errInjected = errors.New("injected read error")

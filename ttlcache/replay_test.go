@@ -1,5 +1,3 @@
-//go:build fuzztape_preview
-
 package ttlcache
 
 import (
