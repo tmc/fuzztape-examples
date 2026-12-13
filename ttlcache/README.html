@@ -5,15 +5,15 @@
     <!-- Font Awesome Free 7.2.0 by Fonticons, Inc. (https://fontawesome.com), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/) -->
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ttlcache — Stale Expiry</title>
+    <title>Shrink a stale timer bug</title>
     
+<link rel="icon" href="../favicon.svg">
+<meta name="description" content="A cache drops a fresh entry one tick early. Reduce twelve calls to three and see why an empty string exposes the bug.">
 
-<meta name="description" content="Logical-clock TTL cache tested with fuzztape recorded ops, expiration invariants, and a stale-expiry canary.">
-
-<meta property="og:title" content="ttlcache — Stale Expiry">
-<meta property="og:description" content="Logical-clock TTL cache tested with fuzztape recorded ops, expiration invariants, and a stale-expiry canary.">
+<meta property="og:title" content="Shrink a stale timer bug">
+<meta property="og:description" content="A cache drops a fresh entry one tick early. Reduce twelve calls to three and see why an empty string exposes the bug.">
 <meta property="og:type" content="article">
-<meta property="og:site_name" content="fuzztape-examples">
+<meta property="og:site_name" content="Fuzztape">
 
 
 <meta name="twitter:card" content="summary">
@@ -984,7 +984,126 @@
         color: var(--accent, #0969da);
     }
 
-    
+    /* Fuzztape Punch + Print brand layer for md2html.
+ * Palette: warm paper #FAFAF7, cobalt #1845EB, carbon #13161B,
+ * sparse vermilion #C03818; dark mode uses periwinkle #8AA7FF and chalk #FAFAF7. */
+
+:root {
+  --ft-paper: #FAFAF7;
+  --ft-carbon: #13161B;
+  --ft-cobalt: #1845EB;
+  --ft-periwinkle: #8AA7FF;
+  --ft-vermilion: #C03818;
+  --bg: var(--ft-paper);
+  --text-1: var(--ft-carbon);
+  --accent: var(--ft-cobalt);
+  --accent-hover: #1238C4;
+  --accent-soft: rgba(24, 69, 235, 0.09);
+  --accent-line: rgba(24, 69, 235, 0.35);
+  --ft-signature: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzNjYiIGhlaWdodD0iNjQiIHZpZXdCb3g9IjAgMCAzNjYgNjQiIGZpbGw9IiMxODQ1RUIiIGFyaWEtaGlkZGVuPSJ0cnVlIj48cGF0aCBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik00IDYwTDEyIDM0SDRMOCAyMkgxNkwxNyAxOFEyMSA0IDM2IDRINjRMNTkgMThIMzhRMzQgMTggMzMgMjJINTNMNDkgMzRIMjlMMjEgNjBaTTMyIDExYTMuNSAzLjUgMCAxIDAgNyAwYTMuNSAzLjUgMCAxIDAtNyAwTTQ0IDExYTMuNSAzLjUgMCAxIDAgNyAwYTMuNSAzLjUgMCAxIDAtNyAwIi8+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNzggNCkgc2NhbGUoMSAuOTQpIj48cGF0aCB0cmFuc2Zvcm09InRyYW5zbGF0ZSgwIDApIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik01IDUwVjIzSDBWMTRINVYxM1E1IDAgMjAgMEgyOFY5SDIyUTE2IDkgMTYgMTRIMjdWMjNIMTZWNTBaIi8+PHBhdGggdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMzAgMCkiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTAgMTRIMTFWMzVRMTEgNDIgMTcgNDJRMjQgNDIgMjQgMzNWMTRIMzVWNTBIMjRWNDZRMjAgNTEgMTMgNTFRMCA1MSAwIDM3WiIvPjxwYXRoIHRyYW5zZm9ybT0idHJhbnNsYXRlKDY5IDApIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik0wIDE0SDMzVjIyTDE1IDQxSDMzVjUwSDBWNDJMMTggMjNIMFoiLz48cGF0aCB0cmFuc2Zvcm09InRyYW5zbGF0ZSgxMDUgMCkiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTAgMTRIMzNWMjJMMTUgNDFIMzNWNTBIMFY0MkwxOCAyM0gwWiIvPjxwYXRoIHRyYW5zZm9ybT0idHJhbnNsYXRlKDE0MCAwKSIgZmlsbC1ydWxlPSJldmVub2RkIiBkPSJNNiA0SDE3VjE0SDI2VjIzSDE3VjM2UTE3IDQxIDIyIDQxSDI2VjUwSDE5UTYgNTAgNiAzOFYyM0gwVjE0SDZaIi8+PHBhdGggdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTY4IDApIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik0yIDI2UTMgMTMgMjAgMTNRMzYgMTMgMzYgMjhWNTBIMjVWNDZRMjEgNTEgMTMgNTFRMCA1MSAwIDQwUTAgMzAgMTMgMjlMMjUgMjhRMjUgMjEgMTkgMjFRMTMgMjEgMTMgMjZaTTI1IDM1TDE3IDM2UTExIDM2IDExIDQwUTExIDQzIDE2IDQzUTI1IDQzIDI1IDM1WiIvPjxwYXRoIHRyYW5zZm9ybT0idHJhbnNsYXRlKDIwOSAwKSIgZmlsbC1ydWxlPSJldmVub2RkIiBkPSJNMCAxNEgxMVYxOFExNSAxMyAyMiAxM0M0NCAxMyA0NCA1MSAyMyA1MVExNSA1MSAxMSA0NlY2M0gwWk0xOSAyMkM4IDIyIDggNDIgMTkgNDJDMzAgNDIgMzAgMjIgMTkgMjJaIi8+PHBhdGggdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMjUwIDApIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik0zNyAzNUgxMVExMiA0MyAyMCA0M1EyNCA0MyAyNiAzOUgzN1EzNCA1MSAxOSA1MUMtNiA1MSAtNyAxMyAxOSAxM1EzOCAxMyAzNyAzNVpNMTEgMjhIMjZDMjUgMTkgMTMgMTkgMTEgMjhaIi8+PC9nPjwvc3ZnPgo=");
+}
+
+.top-nav-title,
+.sidebar-header h1 {
+  display: block !important;
+  width: 160px !important;
+  height: 28px !important;
+  overflow: hidden;
+  color: transparent !important;
+  font-size: 0 !important;
+  background: var(--ft-signature) left center / contain no-repeat !important;
+}
+
+.sidebar-header h1 {
+  width: 174px !important;
+  height: 31px !important;
+  margin: 0 !important;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) body {
+    background-color: var(--ft-paper);
+    color: var(--ft-carbon);
+  }
+  .ft-brand-dark { display: none; }
+  .ft-brand-light { display: inline-block; }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --accent: var(--ft-periwinkle);
+    --accent-hover: #A9BCFF;
+    --accent-soft: rgba(138, 167, 255, 0.14);
+    --accent-line: rgba(138, 167, 255, 0.45);
+  }
+  .ft-brand-light { display: none; }
+  .ft-brand-dark { display: inline-block; }
+  :root:not([data-theme="light"]) .top-nav-title,
+  :root:not([data-theme="light"]) .sidebar-header h1 {
+    filter: brightness(1.85) saturate(0.75);
+  }
+}
+
+/* Explicit theme toggle support when md2html sets data-theme */
+html[data-theme="light"] body {
+  background-color: var(--ft-paper);
+  color: var(--ft-carbon);
+}
+html[data-theme="light"] .ft-brand-dark { display: none; }
+html[data-theme="light"] .ft-brand-light { display: inline-block; }
+
+html[data-theme="dark"] .ft-brand-light { display: none; }
+html[data-theme="dark"] .ft-brand-dark { display: inline-block; }
+html[data-theme="dark"] {
+  --accent: var(--ft-periwinkle);
+  --accent-hover: #A9BCFF;
+  --accent-soft: rgba(138, 167, 255, 0.14);
+  --accent-line: rgba(138, 167, 255, 0.45);
+}
+html[data-theme="dark"] .top-nav-title,
+html[data-theme="dark"] .sidebar-header h1 {
+  filter: brightness(1.85) saturate(0.75);
+}
+
+blockquote, .callout-warning, [data-callout="warning"] {
+  border-left-color: var(--ft-vermilion);
+}
+
+img[src*="signature-"] {
+  max-width: min(366px, 82vw);
+  height: auto;
+}
+
+img[src*="linux-beak.svg"] {
+  height: 1.15em;
+  width: auto;
+  vertical-align: -0.15em;
+  margin-right: 0.35em;
+}
+
+.ft-print-hero {
+  margin: 1rem 0 1.25rem;
+}
+.ft-print-hero img {
+  display: block;
+  width: 100%;
+  max-width: 720px;
+  height: auto;
+  border-radius: 10px;
+  border: 1px solid rgba(19, 22, 27, 0.12);
+}
+@media (prefers-color-scheme: dark) {
+  .ft-print-hero img {
+    border-color: rgba(250, 250, 247, 0.16);
+  }
+}
+html[data-theme="dark"] .ft-print-hero img {
+  border-color: rgba(250, 250, 247, 0.16);
+}
+
+/* Retain the README logo on GitHub. The docs header already displays it. */
+.main-content > h1 + p + p:has(> img[src$="/brand/signature-cobalt.svg"]:only-child) { display: none; }
+
     @media (prefers-color-scheme: dark) {
 /* Error */ :root:not([data-theme="light"]) .chroma .err { color: #f85149 }
 /* LineLink */ :root:not([data-theme="light"]) .chroma .lnlinks { outline: none; text-decoration: none; color: inherit }
@@ -1296,24 +1415,24 @@
 <style>
      
     :root {
-        --accent: #007D9C;
-        --accent-hover: #007D9C;
-        --accent-soft: color-mix(in srgb, #007D9C 10%, transparent);
-        --accent-line: color-mix(in srgb, #007D9C 40%, transparent);
+        --accent: #1845EB;
+        --accent-hover: #1845EB;
+        --accent-soft: color-mix(in srgb, #1845EB 10%, transparent);
+        --accent-line: color-mix(in srgb, #1845EB 40%, transparent);
     }
     @media (prefers-color-scheme: dark) {
         :root:not([data-theme="light"]) {
-            --accent: #007D9C;
-            --accent-hover: #007D9C;
-            --accent-soft: color-mix(in srgb, #007D9C 14%, transparent);
-            --accent-line: color-mix(in srgb, #007D9C 45%, transparent);
+            --accent: #8AA7FF;
+            --accent-hover: #8AA7FF;
+            --accent-soft: color-mix(in srgb, #8AA7FF 14%, transparent);
+            --accent-line: color-mix(in srgb, #8AA7FF 45%, transparent);
         }
     }
     :root[data-theme="dark"] {
-        --accent: #007D9C;
-        --accent-hover: #007D9C;
-        --accent-soft: color-mix(in srgb, #007D9C 14%, transparent);
-        --accent-line: color-mix(in srgb, #007D9C 45%, transparent);
+        --accent: #8AA7FF;
+        --accent-hover: #8AA7FF;
+        --accent-soft: color-mix(in srgb, #8AA7FF 14%, transparent);
+        --accent-line: color-mix(in srgb, #8AA7FF 45%, transparent);
     }
 </style>
 
@@ -1968,7 +2087,7 @@
             <span class="nav-toggle-bars" aria-hidden="true"></span>
         </button>
         
-        <a class="top-nav-title" href="../">fuzztape-examples</a>
+        <a class="top-nav-title" href="../">Fuzztape</a>
     </div>
     <div class="top-nav-center">
         
@@ -2001,7 +2120,7 @@
     <div class="docs-layout">
         <aside class="sidebar" id="site-sidebar">
             <div class="sidebar-header">
-                <h1>fuzztape-examples</h1>
+                <h1>Fuzztape</h1>
             </div>
             
 
@@ -2010,7 +2129,7 @@
 <ul class="nav-list">
 
   
-    <li class="nav-group">Start Here</li>
+    <li class="nav-group">Overview</li>
     
       
 <ul class="nav-list">
@@ -2019,7 +2138,7 @@
     <li class="nav-item level-1">
       <a href="../index.html">
         
-        Stateful fuzzing in plain go test
+        Stateful testing in Go
       </a>
       
     </li>
@@ -2027,9 +2146,9 @@
 
   
     <li class="nav-item level-1">
-      <a href="../docs/quickstart.html">
+      <a href="../docs/how-it-works.html">
         
-        Quickstart
+        How Fuzztape works
       </a>
       
     </li>
@@ -2039,27 +2158,7 @@
     <li class="nav-item level-1">
       <a href="../docs/compare.html">
         
-        Compare &amp; FAQ
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../docs/api-reference.html">
-        
-        API &amp; Capability Tour
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../docs/cheat-sheet.html">
-        
-        Cheat Sheet &amp; Agent Guide
+        Choose a testing tool
       </a>
       
     </li>
@@ -2071,16 +2170,16 @@
   
 
   
-    <li class="nav-group">Field Guide</li>
+    <li class="nav-group">Get started</li>
     
       
 <ul class="nav-list">
 
   
     <li class="nav-item level-1">
-      <a href="../docs/field-guide/01-four-op-bug.html">
+      <a href="../docs/quickstart.html">
         
-        01. Four-Op Sequence Bugs
+        Write your first test
       </a>
       
     </li>
@@ -2088,29 +2187,9 @@
 
   
     <li class="nav-item level-1">
-      <a href="../docs/field-guide/02-tautological-models.html">
+      <a href="../docs/replay.html">
         
-        02. Non-Tautological Oracles
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../docs/field-guide/03-negative-controls.html">
-        
-        03. Negative-Control Canaries
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../docs/field-guide/04-synctest-dpor.html">
-        
-        04. Deterministic Concurrency
+        Replay a failure in CI
       </a>
       
     </li>
@@ -2122,26 +2201,26 @@
   
 
   
-    <li class="nav-group">Go Examples</li>
+    <li class="nav-group">Featured examples</li>
     
       
 <ul class="nav-list">
+
+  
+    <li class="nav-item level-1">
+      <a href="README.html" class="active" aria-current="page">
+        
+        Shrink a stale timer bug
+      </a>
+      
+    </li>
+  
 
   
     <li class="nav-item level-1">
       <a href="../framedstream/README.html">
         
-        framedstream — Partial I/O
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../transferledger/README.html">
-        
-        transferledger — Conservation
+        Lose half an empty message
       </a>
       
     </li>
@@ -2151,58 +2230,17 @@
     <li class="nav-item level-1">
       <a href="../walstore/README.html">
         
-        walstore — Crash-Safe WAL
+        Lose a write on reopen
       </a>
       
     </li>
   
-
-  
-    <li class="nav-item level-1">
-      <a href="../leasepool/README.html">
-        
-        leasepool — Resource Leaks
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="README.html" class="active" aria-current="page">
-        
-        ttlcache — Stale Expiry
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../boundedrecord/README.html">
-        
-        boundedrecord — Alloc Bounds
-      </a>
-      
-    </li>
-  
-
-</ul>
-
-    
-  
-
-  
-    <li class="nav-group">Concurrency</li>
-    
-      
-<ul class="nav-list">
 
   
     <li class="nav-item level-1">
       <a href="../workqueue/README.html">
         
-        workqueue — FIFO Queue
+        Dequeue one item twice
       </a>
       
     </li>
@@ -2210,19 +2248,9 @@
 
   
     <li class="nav-item level-1">
-      <a href="../walreset/README.html">
+      <a href="../docs/native-coverage.html">
         
-        walreset — WAL-Reset Race
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../cachedstore/README.html">
-        
-        cachedstore — Snapshot Cache
+        See inside a C parser
       </a>
       
     </li>
@@ -2234,16 +2262,16 @@
   
 
   
-    <li class="nav-group">C &amp; Native Fuzzing</li>
+    <li class="nav-group">Field guide</li>
     
       
 <ul class="nav-list">
 
   
     <li class="nav-item level-1">
-      <a href="../docs/fuzzing-c-libraries.html">
+      <a href="../docs/field-guide/01-four-op-bug.html">
         
-        Fuzzing C Libraries
+        1. Lose a write in four calls
       </a>
       
     </li>
@@ -2251,9 +2279,9 @@
 
   
     <li class="nav-item level-1">
-      <a href="../c-libfuzzer/README.html">
+      <a href="../docs/field-guide/02-tautological-models.html">
         
-        c-libfuzzer — C &#43; ASan
+        2. Decide what may survive
       </a>
       
     </li>
@@ -2261,9 +2289,19 @@
 
   
     <li class="nav-item level-1">
-      <a href="../combined-libfuzzer/README.html">
+      <a href="../docs/field-guide/03-negative-controls.html">
         
-        combined-libfuzzer — Go &#43; C
+        3. Test the test
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="../docs/field-guide/04-synctest-dpor.html">
+        
+        4. Control the schedule
       </a>
       
     </li>
@@ -2275,16 +2313,16 @@
   
 
   
-    <li class="nav-group">Research Labs &amp; Evidence</li>
+    <li class="nav-group">Reference</li>
     
       
 <ul class="nav-list">
 
   
     <li class="nav-item level-1">
-      <a href="../ccoverexample/README.html">
+      <a href="../docs/api-reference.html">
         
-        ccoverexample (Prototype)
+        API reference
       </a>
       
     </li>
@@ -2292,9 +2330,9 @@
 
   
     <li class="nav-item level-1">
-      <a href="../swiftcoverexample/README.html">
+      <a href="../docs/cheat-sheet.html">
         
-        swiftcoverexample (Prototype)
+        Agent cheat sheet
       </a>
       
     </li>
@@ -2302,49 +2340,9 @@
 
   
     <li class="nav-item level-1">
-      <a href="../c-libfuzzer/EVIDENCE.html">
+      <a href="../docs/more-examples.html">
         
-        Evidence: c-libfuzzer
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../ccoverexample/EVIDENCE.html">
-        
-        Evidence: ccoverexample
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../swiftcoverexample/EVIDENCE.html">
-        
-        Evidence: swiftcoverexample
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../ccoverexample/design/EXTERNAL_C_COVERAGE.html">
-        
-        Design: External C Coverage
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../ccoverexample/design/DYLIB_DSYM_ATTRIBUTION.html">
-        
-        Design: dSYM Attribution
+        More examples
       </a>
       
     </li>
@@ -2367,209 +2365,91 @@
 <nav class="breadcrumb" aria-label="Breadcrumb">
   <ol>
     
-    <li><a href="">Go Examples</a></li>
+    <li><a href="">Featured examples</a></li>
     
     
-    <li aria-current="page">ttlcache — Stale Expiry</li>
+    <li aria-current="page">Shrink a stale timer bug</li>
     
   </ol>
 </nav>
 
 
             
-<h1 id="ttlcache-—-stale-expiry">ttlcache — Stale Expiry</h1>
-<p>Logical-clock TTL cache tested with fuzztape recorded ops, expiration invariants, and a stale-expiry canary.</p>
-<p>This example uses fuzztape to check a cache whose entries expire on an explicit
-<code>uint64</code> logical clock. An entry is present only while <code>now &lt; deadline</code>; a TTL of
-zero leaves it absent immediately.</p>
-<h2 id="ops">Ops</h2>
-<table>
-<thead>
-<tr>
-<th>Operation</th>
-<th>Effect</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>put</code></td>
-<td>Insert or replace a value and its deadline.</td>
-</tr>
-<tr>
-<td><code>update</code></td>
-<td>Replace a live entry&rsquo;s value and deadline; report whether it existed.</td>
-</tr>
-<tr>
-<td><code>get</code></td>
-<td>Return the value and whether the key is present.</td>
-</tr>
-<tr>
-<td><code>delete</code></td>
-<td>Remove a key; deleting an absent key has no effect.</td>
-</tr>
-<tr>
-<td><code>advance</code></td>
-<td>Move the clock forward and synchronously process all due expirations.</td>
-</tr>
-</tbody>
-</table>
-<h2 id="model-and-oracle">Model and oracle</h2>
-<p>The cache queues expiration events. The independent model stores only the
-current value and deadline for each key. After each operation, the oracle checks
-that both agree on every key&rsquo;s presence and value, that <code>pending</code> holds no due
-or past expirations, and that <code>len(entries)</code> matches the number of live keys. An
-older expiration must not remove a replacement whose deadline has not arrived.</p>
-<p>Every operation is built with <code>fuzztape.NewRecordedOp</code>, so <code>Machine.Exec</code>
-reports each call with its drawn arguments, such as <code>put(&quot;a&quot;, &quot;x&quot;, 2)</code>, and
-the tests compare those calls rather than bare op names.</p>
-<h2 id="corpus-and-regression">Corpus and regression</h2>
-<p>The fixed cache deletes an entry only if the expiration event still refers to
-that entry. The deliberately faulty variant skips this identity check and
-deletes whichever entry currently has the same key. An old event can therefore
-remove a refreshed value. The constructed regression tape is retained in
-<a href="https://github.com/tmc/fuzztape-examples/blob/main/ttlcache/testdata/fuzz/FuzzCache/refresh"><code>testdata/fuzz/FuzzCache/refresh</code></a>. It is 94
-bytes and decodes to 12 whole operations ending at clock 4:</p>
-<table>
-<thead>
-<tr>
-<th>Clock</th>
-<th>Operation</th>
-<th>Expected state</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>0</td>
-<td><code>put(&quot;a&quot;, &quot;x&quot;, 2)</code></td>
-<td><code>a</code> = <code>x</code>, expiring at 2</td>
-</tr>
-<tr>
-<td>1</td>
-<td><code>advance(1)</code></td>
-<td><code>a</code> = <code>x</code>, expiring at 2</td>
-</tr>
-<tr>
-<td>1</td>
-<td><code>update(&quot;a&quot;, &quot;y&quot;, 3)</code></td>
-<td><code>a</code> = <code>y</code>, expiring at 4</td>
-</tr>
-<tr>
-<td>2</td>
-<td><code>advance(1)</code></td>
-<td><code>a</code> = <code>y</code>; the old expiration fires</td>
-</tr>
-<tr>
-<td>2</td>
-<td><code>get(&quot;a&quot;)</code></td>
-<td><code>y</code></td>
-</tr>
-<tr>
-<td>3</td>
-<td><code>advance(1)</code></td>
-<td><code>a</code> = <code>y</code></td>
-</tr>
-<tr>
-<td>3</td>
-<td><code>get(&quot;a&quot;)</code></td>
-<td><code>y</code></td>
-</tr>
-<tr>
-<td>4</td>
-<td><code>advance(1)</code></td>
-<td><code>a</code> expires at its new deadline</td>
-</tr>
-<tr>
-<td>4</td>
-<td><code>get(&quot;a&quot;)</code></td>
-<td>absent</td>
-</tr>
-<tr>
-<td>4</td>
-<td><code>put(&quot;b&quot;, &quot;z&quot;, 2)</code></td>
-<td><code>b</code> = <code>z</code>, expiring at 6</td>
-</tr>
-<tr>
-<td>4</td>
-<td><code>delete(&quot;b&quot;)</code></td>
-<td><code>b</code> absent</td>
-</tr>
-<tr>
-<td>4</td>
-<td><code>get(&quot;b&quot;)</code></td>
-<td>absent</td>
-</tr>
-</tbody>
-</table>
-<p><code>TestCacheRefreshReplay</code> runs the fixed cache on the seed with <code>Machine.Exec</code>
-and requires exactly these calls, the value of <code>a</code> and <code>b</code> after each one, and
-a <code>Machine.Splits</code> terminal offset at the end of the input, which shows that
-no operation decoded from zeros past the end. The seed&rsquo;s byte values decode
-the same way under v0.2.0 and v0.3.0.</p>
-<h2 id="planted-bug">Planted bug</h2>
-<p><code>TestCacheCanary</code> runs the faulty variant two ways. <code>replay</code> executes the
-seed with <code>Machine.Exec</code> and requires the failure in the <code>Check</code> phase after
-the fourth call, with this message:</p>
-<div class="md-code">
-<pre class="chroma"><code><span class="line"><span class="cl">cache mismatch after advance(1) at now=2 key=&#34;a&#34;: got (&#34;&#34;, false), want (&#34;y&#34;, true)
-</span></span></code></pre></div>
-<p><code>discover</code> runs <code>Machine.Run</code> in a subprocess in an empty <code>t.TempDir()</code>, with
-<code>Name: &quot;&quot;</code> so nothing is saved, and <code>-fuzztape.seed=1</code>. It takes the shrunk
-input from the child&rsquo;s log, runs it again with <code>Machine.Exec</code> in the parent,
-and requires a <code>put, put, advance</code> sequence failing the oracle after the
-advance. It also requires that the child wrote no files.</p>
-<details class="md-accordion"><summary class="md-accordion-summary"><span class="md-accordion-title">Historical v0.3.0 notes</span></summary><div class="md-accordion-body"><p>With fuzztape v0.3.0 the parent logs:</p>
-<div class="md-code">
-<pre class="chroma"><code><span class="line"><span class="cl">mutant discovered and shrunk to 89 bytes:
-</span></span><span class="line"><span class="cl">	put(&#34;b&#34;, &#34;&#34;, 4)
-</span></span><span class="line"><span class="cl">	put(&#34;b&#34;, &#34;&#34;, 6)
-</span></span><span class="line"><span class="cl">	advance(5)
-</span></span><span class="line"><span class="cl">check after op 2: cache mismatch after advance(5) at now=5 key=&#34;b&#34;: got (&#34;&#34;, false), want (&#34;&#34;, true)
-</span></span></code></pre></div>
-<p>The second <code>put</code> replaces <code>b</code> with a deadline of 6; the first one&rsquo;s expiration
-at 4 then removes it. The canary checks the operation names, the phase, and
-the start of the message, not the arguments, which depend on how far
-shrinking gets. The shrinker does not trim the 7 bytes after the last
-operation, and the child&rsquo;s <code>op sequence</code> log shows the 12 operations of the
-unshrunk input, so the parent&rsquo;s <code>Exec</code> output is the one to read.</p>
-</div></details><h2 id="run">Run</h2>
-<p><code>TestCache</code>, <code>TestCacheRefreshReplay</code>, <code>TestCacheCorpusAudit</code>, and <code>FuzzCache</code>
-use the fixed variant. <code>TestCache</code> wraps the operations with <code>stats.Wrap</code> and
-asserts every operation executed, including live-key updates and empty-string
-values. <code>TestCacheCorpusAudit</code> runs <code>corpus.Audit</code> over the seed directory.</p>
-<p>From the repository root (<code>fuzztape v0.4.0</code>):</p>
+<h1 id="shrink-a-stale-timer-bug">Shrink a stale timer bug</h1>
+<p>A cache drops a fresh entry one tick early. Reduce twelve calls to three and see why an empty string exposes the bug.</p>
+<p>Write the same key twice, with the same value. Only the lifetime changes.
+When the first timer fires, the second write should still be there.</p>
+<p>Run the shrink test from the <a href="../docs/quickstart.html#use-the-examples-checkout">examples root</a>.</p>
 <div class="md-code" data-language="Shell">
 <span class="md-code-lang" aria-hidden="true">Shell</span>
-<pre class="chroma"><code><span class="line"><span class="cl">go <span class="nb">test</span> -count<span class="o">=</span><span class="m">1</span> ./ttlcache
-</span></span><span class="line"><span class="cl">go <span class="nb">test</span> -race -count<span class="o">=</span><span class="m">1</span> ./ttlcache
-</span></span><span class="line"><span class="cl">go <span class="nb">test</span> -count<span class="o">=</span><span class="m">1</span> ./ttlcache -run<span class="o">=</span><span class="s1">&#39;^TestCache(RefreshReplay|Canary|CorpusAudit)$&#39;</span> -v
-</span></span><span class="line"><span class="cl">go <span class="nb">test</span> ./ttlcache -run<span class="o">=</span><span class="s1">&#39;^$&#39;</span> -fuzz<span class="o">=</span><span class="s1">&#39;^FuzzCache$&#39;</span> -fuzztime<span class="o">=</span>5s -parallel<span class="o">=</span><span class="m">1</span>
+<pre class="chroma"><code><span class="line"><span class="cl">go <span class="nb">test</span> -count<span class="o">=</span><span class="m">1</span> -v ./ttlcache -run <span class="s1">&#39;^TestShrinkRefresh$&#39;</span>
 </span></span></code></pre></div>
-<p>On <code>fuzztape v0.4.0</code>, <code>TestCache</code> checks op coverage with <code>stats.Report.Check</code>
-and <code>canary_test.go</code> uses <code>internal/canarytest</code> (<code>Discover</code>, <code>CheckDual</code>,
-<code>HasShape</code>):</p>
+<p>One run printed this line, with the source location omitted.</p>
 <div class="md-code">
-<pre class="chroma"><code><span class="line"><span class="cl">canary_test.go:129: mutant discovered and shrunk to 89 bytes:
-</span></span><span class="line"><span class="cl">	put(&#34;b&#34;, &#34;&#34;, 4)
-</span></span><span class="line"><span class="cl">	put(&#34;b&#34;, &#34;&#34;, 6)
-</span></span><span class="line"><span class="cl">	advance(5)
+<pre class="chroma"><code><span class="line"><span class="cl">94 → 26 bytes: put(&#34;a&#34;, &#34;&#34;, 1), put(&#34;a&#34;, &#34;&#34;, 2), advance(1)
 </span></span></code></pre></div>
-<p><code>TestCache</code> runs 500 <code>Machine.Run</code> cases (using the default seed behavior; pass
-<code>-fuzztape.seed</code> to reproduce a specific run). Each case is limited to 128
-operations over four keys (<code>&quot;a&quot;</code>–<code>&quot;d&quot;</code>), values drawn from <code>&quot;&quot;</code>, <code>&quot;x&quot;</code>, <code>&quot;y&quot;</code>,
-and <code>&quot;z&quot;</code>, and TTLs and clock advances from 0 through 8 ticks drawn with
-<code>fuzztape.Duration</code>. These bounds keep clock arithmetic below overflow and
-frequently exercise empty values and same-value refreshes.</p>
-<h2 id="limits">Limits</h2>
-<p>All operations are sequential. Replaying the same tape starts the clock at zero
-and makes the same explicit advances, so timer delivery and wall-clock sleeps
-cannot affect the result. This example checks logical expiry behavior; it does
-not exercise concurrent access, operating-system timers, or wall-clock scheduling.</p>
+<p>The test passes when it finds a shorter tape that breaks the faulty cache
+and passes on the fixed one. The exact size can change as the shrinker evolves.</p>
+<h2 id="why-the-empty-string-matters">Why the empty string matters</h2>
+<p>Both writes happen at tick 0. The cache queues two timers for <code>a</code>.
+At tick 1, the first timer deletes whatever has that key. The second
+entry should live until tick 2.</p>
+<table>
+<thead>
+<tr>
+<th>Lookup at tick 1</th>
+<th>Value</th>
+<th>Present</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Faulty cache</td>
+<td><code>&quot;&quot;</code></td>
+<td><code>false</code></td>
+</tr>
+<tr>
+<td>Fixed cache</td>
+<td><code>&quot;&quot;</code></td>
+<td><code>true</code></td>
+</tr>
+</tbody>
+</table>
+<p>A check that compares only values would pass on both caches. The model
+keeps the latest deadline for each key and checks <strong>presence and value</strong>
+after every operation. That catches the loss during <code>advance</code>, so the
+shrinker can drop every explicit <code>get</code>.</p>
+<h2 id="which-timer-owns-the-entry">Which timer owns the entry?</h2>
+<p>Every write creates a fresh entry. Each timer remembers a pointer to
+the entry that scheduled it. The repair in <code>cache.go</code> checks that pointer
+before deleting a key when its timer fires.</p>
+<div class="md-code" data-language="Go">
+<span class="md-code-lang" aria-hidden="true">Go</span>
+<pre class="chroma"><code><span class="line"><span class="cl"><span class="k">if</span><span class="w"> </span><span class="nx">c</span><span class="p">.</span><span class="nx">entries</span><span class="p">[</span><span class="nx">event</span><span class="p">.</span><span class="nx">key</span><span class="p">]</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="nx">event</span><span class="p">.</span><span class="nx">entry</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nb">delete</span><span class="p">(</span><span class="nx">c</span><span class="p">.</span><span class="nx">entries</span><span class="p">,</span><span class="w"> </span><span class="nx">event</span><span class="p">.</span><span class="nx">key</span><span class="p">)</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="p">}</span><span class="w">
+</span></span></span></code></pre></div>
+<p>Comparing the two strings here would make the same mistake as the
+incomplete check above. Two different entries can hold the same value.</p>
+<h2 id="keep-the-longer-case-too">Keep the longer case too</h2>
+<div class="md-code" data-language="Shell">
+<span class="md-code-lang" aria-hidden="true">Shell</span>
+<pre class="chroma"><code><span class="line"><span class="cl">go <span class="nb">test</span> -count<span class="o">=</span><span class="m">1</span> -v ./ttlcache -run <span class="s1">&#39;^TestCacheRefreshReplay$&#39;</span>
+</span></span></code></pre></div>
+<p>The original <code>testdata/fuzz/FuzzCache/refresh</code> tape exercises twelve calls.
+An <code>update</code> at tick 1 moves the deadline from tick 2 to tick 4. Reads
+at ticks 2 and 3 must return <code>&quot;y&quot;</code>. At tick 4 the key must be absent.</p>
+<p>Each operation uses <code>NewRecordedOp</code> to record its arguments.
+The replay test checks the decoded calls, the state after each call,
+and the final byte offset. That catches a change in how the machine
+reads the tape even if the new sequence passes.</p>
+<p><a href="../docs/replay.html">Replay the short case in CI</a> · <a href="../framedstream/README.html">Retry a partial write</a></p>
 
 
             
 
 <footer class="page-footer">
-    <div class="last-updated">Last updated: 2026-12-11</div>
+    <div class="last-updated">Last updated: 2026-12-13</div>
     
 </footer>
 
@@ -2578,15 +2458,15 @@ not exercise concurrent access, operating-system timers, or wall-clock schedulin
 
 <nav class="page-nav" aria-label="Page navigation">
   
-  <a href="../leasepool/README.html" class="nav-prev" rel="prev">
+  <a href="../docs/replay.html" class="nav-prev" rel="prev">
     <span class="nav-label">Previous</span>
-    <span class="nav-title">leasepool — Resource Leaks</span>
+    <span class="nav-title">Replay a failure in CI</span>
   </a>
   
   
-  <a href="../boundedrecord/README.html" class="nav-next" rel="next">
+  <a href="../framedstream/README.html" class="nav-next" rel="next">
     <span class="nav-label">Next</span>
-    <span class="nav-title">boundedrecord — Alloc Bounds</span>
+    <span class="nav-title">Lose half an empty message</span>
   </a>
   
 </nav>

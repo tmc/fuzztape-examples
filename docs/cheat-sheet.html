@@ -5,15 +5,15 @@
     <!-- Font Awesome Free 7.2.0 by Fonticons, Inc. (https://fontawesome.com), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/) -->
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Cheat Sheet &amp; Agent Guide</title>
+    <title>Agent cheat sheet</title>
     
+<link rel="icon" href="../favicon.svg">
+<meta name="description" content="Copy a model-based test, keep candidate order deterministic, and verify what a passing result covers.">
 
-<meta name="description" content="Copyable fuzztape v0.4.0 model-based fuzzing skeleton, exact Go signatures, common failure modes, and deterministic verification loop.">
-
-<meta property="og:title" content="Cheat Sheet &amp; Agent Guide">
-<meta property="og:description" content="Copyable fuzztape v0.4.0 model-based fuzzing skeleton, exact Go signatures, common failure modes, and deterministic verification loop.">
+<meta property="og:title" content="Agent cheat sheet">
+<meta property="og:description" content="Copy a model-based test, keep candidate order deterministic, and verify what a passing result covers.">
 <meta property="og:type" content="article">
-<meta property="og:site_name" content="fuzztape-examples">
+<meta property="og:site_name" content="Fuzztape">
 
 
 <meta name="twitter:card" content="summary">
@@ -984,7 +984,126 @@
         color: var(--accent, #0969da);
     }
 
-    
+    /* Fuzztape Punch + Print brand layer for md2html.
+ * Palette: warm paper #FAFAF7, cobalt #1845EB, carbon #13161B,
+ * sparse vermilion #C03818; dark mode uses periwinkle #8AA7FF and chalk #FAFAF7. */
+
+:root {
+  --ft-paper: #FAFAF7;
+  --ft-carbon: #13161B;
+  --ft-cobalt: #1845EB;
+  --ft-periwinkle: #8AA7FF;
+  --ft-vermilion: #C03818;
+  --bg: var(--ft-paper);
+  --text-1: var(--ft-carbon);
+  --accent: var(--ft-cobalt);
+  --accent-hover: #1238C4;
+  --accent-soft: rgba(24, 69, 235, 0.09);
+  --accent-line: rgba(24, 69, 235, 0.35);
+  --ft-signature: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzNjYiIGhlaWdodD0iNjQiIHZpZXdCb3g9IjAgMCAzNjYgNjQiIGZpbGw9IiMxODQ1RUIiIGFyaWEtaGlkZGVuPSJ0cnVlIj48cGF0aCBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik00IDYwTDEyIDM0SDRMOCAyMkgxNkwxNyAxOFEyMSA0IDM2IDRINjRMNTkgMThIMzhRMzQgMTggMzMgMjJINTNMNDkgMzRIMjlMMjEgNjBaTTMyIDExYTMuNSAzLjUgMCAxIDAgNyAwYTMuNSAzLjUgMCAxIDAtNyAwTTQ0IDExYTMuNSAzLjUgMCAxIDAgNyAwYTMuNSAzLjUgMCAxIDAtNyAwIi8+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNzggNCkgc2NhbGUoMSAuOTQpIj48cGF0aCB0cmFuc2Zvcm09InRyYW5zbGF0ZSgwIDApIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik01IDUwVjIzSDBWMTRINVYxM1E1IDAgMjAgMEgyOFY5SDIyUTE2IDkgMTYgMTRIMjdWMjNIMTZWNTBaIi8+PHBhdGggdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMzAgMCkiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTAgMTRIMTFWMzVRMTEgNDIgMTcgNDJRMjQgNDIgMjQgMzNWMTRIMzVWNTBIMjRWNDZRMjAgNTEgMTMgNTFRMCA1MSAwIDM3WiIvPjxwYXRoIHRyYW5zZm9ybT0idHJhbnNsYXRlKDY5IDApIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik0wIDE0SDMzVjIyTDE1IDQxSDMzVjUwSDBWNDJMMTggMjNIMFoiLz48cGF0aCB0cmFuc2Zvcm09InRyYW5zbGF0ZSgxMDUgMCkiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTAgMTRIMzNWMjJMMTUgNDFIMzNWNTBIMFY0MkwxOCAyM0gwWiIvPjxwYXRoIHRyYW5zZm9ybT0idHJhbnNsYXRlKDE0MCAwKSIgZmlsbC1ydWxlPSJldmVub2RkIiBkPSJNNiA0SDE3VjE0SDI2VjIzSDE3VjM2UTE3IDQxIDIyIDQxSDI2VjUwSDE5UTYgNTAgNiAzOFYyM0gwVjE0SDZaIi8+PHBhdGggdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTY4IDApIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik0yIDI2UTMgMTMgMjAgMTNRMzYgMTMgMzYgMjhWNTBIMjVWNDZRMjEgNTEgMTMgNTFRMCA1MSAwIDQwUTAgMzAgMTMgMjlMMjUgMjhRMjUgMjEgMTkgMjFRMTMgMjEgMTMgMjZaTTI1IDM1TDE3IDM2UTExIDM2IDExIDQwUTExIDQzIDE2IDQzUTI1IDQzIDI1IDM1WiIvPjxwYXRoIHRyYW5zZm9ybT0idHJhbnNsYXRlKDIwOSAwKSIgZmlsbC1ydWxlPSJldmVub2RkIiBkPSJNMCAxNEgxMVYxOFExNSAxMyAyMiAxM0M0NCAxMyA0NCA1MSAyMyA1MVExNSA1MSAxMSA0NlY2M0gwWk0xOSAyMkM4IDIyIDggNDIgMTkgNDJDMzAgNDIgMzAgMjIgMTkgMjJaIi8+PHBhdGggdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMjUwIDApIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik0zNyAzNUgxMVExMiA0MyAyMCA0M1EyNCA0MyAyNiAzOUgzN1EzNCA1MSAxOSA1MUMtNiA1MSAtNyAxMyAxOSAxM1EzOCAxMyAzNyAzNVpNMTEgMjhIMjZDMjUgMTkgMTMgMTkgMTEgMjhaIi8+PC9nPjwvc3ZnPgo=");
+}
+
+.top-nav-title,
+.sidebar-header h1 {
+  display: block !important;
+  width: 160px !important;
+  height: 28px !important;
+  overflow: hidden;
+  color: transparent !important;
+  font-size: 0 !important;
+  background: var(--ft-signature) left center / contain no-repeat !important;
+}
+
+.sidebar-header h1 {
+  width: 174px !important;
+  height: 31px !important;
+  margin: 0 !important;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) body {
+    background-color: var(--ft-paper);
+    color: var(--ft-carbon);
+  }
+  .ft-brand-dark { display: none; }
+  .ft-brand-light { display: inline-block; }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --accent: var(--ft-periwinkle);
+    --accent-hover: #A9BCFF;
+    --accent-soft: rgba(138, 167, 255, 0.14);
+    --accent-line: rgba(138, 167, 255, 0.45);
+  }
+  .ft-brand-light { display: none; }
+  .ft-brand-dark { display: inline-block; }
+  :root:not([data-theme="light"]) .top-nav-title,
+  :root:not([data-theme="light"]) .sidebar-header h1 {
+    filter: brightness(1.85) saturate(0.75);
+  }
+}
+
+/* Explicit theme toggle support when md2html sets data-theme */
+html[data-theme="light"] body {
+  background-color: var(--ft-paper);
+  color: var(--ft-carbon);
+}
+html[data-theme="light"] .ft-brand-dark { display: none; }
+html[data-theme="light"] .ft-brand-light { display: inline-block; }
+
+html[data-theme="dark"] .ft-brand-light { display: none; }
+html[data-theme="dark"] .ft-brand-dark { display: inline-block; }
+html[data-theme="dark"] {
+  --accent: var(--ft-periwinkle);
+  --accent-hover: #A9BCFF;
+  --accent-soft: rgba(138, 167, 255, 0.14);
+  --accent-line: rgba(138, 167, 255, 0.45);
+}
+html[data-theme="dark"] .top-nav-title,
+html[data-theme="dark"] .sidebar-header h1 {
+  filter: brightness(1.85) saturate(0.75);
+}
+
+blockquote, .callout-warning, [data-callout="warning"] {
+  border-left-color: var(--ft-vermilion);
+}
+
+img[src*="signature-"] {
+  max-width: min(366px, 82vw);
+  height: auto;
+}
+
+img[src*="linux-beak.svg"] {
+  height: 1.15em;
+  width: auto;
+  vertical-align: -0.15em;
+  margin-right: 0.35em;
+}
+
+.ft-print-hero {
+  margin: 1rem 0 1.25rem;
+}
+.ft-print-hero img {
+  display: block;
+  width: 100%;
+  max-width: 720px;
+  height: auto;
+  border-radius: 10px;
+  border: 1px solid rgba(19, 22, 27, 0.12);
+}
+@media (prefers-color-scheme: dark) {
+  .ft-print-hero img {
+    border-color: rgba(250, 250, 247, 0.16);
+  }
+}
+html[data-theme="dark"] .ft-print-hero img {
+  border-color: rgba(250, 250, 247, 0.16);
+}
+
+/* Retain the README logo on GitHub. The docs header already displays it. */
+.main-content > h1 + p + p:has(> img[src$="/brand/signature-cobalt.svg"]:only-child) { display: none; }
+
     @media (prefers-color-scheme: dark) {
 /* Error */ :root:not([data-theme="light"]) .chroma .err { color: #f85149 }
 /* LineLink */ :root:not([data-theme="light"]) .chroma .lnlinks { outline: none; text-decoration: none; color: inherit }
@@ -1296,24 +1415,24 @@
 <style>
      
     :root {
-        --accent: #007D9C;
-        --accent-hover: #007D9C;
-        --accent-soft: color-mix(in srgb, #007D9C 10%, transparent);
-        --accent-line: color-mix(in srgb, #007D9C 40%, transparent);
+        --accent: #1845EB;
+        --accent-hover: #1845EB;
+        --accent-soft: color-mix(in srgb, #1845EB 10%, transparent);
+        --accent-line: color-mix(in srgb, #1845EB 40%, transparent);
     }
     @media (prefers-color-scheme: dark) {
         :root:not([data-theme="light"]) {
-            --accent: #007D9C;
-            --accent-hover: #007D9C;
-            --accent-soft: color-mix(in srgb, #007D9C 14%, transparent);
-            --accent-line: color-mix(in srgb, #007D9C 45%, transparent);
+            --accent: #8AA7FF;
+            --accent-hover: #8AA7FF;
+            --accent-soft: color-mix(in srgb, #8AA7FF 14%, transparent);
+            --accent-line: color-mix(in srgb, #8AA7FF 45%, transparent);
         }
     }
     :root[data-theme="dark"] {
-        --accent: #007D9C;
-        --accent-hover: #007D9C;
-        --accent-soft: color-mix(in srgb, #007D9C 14%, transparent);
-        --accent-line: color-mix(in srgb, #007D9C 45%, transparent);
+        --accent: #8AA7FF;
+        --accent-hover: #8AA7FF;
+        --accent-soft: color-mix(in srgb, #8AA7FF 14%, transparent);
+        --accent-line: color-mix(in srgb, #8AA7FF 45%, transparent);
     }
 </style>
 
@@ -1968,7 +2087,7 @@
             <span class="nav-toggle-bars" aria-hidden="true"></span>
         </button>
         
-        <a class="top-nav-title" href="../">fuzztape-examples</a>
+        <a class="top-nav-title" href="../">Fuzztape</a>
     </div>
     <div class="top-nav-center">
         
@@ -2001,7 +2120,7 @@
     <div class="docs-layout">
         <aside class="sidebar" id="site-sidebar">
             <div class="sidebar-header">
-                <h1>fuzztape-examples</h1>
+                <h1>Fuzztape</h1>
             </div>
             
 
@@ -2010,7 +2129,7 @@
 <ul class="nav-list">
 
   
-    <li class="nav-group">Start Here</li>
+    <li class="nav-group">Overview</li>
     
       
 <ul class="nav-list">
@@ -2019,7 +2138,7 @@
     <li class="nav-item level-1">
       <a href="../index.html">
         
-        Stateful fuzzing in plain go test
+        Stateful testing in Go
       </a>
       
     </li>
@@ -2027,9 +2146,9 @@
 
   
     <li class="nav-item level-1">
-      <a href="quickstart.html">
+      <a href="how-it-works.html">
         
-        Quickstart
+        How Fuzztape works
       </a>
       
     </li>
@@ -2039,27 +2158,7 @@
     <li class="nav-item level-1">
       <a href="compare.html">
         
-        Compare &amp; FAQ
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="api-reference.html">
-        
-        API &amp; Capability Tour
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="cheat-sheet.html" class="active" aria-current="page">
-        
-        Cheat Sheet &amp; Agent Guide
+        Choose a testing tool
       </a>
       
     </li>
@@ -2071,16 +2170,16 @@
   
 
   
-    <li class="nav-group">Field Guide</li>
+    <li class="nav-group">Get started</li>
     
       
 <ul class="nav-list">
 
   
     <li class="nav-item level-1">
-      <a href="field-guide/01-four-op-bug.html">
+      <a href="quickstart.html">
         
-        01. Four-Op Sequence Bugs
+        Write your first test
       </a>
       
     </li>
@@ -2088,29 +2187,9 @@
 
   
     <li class="nav-item level-1">
-      <a href="field-guide/02-tautological-models.html">
+      <a href="replay.html">
         
-        02. Non-Tautological Oracles
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="field-guide/03-negative-controls.html">
-        
-        03. Negative-Control Canaries
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="field-guide/04-synctest-dpor.html">
-        
-        04. Deterministic Concurrency
+        Replay a failure in CI
       </a>
       
     </li>
@@ -2122,26 +2201,26 @@
   
 
   
-    <li class="nav-group">Go Examples</li>
+    <li class="nav-group">Featured examples</li>
     
       
 <ul class="nav-list">
+
+  
+    <li class="nav-item level-1">
+      <a href="../ttlcache/README.html">
+        
+        Shrink a stale timer bug
+      </a>
+      
+    </li>
+  
 
   
     <li class="nav-item level-1">
       <a href="../framedstream/README.html">
         
-        framedstream — Partial I/O
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../transferledger/README.html">
-        
-        transferledger — Conservation
+        Lose half an empty message
       </a>
       
     </li>
@@ -2151,58 +2230,17 @@
     <li class="nav-item level-1">
       <a href="../walstore/README.html">
         
-        walstore — Crash-Safe WAL
+        Lose a write on reopen
       </a>
       
     </li>
   
-
-  
-    <li class="nav-item level-1">
-      <a href="../leasepool/README.html">
-        
-        leasepool — Resource Leaks
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../ttlcache/README.html">
-        
-        ttlcache — Stale Expiry
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../boundedrecord/README.html">
-        
-        boundedrecord — Alloc Bounds
-      </a>
-      
-    </li>
-  
-
-</ul>
-
-    
-  
-
-  
-    <li class="nav-group">Concurrency</li>
-    
-      
-<ul class="nav-list">
 
   
     <li class="nav-item level-1">
       <a href="../workqueue/README.html">
         
-        workqueue — FIFO Queue
+        Dequeue one item twice
       </a>
       
     </li>
@@ -2210,19 +2248,9 @@
 
   
     <li class="nav-item level-1">
-      <a href="../walreset/README.html">
+      <a href="native-coverage.html">
         
-        walreset — WAL-Reset Race
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../cachedstore/README.html">
-        
-        cachedstore — Snapshot Cache
+        See inside a C parser
       </a>
       
     </li>
@@ -2234,16 +2262,16 @@
   
 
   
-    <li class="nav-group">C &amp; Native Fuzzing</li>
+    <li class="nav-group">Field guide</li>
     
       
 <ul class="nav-list">
 
   
     <li class="nav-item level-1">
-      <a href="fuzzing-c-libraries.html">
+      <a href="field-guide/01-four-op-bug.html">
         
-        Fuzzing C Libraries
+        1. Lose a write in four calls
       </a>
       
     </li>
@@ -2251,9 +2279,9 @@
 
   
     <li class="nav-item level-1">
-      <a href="../c-libfuzzer/README.html">
+      <a href="field-guide/02-tautological-models.html">
         
-        c-libfuzzer — C &#43; ASan
+        2. Decide what may survive
       </a>
       
     </li>
@@ -2261,9 +2289,19 @@
 
   
     <li class="nav-item level-1">
-      <a href="../combined-libfuzzer/README.html">
+      <a href="field-guide/03-negative-controls.html">
         
-        combined-libfuzzer — Go &#43; C
+        3. Test the test
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="field-guide/04-synctest-dpor.html">
+        
+        4. Control the schedule
       </a>
       
     </li>
@@ -2275,16 +2313,16 @@
   
 
   
-    <li class="nav-group">Research Labs &amp; Evidence</li>
+    <li class="nav-group">Reference</li>
     
       
 <ul class="nav-list">
 
   
     <li class="nav-item level-1">
-      <a href="../ccoverexample/README.html">
+      <a href="api-reference.html">
         
-        ccoverexample (Prototype)
+        API reference
       </a>
       
     </li>
@@ -2292,9 +2330,9 @@
 
   
     <li class="nav-item level-1">
-      <a href="../swiftcoverexample/README.html">
+      <a href="cheat-sheet.html" class="active" aria-current="page">
         
-        swiftcoverexample (Prototype)
+        Agent cheat sheet
       </a>
       
     </li>
@@ -2302,49 +2340,9 @@
 
   
     <li class="nav-item level-1">
-      <a href="../c-libfuzzer/EVIDENCE.html">
+      <a href="more-examples.html">
         
-        Evidence: c-libfuzzer
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../ccoverexample/EVIDENCE.html">
-        
-        Evidence: ccoverexample
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../swiftcoverexample/EVIDENCE.html">
-        
-        Evidence: swiftcoverexample
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../ccoverexample/design/EXTERNAL_C_COVERAGE.html">
-        
-        Design: External C Coverage
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../ccoverexample/design/DYLIB_DSYM_ATTRIBUTION.html">
-        
-        Design: dSYM Attribution
+        More examples
       </a>
       
     </li>
@@ -2367,257 +2365,125 @@
 <nav class="breadcrumb" aria-label="Breadcrumb">
   <ol>
     
-    <li><a href="">Start Here</a></li>
+    <li><a href="">Reference</a></li>
     
     
-    <li aria-current="page">Cheat Sheet &amp; Agent Guide</li>
+    <li aria-current="page">Agent cheat sheet</li>
     
   </ol>
 </nav>
 
 
             
-<h1 id="cheat-sheet-&amp;-agent-guide">Cheat Sheet &amp; Agent Guide</h1>
-<p>Copyable fuzztape v0.4.0 model-based fuzzing skeleton, exact Go signatures, common failure modes, and deterministic verification loop.</p>
-<p>Exact <code>github.com/tmc/fuzztape v0.4.0</code> contract for humans and coding agents. Every signature below matches <code>v0.4.0</code> (<code>Go 1.26+</code>, zero third-party dependencies).</p>
-<h2 id="copyable-full-contract-skeleton">Copyable Full-Contract Skeleton</h2>
-<p>Save as <code>example_test.go</code>. It compiles with zero external helpers, shares one corpus between <code>TestX</code> and <code>FuzzX</code>, compares <code>SUT</code> against an independent <code>Model</code>, and uses deterministic candidate iteration for <code>fuzztape.OpOver</code>:</p>
+<h1 id="agent-cheat-sheet">Agent cheat sheet</h1>
+<p>Copy a model-based test, keep candidate order deterministic, and verify what a passing result covers.</p>
+<p><strong>Before editing</strong>, identify the module with <code>go env GOMOD</code> and the
+dependency with <code>go list -m github.com/tmc/fuzztape</code>. Check for a local
+replacement. The <a href="api-reference.html">API reference</a> describes the v0.6.0 candidate.</p>
+<h2 id="start-with-a-check-you-can-falsify">Start with a check you can falsify</h2>
+<p>Save this as <code>set_test.go</code> in an empty module with the <a href="quickstart.html">quickstart setup</a>.
+A map stores a set. A bit mask independently records which values should
+exist. Deletion candidates come from the mask in ascending order.</p>
 <div class="md-code" data-language="Go">
 <span class="md-code-lang" aria-hidden="true">Go</span>
-<pre class="chroma"><code><span class="line"><span class="cl"><span class="kn">package</span><span class="w"> </span><span class="nx">example_test</span><span class="w">
+<pre class="chroma"><code><span class="line"><span class="cl"><span class="kn">package</span><span class="w"> </span><span class="nx">set_test</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="kn">import</span><span class="w"> </span><span class="p">(</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="s">&#34;maps&#34;</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="s">&#34;testing&#34;</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="s">&#34;github.com/tmc/fuzztape&#34;</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="s">&#34;github.com/tmc/fuzztape/model&#34;</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="p">)</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="kd">type</span><span class="w"> </span><span class="p">(</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nx">SUT</span><span class="w">   </span><span class="p">=</span><span class="w"> </span><span class="kd">map</span><span class="p">[</span><span class="kt">string</span><span class="p">]</span><span class="kt">int</span><span class="w"> </span><span class="c1">// replace with your system under test</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nx">Model</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="kd">map</span><span class="p">[</span><span class="kt">string</span><span class="p">]</span><span class="kt">int</span><span class="w"> </span><span class="c1">// replace with an independent reference model</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nx">putIn</span><span class="w"> </span><span class="kd">struct</span><span class="w"> </span><span class="p">{</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">		</span><span class="nx">k</span><span class="w"> </span><span class="kt">string</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">		</span><span class="nx">v</span><span class="w"> </span><span class="kt">int</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="p">}</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="p">)</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="kd">type</span><span class="w"> </span><span class="nx">set</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="kd">map</span><span class="p">[</span><span class="kt">int</span><span class="p">]</span><span class="kt">bool</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="kd">type</span><span class="w"> </span><span class="nx">pair</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="nx">model</span><span class="p">.</span><span class="nx">Pair</span><span class="p">[</span><span class="nx">set</span><span class="p">,</span><span class="w"> </span><span class="o">*</span><span class="kt">uint</span><span class="p">]</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="kd">var</span><span class="w"> </span><span class="p">(</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nx">keys</span><span class="w">    </span><span class="p">=</span><span class="w"> </span><span class="p">[]</span><span class="kt">string</span><span class="p">{</span><span class="s">&#34;a&#34;</span><span class="p">,</span><span class="w"> </span><span class="s">&#34;b&#34;</span><span class="p">,</span><span class="w"> </span><span class="s">&#34;c&#34;</span><span class="p">}</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nx">machine</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="nx">fuzztape</span><span class="p">.</span><span class="nx">Machine</span><span class="p">[</span><span class="nx">model</span><span class="p">.</span><span class="nx">Pair</span><span class="p">[</span><span class="nx">SUT</span><span class="p">,</span><span class="w"> </span><span class="nx">Model</span><span class="p">]]{</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">		</span><span class="nx">Name</span><span class="p">:</span><span class="w"> </span><span class="s">&#34;FuzzX&#34;</span><span class="p">,</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">		</span><span class="nx">Init</span><span class="p">:</span><span class="w"> </span><span class="nx">model</span><span class="p">.</span><span class="nf">Init</span><span class="p">(</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">			</span><span class="kd">func</span><span class="p">(</span><span class="o">*</span><span class="nx">fuzztape</span><span class="p">.</span><span class="nx">T</span><span class="p">)</span><span class="w"> </span><span class="nx">SUT</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="nx">SUT</span><span class="p">{}</span><span class="w"> </span><span class="p">},</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">			</span><span class="kd">func</span><span class="p">(</span><span class="o">*</span><span class="nx">fuzztape</span><span class="p">.</span><span class="nx">T</span><span class="p">)</span><span class="w"> </span><span class="nx">Model</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="nx">Model</span><span class="p">{}</span><span class="w"> </span><span class="p">},</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="kd">var</span><span class="w"> </span><span class="nx">machine</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="nx">fuzztape</span><span class="p">.</span><span class="nx">Machine</span><span class="p">[</span><span class="nx">pair</span><span class="p">]{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nx">Name</span><span class="p">:</span><span class="w"> </span><span class="s">&#34;FuzzSet&#34;</span><span class="p">,</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nx">Init</span><span class="p">:</span><span class="w"> </span><span class="nx">model</span><span class="p">.</span><span class="nf">Init</span><span class="p">(</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">		</span><span class="kd">func</span><span class="p">(</span><span class="o">*</span><span class="nx">fuzztape</span><span class="p">.</span><span class="nx">T</span><span class="p">)</span><span class="w"> </span><span class="nx">set</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="nx">set</span><span class="p">{}</span><span class="w"> </span><span class="p">},</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">		</span><span class="kd">func</span><span class="p">(</span><span class="o">*</span><span class="nx">fuzztape</span><span class="p">.</span><span class="nx">T</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="kt">uint</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="nb">new</span><span class="p">(</span><span class="kt">uint</span><span class="p">)</span><span class="w"> </span><span class="p">},</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="p">),</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nx">Ops</span><span class="p">:</span><span class="w"> </span><span class="p">[]</span><span class="nx">fuzztape</span><span class="p">.</span><span class="nx">Op</span><span class="p">[</span><span class="nx">pair</span><span class="p">]{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">		</span><span class="nx">model</span><span class="p">.</span><span class="nf">Do</span><span class="p">(</span><span class="s">&#34;add&#34;</span><span class="p">,</span><span class="w"> </span><span class="nx">fuzztape</span><span class="p">.</span><span class="nf">IntRange</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">7</span><span class="p">),</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">			</span><span class="kd">func</span><span class="p">(</span><span class="nx">_</span><span class="w"> </span><span class="o">*</span><span class="nx">fuzztape</span><span class="p">.</span><span class="nx">T</span><span class="p">,</span><span class="w"> </span><span class="nx">s</span><span class="w"> </span><span class="nx">set</span><span class="p">,</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="kt">int</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">s</span><span class="p">[</span><span class="nx">i</span><span class="p">]</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="kc">true</span><span class="w"> </span><span class="p">},</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">			</span><span class="kd">func</span><span class="p">(</span><span class="nx">_</span><span class="w"> </span><span class="o">*</span><span class="nx">fuzztape</span><span class="p">.</span><span class="nx">T</span><span class="p">,</span><span class="w"> </span><span class="nx">m</span><span class="w"> </span><span class="o">*</span><span class="kt">uint</span><span class="p">,</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="kt">int</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">*</span><span class="nx">m</span><span class="w"> </span><span class="o">|=</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="p">},</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">		</span><span class="p">),</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">		</span><span class="nx">Ops</span><span class="p">:</span><span class="w"> </span><span class="p">[]</span><span class="nx">fuzztape</span><span class="p">.</span><span class="nx">Op</span><span class="p">[</span><span class="nx">model</span><span class="p">.</span><span class="nx">Pair</span><span class="p">[</span><span class="nx">SUT</span><span class="p">,</span><span class="w"> </span><span class="nx">Model</span><span class="p">]]{</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">			</span><span class="nx">model</span><span class="p">.</span><span class="nf">Op</span><span class="p">(</span><span class="s">&#34;put&#34;</span><span class="p">,</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">				</span><span class="kd">func</span><span class="p">(</span><span class="nx">t</span><span class="w"> </span><span class="o">*</span><span class="nx">fuzztape</span><span class="p">.</span><span class="nx">Tape</span><span class="p">)</span><span class="w"> </span><span class="nx">putIn</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="nx">putIn</span><span class="p">{</span><span class="nx">fuzztape</span><span class="p">.</span><span class="nf">Pick</span><span class="p">(</span><span class="nx">t</span><span class="p">,</span><span class="w"> </span><span class="nx">keys</span><span class="p">),</span><span class="w"> </span><span class="nx">fuzztape</span><span class="p">.</span><span class="nf">IntRange</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">9</span><span class="p">)(</span><span class="nx">t</span><span class="p">)}</span><span class="w"> </span><span class="p">},</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">				</span><span class="kd">func</span><span class="p">(</span><span class="nx">_</span><span class="w"> </span><span class="o">*</span><span class="nx">fuzztape</span><span class="p">.</span><span class="nx">T</span><span class="p">,</span><span class="w"> </span><span class="nx">s</span><span class="w"> </span><span class="nx">SUT</span><span class="p">,</span><span class="w"> </span><span class="nx">a</span><span class="w"> </span><span class="nx">putIn</span><span class="p">)</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">s</span><span class="p">[</span><span class="nx">a</span><span class="p">.</span><span class="nx">k</span><span class="p">]</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="nx">a</span><span class="p">.</span><span class="nx">v</span><span class="p">;</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="nb">len</span><span class="p">(</span><span class="nx">s</span><span class="p">)</span><span class="w"> </span><span class="p">},</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">				</span><span class="kd">func</span><span class="p">(</span><span class="nx">_</span><span class="w"> </span><span class="o">*</span><span class="nx">fuzztape</span><span class="p">.</span><span class="nx">T</span><span class="p">,</span><span class="w"> </span><span class="nx">m</span><span class="w"> </span><span class="nx">Model</span><span class="p">,</span><span class="w"> </span><span class="nx">a</span><span class="w"> </span><span class="nx">putIn</span><span class="p">)</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">m</span><span class="p">[</span><span class="nx">a</span><span class="p">.</span><span class="nx">k</span><span class="p">]</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="nx">a</span><span class="p">.</span><span class="nx">v</span><span class="p">;</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="nb">len</span><span class="p">(</span><span class="nx">m</span><span class="p">)</span><span class="w"> </span><span class="p">},</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">			</span><span class="p">),</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">			</span><span class="nx">fuzztape</span><span class="p">.</span><span class="nf">OpOver</span><span class="p">(</span><span class="s">&#34;del&#34;</span><span class="p">,</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">				</span><span class="kd">func</span><span class="p">(</span><span class="nx">p</span><span class="w"> </span><span class="nx">model</span><span class="p">.</span><span class="nx">Pair</span><span class="p">[</span><span class="nx">SUT</span><span class="p">,</span><span class="w"> </span><span class="nx">Model</span><span class="p">])</span><span class="w"> </span><span class="p">[]</span><span class="kt">string</span><span class="w"> </span><span class="p">{</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">					</span><span class="kd">var</span><span class="w"> </span><span class="nx">live</span><span class="w"> </span><span class="p">[]</span><span class="kt">string</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">					</span><span class="k">for</span><span class="w"> </span><span class="nx">_</span><span class="p">,</span><span class="w"> </span><span class="nx">k</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="k">range</span><span class="w"> </span><span class="nx">keys</span><span class="w"> </span><span class="p">{</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">						</span><span class="k">if</span><span class="w"> </span><span class="nx">_</span><span class="p">,</span><span class="w"> </span><span class="nx">ok</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">p</span><span class="p">.</span><span class="nx">Model</span><span class="p">[</span><span class="nx">k</span><span class="p">];</span><span class="w"> </span><span class="nx">ok</span><span class="w"> </span><span class="p">{</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">							</span><span class="nx">live</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="nb">append</span><span class="p">(</span><span class="nx">live</span><span class="p">,</span><span class="w"> </span><span class="nx">k</span><span class="p">)</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">						</span><span class="p">}</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">					</span><span class="p">}</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">					</span><span class="k">return</span><span class="w"> </span><span class="nx">live</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">				</span><span class="p">},</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">				</span><span class="kd">func</span><span class="p">(</span><span class="nx">_</span><span class="w"> </span><span class="o">*</span><span class="nx">fuzztape</span><span class="p">.</span><span class="nx">T</span><span class="p">,</span><span class="w"> </span><span class="nx">p</span><span class="w"> </span><span class="nx">model</span><span class="p">.</span><span class="nx">Pair</span><span class="p">[</span><span class="nx">SUT</span><span class="p">,</span><span class="w"> </span><span class="nx">Model</span><span class="p">],</span><span class="w"> </span><span class="nx">k</span><span class="w"> </span><span class="kt">string</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nb">delete</span><span class="p">(</span><span class="nx">p</span><span class="p">.</span><span class="nx">SUT</span><span class="p">,</span><span class="w"> </span><span class="nx">k</span><span class="p">);</span><span class="w"> </span><span class="nb">delete</span><span class="p">(</span><span class="nx">p</span><span class="p">.</span><span class="nx">Model</span><span class="p">,</span><span class="w"> </span><span class="nx">k</span><span class="p">)</span><span class="w"> </span><span class="p">},</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">			</span><span class="p">),</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">		</span><span class="p">},</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">		</span><span class="nx">Check</span><span class="p">:</span><span class="w"> </span><span class="kd">func</span><span class="p">(</span><span class="nx">t</span><span class="w"> </span><span class="o">*</span><span class="nx">fuzztape</span><span class="p">.</span><span class="nx">T</span><span class="p">,</span><span class="w"> </span><span class="nx">p</span><span class="w"> </span><span class="nx">model</span><span class="p">.</span><span class="nx">Pair</span><span class="p">[</span><span class="nx">SUT</span><span class="p">,</span><span class="w"> </span><span class="nx">Model</span><span class="p">])</span><span class="w"> </span><span class="p">{</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">			</span><span class="k">if</span><span class="w"> </span><span class="p">!</span><span class="nx">maps</span><span class="p">.</span><span class="nf">Equal</span><span class="p">(</span><span class="nx">p</span><span class="p">.</span><span class="nx">SUT</span><span class="p">,</span><span class="w"> </span><span class="nx">p</span><span class="p">.</span><span class="nx">Model</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">				</span><span class="nx">t</span><span class="p">.</span><span class="nf">Fatalf</span><span class="p">(</span><span class="s">&#34;diverged: sut=%v model=%v&#34;</span><span class="p">,</span><span class="w"> </span><span class="nx">p</span><span class="p">.</span><span class="nx">SUT</span><span class="p">,</span><span class="w"> </span><span class="nx">p</span><span class="p">.</span><span class="nx">Model</span><span class="p">)</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">		</span><span class="nx">fuzztape</span><span class="p">.</span><span class="nf">OpOver</span><span class="p">(</span><span class="s">&#34;remove&#34;</span><span class="p">,</span><span class="w"> </span><span class="kd">func</span><span class="p">(</span><span class="nx">p</span><span class="w"> </span><span class="nx">pair</span><span class="p">)</span><span class="w"> </span><span class="p">[]</span><span class="kt">int</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">			</span><span class="kd">var</span><span class="w"> </span><span class="nx">live</span><span class="w"> </span><span class="p">[]</span><span class="kt">int</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">			</span><span class="k">for</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="k">range</span><span class="w"> </span><span class="mi">8</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">				</span><span class="k">if</span><span class="w"> </span><span class="o">*</span><span class="nx">p</span><span class="p">.</span><span class="nx">Model</span><span class="o">&amp;</span><span class="p">(</span><span class="mi">1</span><span class="o">&lt;&lt;</span><span class="nx">i</span><span class="p">)</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">					</span><span class="nx">live</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="nb">append</span><span class="p">(</span><span class="nx">live</span><span class="p">,</span><span class="w"> </span><span class="nx">i</span><span class="p">)</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">				</span><span class="p">}</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">			</span><span class="p">}</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">		</span><span class="p">},</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="p">}</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="p">)</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="kd">func</span><span class="w"> </span><span class="nf">FuzzX</span><span class="p">(</span><span class="nx">f</span><span class="w"> </span><span class="o">*</span><span class="nx">testing</span><span class="p">.</span><span class="nx">F</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">machine</span><span class="p">.</span><span class="nf">Fuzz</span><span class="p">(</span><span class="nx">f</span><span class="p">)</span><span class="w"> </span><span class="p">}</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="kd">func</span><span class="w"> </span><span class="nf">TestX</span><span class="p">(</span><span class="nx">t</span><span class="w"> </span><span class="o">*</span><span class="nx">testing</span><span class="p">.</span><span class="nx">T</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">machine</span><span class="p">.</span><span class="nf">Run</span><span class="p">(</span><span class="nx">t</span><span class="p">,</span><span class="w"> </span><span class="mi">500</span><span class="p">)</span><span class="w"> </span><span class="p">}</span><span class="w">
-</span></span></span></code></pre></div>
-<h2 id="exact-v0-4-0-signature-quick-reference">Exact <code>v0.4.0</code> Signature Quick-Reference</h2>
-<h3 id="core-machine-&amp;-operations-github-com/tmc/fuzztape">Core Machine &amp; Operations (<code>github.com/tmc/fuzztape</code>)</h3>
-<div class="md-code" data-language="Go">
-<span class="md-code-lang" aria-hidden="true">Go</span>
-<pre class="chroma"><code><span class="line"><span class="cl"><span class="kd">type</span><span class="w"> </span><span class="nx">Machine</span><span class="p">[</span><span class="nx">S</span><span class="w"> </span><span class="kt">any</span><span class="p">]</span><span class="w"> </span><span class="kd">struct</span><span class="w"> </span><span class="p">{</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nx">Init</span><span class="w">   </span><span class="kd">func</span><span class="p">(</span><span class="nx">t</span><span class="w"> </span><span class="o">*</span><span class="nx">T</span><span class="p">)</span><span class="w"> </span><span class="nx">S</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nx">Ops</span><span class="w">    </span><span class="p">[]</span><span class="nx">Op</span><span class="p">[</span><span class="nx">S</span><span class="p">]</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nx">Check</span><span class="w">  </span><span class="kd">func</span><span class="p">(</span><span class="nx">t</span><span class="w"> </span><span class="o">*</span><span class="nx">T</span><span class="p">,</span><span class="w"> </span><span class="nx">s</span><span class="w"> </span><span class="nx">S</span><span class="p">)</span><span class="w"> </span><span class="c1">// must not draw from the tape</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nx">MaxOps</span><span class="w"> </span><span class="kt">int</span><span class="w">             </span><span class="c1">// 0 means 64</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nx">Name</span><span class="w">   </span><span class="kt">string</span><span class="w">          </span><span class="c1">// match &#34;FuzzX&#34; to share testdata/fuzz/FuzzX/</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nx">Bubble</span><span class="w"> </span><span class="kt">bool</span><span class="w">            </span><span class="c1">// run each case in a testing/synctest bubble</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nx">Stall</span><span class="w">  </span><span class="nx">time</span><span class="p">.</span><span class="nx">Duration</span><span class="w">   </span><span class="c1">// Bubble + Run wedge timeout; 0 means 30s, negative disables</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">			</span><span class="k">return</span><span class="w"> </span><span class="nx">live</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">		</span><span class="p">},</span><span class="w"> </span><span class="kd">func</span><span class="p">(</span><span class="nx">_</span><span class="w"> </span><span class="o">*</span><span class="nx">fuzztape</span><span class="p">.</span><span class="nx">T</span><span class="p">,</span><span class="w"> </span><span class="nx">p</span><span class="w"> </span><span class="nx">pair</span><span class="p">,</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="kt">int</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">			</span><span class="nb">delete</span><span class="p">(</span><span class="nx">p</span><span class="p">.</span><span class="nx">SUT</span><span class="p">,</span><span class="w"> </span><span class="nx">i</span><span class="p">)</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">			</span><span class="o">*</span><span class="nx">p</span><span class="p">.</span><span class="nx">Model</span><span class="w"> </span><span class="o">&amp;^=</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="nx">i</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">		</span><span class="p">}),</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="p">},</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nx">Check</span><span class="p">:</span><span class="w"> </span><span class="kd">func</span><span class="p">(</span><span class="nx">t</span><span class="w"> </span><span class="o">*</span><span class="nx">fuzztape</span><span class="p">.</span><span class="nx">T</span><span class="p">,</span><span class="w"> </span><span class="nx">p</span><span class="w"> </span><span class="nx">pair</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">		</span><span class="k">for</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="k">range</span><span class="w"> </span><span class="mi">8</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">			</span><span class="k">if</span><span class="w"> </span><span class="nx">p</span><span class="p">.</span><span class="nx">SUT</span><span class="p">[</span><span class="nx">i</span><span class="p">]</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="p">(</span><span class="o">*</span><span class="nx">p</span><span class="p">.</span><span class="nx">Model</span><span class="o">&amp;</span><span class="p">(</span><span class="mi">1</span><span class="o">&lt;&lt;</span><span class="nx">i</span><span class="p">)</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">				</span><span class="nx">t</span><span class="p">.</span><span class="nf">Fatalf</span><span class="p">(</span><span class="s">&#34;membership differs for %d&#34;</span><span class="p">,</span><span class="w"> </span><span class="nx">i</span><span class="p">)</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">			</span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">		</span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="p">},</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="p">}</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="kd">func</span><span class="w"> </span><span class="p">(</span><span class="nx">m</span><span class="w"> </span><span class="nx">Machine</span><span class="p">[</span><span class="nx">S</span><span class="p">])</span><span class="w"> </span><span class="nf">Run</span><span class="p">(</span><span class="nx">t</span><span class="w"> </span><span class="o">*</span><span class="nx">testing</span><span class="p">.</span><span class="nx">T</span><span class="p">,</span><span class="w"> </span><span class="nx">iters</span><span class="w"> </span><span class="kt">int</span><span class="p">)</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="kd">func</span><span class="w"> </span><span class="p">(</span><span class="nx">m</span><span class="w"> </span><span class="nx">Machine</span><span class="p">[</span><span class="nx">S</span><span class="p">])</span><span class="w"> </span><span class="nf">Fuzz</span><span class="p">(</span><span class="nx">f</span><span class="w"> </span><span class="o">*</span><span class="nx">testing</span><span class="p">.</span><span class="nx">F</span><span class="p">)</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="kd">func</span><span class="w"> </span><span class="p">(</span><span class="nx">m</span><span class="w"> </span><span class="nx">Machine</span><span class="p">[</span><span class="nx">S</span><span class="p">])</span><span class="w"> </span><span class="nf">Exec</span><span class="p">(</span><span class="nx">data</span><span class="w"> </span><span class="p">[]</span><span class="kt">byte</span><span class="p">)</span><span class="w"> </span><span class="nx">Result</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="kd">func</span><span class="w"> </span><span class="p">(</span><span class="nx">m</span><span class="w"> </span><span class="nx">Machine</span><span class="p">[</span><span class="nx">S</span><span class="p">])</span><span class="w"> </span><span class="nf">Replay</span><span class="p">(</span><span class="nx">t</span><span class="w"> </span><span class="o">*</span><span class="nx">testing</span><span class="p">.</span><span class="nx">T</span><span class="p">,</span><span class="w"> </span><span class="nx">data</span><span class="w"> </span><span class="p">[]</span><span class="kt">byte</span><span class="p">)</span><span class="w"> </span><span class="kt">bool</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="kd">type</span><span class="w"> </span><span class="nx">Op</span><span class="p">[</span><span class="nx">S</span><span class="w"> </span><span class="kt">any</span><span class="p">]</span><span class="w"> </span><span class="kd">struct</span><span class="w"> </span><span class="p">{</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nx">Name</span><span class="w">   </span><span class="kt">string</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nx">Weight</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="c1">// 0 means 1</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nx">When</span><span class="w">   </span><span class="kd">func</span><span class="p">(</span><span class="nx">s</span><span class="w"> </span><span class="nx">S</span><span class="p">)</span><span class="w"> </span><span class="kt">bool</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nx">Apply</span><span class="w">  </span><span class="kd">func</span><span class="p">(</span><span class="nx">t</span><span class="w"> </span><span class="o">*</span><span class="nx">T</span><span class="p">,</span><span class="w"> </span><span class="nx">s</span><span class="w"> </span><span class="nx">S</span><span class="p">)</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="p">}</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="kd">func</span><span class="w"> </span><span class="nx">NewOp</span><span class="p">[</span><span class="nx">S</span><span class="p">,</span><span class="w"> </span><span class="nx">A</span><span class="w"> </span><span class="kt">any</span><span class="p">](</span><span class="nx">name</span><span class="w"> </span><span class="kt">string</span><span class="p">,</span><span class="w"> </span><span class="nx">g</span><span class="w"> </span><span class="nx">Gen</span><span class="p">[</span><span class="nx">A</span><span class="p">],</span><span class="w"> </span><span class="nx">apply</span><span class="w"> </span><span class="kd">func</span><span class="p">(</span><span class="nx">t</span><span class="w"> </span><span class="o">*</span><span class="nx">T</span><span class="p">,</span><span class="w"> </span><span class="nx">s</span><span class="w"> </span><span class="nx">S</span><span class="p">,</span><span class="w"> </span><span class="nx">v</span><span class="w"> </span><span class="nx">A</span><span class="p">))</span><span class="w"> </span><span class="nx">Op</span><span class="p">[</span><span class="nx">S</span><span class="p">]</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="kd">func</span><span class="w"> </span><span class="nx">NewRecordedOp</span><span class="p">[</span><span class="nx">S</span><span class="p">,</span><span class="w"> </span><span class="nx">A</span><span class="w"> </span><span class="kt">any</span><span class="p">](</span><span class="nx">name</span><span class="w"> </span><span class="kt">string</span><span class="p">,</span><span class="w"> </span><span class="nx">g</span><span class="w"> </span><span class="nx">Gen</span><span class="p">[</span><span class="nx">A</span><span class="p">],</span><span class="w"> </span><span class="nx">render</span><span class="w"> </span><span class="kd">func</span><span class="p">(</span><span class="nx">A</span><span class="p">)</span><span class="w"> </span><span class="kt">string</span><span class="p">,</span><span class="w"> </span><span class="nx">apply</span><span class="w"> </span><span class="kd">func</span><span class="p">(</span><span class="nx">t</span><span class="w"> </span><span class="o">*</span><span class="nx">T</span><span class="p">,</span><span class="w"> </span><span class="nx">s</span><span class="w"> </span><span class="nx">S</span><span class="p">,</span><span class="w"> </span><span class="nx">v</span><span class="w"> </span><span class="nx">A</span><span class="p">))</span><span class="w"> </span><span class="nx">Op</span><span class="p">[</span><span class="nx">S</span><span class="p">]</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="kd">func</span><span class="w"> </span><span class="nx">OpOver</span><span class="p">[</span><span class="nx">S</span><span class="p">,</span><span class="w"> </span><span class="nx">E</span><span class="w"> </span><span class="kt">any</span><span class="p">](</span><span class="nx">name</span><span class="w"> </span><span class="kt">string</span><span class="p">,</span><span class="w"> </span><span class="nx">candidates</span><span class="w"> </span><span class="kd">func</span><span class="p">(</span><span class="nx">s</span><span class="w"> </span><span class="nx">S</span><span class="p">)</span><span class="w"> </span><span class="p">[]</span><span class="nx">E</span><span class="p">,</span><span class="w"> </span><span class="nx">apply</span><span class="w"> </span><span class="kd">func</span><span class="p">(</span><span class="nx">t</span><span class="w"> </span><span class="o">*</span><span class="nx">T</span><span class="p">,</span><span class="w"> </span><span class="nx">s</span><span class="w"> </span><span class="nx">S</span><span class="p">,</span><span class="w"> </span><span class="nx">e</span><span class="w"> </span><span class="nx">E</span><span class="p">))</span><span class="w"> </span><span class="nx">Op</span><span class="p">[</span><span class="nx">S</span><span class="p">]</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="kd">func</span><span class="w"> </span><span class="p">(</span><span class="nx">op</span><span class="w"> </span><span class="nx">Op</span><span class="p">[</span><span class="nx">S</span><span class="p">])</span><span class="w"> </span><span class="nf">WithWeight</span><span class="p">(</span><span class="nx">n</span><span class="w"> </span><span class="kt">int</span><span class="p">)</span><span class="w"> </span><span class="nx">Op</span><span class="p">[</span><span class="nx">S</span><span class="p">]</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="kd">func</span><span class="w"> </span><span class="nf">TestSet</span><span class="p">(</span><span class="nx">t</span><span class="w"> </span><span class="o">*</span><span class="nx">testing</span><span class="p">.</span><span class="nx">T</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">machine</span><span class="p">.</span><span class="nf">Run</span><span class="p">(</span><span class="nx">t</span><span class="p">,</span><span class="w"> </span><span class="mi">500</span><span class="p">)</span><span class="w"> </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="kd">func</span><span class="w"> </span><span class="nf">FuzzSet</span><span class="p">(</span><span class="nx">f</span><span class="w"> </span><span class="o">*</span><span class="nx">testing</span><span class="p">.</span><span class="nx">F</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">machine</span><span class="p">.</span><span class="nf">Fuzz</span><span class="p">(</span><span class="nx">f</span><span class="p">)</span><span class="w"> </span><span class="p">}</span><span class="w">
 </span></span></span></code></pre></div>
-<h3 id="t-and-tape-github-com/tmc/fuzztape"><code>T</code> and <code>Tape</code> (<code>github.com/tmc/fuzztape</code>)</h3>
-<p><code>T</code> embeds <code>*Tape</code>, <strong>not</strong> <code>*testing.T</code>. It forwards reporting methods so ops cannot call <code>Run</code>, <code>Parallel</code>, or <code>Skip</code> inside a sequence or <code>synctest</code> bubble:</p>
-<div class="md-code" data-language="Go">
-<span class="md-code-lang" aria-hidden="true">Go</span>
-<pre class="chroma"><code><span class="line"><span class="cl"><span class="kd">type</span><span class="w"> </span><span class="nx">T</span><span class="w"> </span><span class="kd">struct</span><span class="w"> </span><span class="p">{</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="o">*</span><span class="nx">Tape</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="p">}</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="kd">func</span><span class="w"> </span><span class="p">(</span><span class="nx">t</span><span class="w"> </span><span class="o">*</span><span class="nx">T</span><span class="p">)</span><span class="w"> </span><span class="nf">Fatalf</span><span class="p">(</span><span class="nx">format</span><span class="w"> </span><span class="kt">string</span><span class="p">,</span><span class="w"> </span><span class="nx">args</span><span class="w"> </span><span class="o">...</span><span class="kt">any</span><span class="p">)</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="kd">func</span><span class="w"> </span><span class="p">(</span><span class="nx">t</span><span class="w"> </span><span class="o">*</span><span class="nx">T</span><span class="p">)</span><span class="w"> </span><span class="nf">Errorf</span><span class="p">(</span><span class="nx">format</span><span class="w"> </span><span class="kt">string</span><span class="p">,</span><span class="w"> </span><span class="nx">args</span><span class="w"> </span><span class="o">...</span><span class="kt">any</span><span class="p">)</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="kd">func</span><span class="w"> </span><span class="p">(</span><span class="nx">t</span><span class="w"> </span><span class="o">*</span><span class="nx">T</span><span class="p">)</span><span class="w"> </span><span class="nf">Logf</span><span class="p">(</span><span class="nx">format</span><span class="w"> </span><span class="kt">string</span><span class="p">,</span><span class="w"> </span><span class="nx">args</span><span class="w"> </span><span class="o">...</span><span class="kt">any</span><span class="p">)</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="kd">func</span><span class="w"> </span><span class="p">(</span><span class="nx">t</span><span class="w"> </span><span class="o">*</span><span class="nx">T</span><span class="p">)</span><span class="w"> </span><span class="nf">Rejectf</span><span class="p">(</span><span class="nx">format</span><span class="w"> </span><span class="kt">string</span><span class="p">,</span><span class="w"> </span><span class="nx">args</span><span class="w"> </span><span class="o">...</span><span class="kt">any</span><span class="p">)</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="kd">func</span><span class="w"> </span><span class="p">(</span><span class="nx">t</span><span class="w"> </span><span class="o">*</span><span class="nx">T</span><span class="p">)</span><span class="w"> </span><span class="nf">Cleanup</span><span class="p">(</span><span class="nx">f</span><span class="w"> </span><span class="kd">func</span><span class="p">())</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="kd">func</span><span class="w"> </span><span class="p">(</span><span class="nx">t</span><span class="w"> </span><span class="o">*</span><span class="nx">T</span><span class="p">)</span><span class="w"> </span><span class="nf">TempDir</span><span class="p">()</span><span class="w"> </span><span class="kt">string</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="kd">func</span><span class="w"> </span><span class="p">(</span><span class="nx">t</span><span class="w"> </span><span class="o">*</span><span class="nx">T</span><span class="p">)</span><span class="w"> </span><span class="nf">Helper</span><span class="p">()</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="kd">func</span><span class="w"> </span><span class="p">(</span><span class="nx">t</span><span class="w"> </span><span class="o">*</span><span class="nx">T</span><span class="p">)</span><span class="w"> </span><span class="nf">Name</span><span class="p">()</span><span class="w"> </span><span class="kt">string</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="c1">// Core Tape draws (available on t.Tape or directly via embedded *Tape):</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="kd">func</span><span class="w"> </span><span class="p">(</span><span class="nx">t</span><span class="w"> </span><span class="o">*</span><span class="nx">Tape</span><span class="p">)</span><span class="w"> </span><span class="nf">Bool</span><span class="p">()</span><span class="w"> </span><span class="kt">bool</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="kd">func</span><span class="w"> </span><span class="p">(</span><span class="nx">t</span><span class="w"> </span><span class="o">*</span><span class="nx">Tape</span><span class="p">)</span><span class="w"> </span><span class="nf">Byte</span><span class="p">()</span><span class="w"> </span><span class="kt">byte</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="kd">func</span><span class="w"> </span><span class="p">(</span><span class="nx">t</span><span class="w"> </span><span class="o">*</span><span class="nx">Tape</span><span class="p">)</span><span class="w"> </span><span class="nf">Bytes</span><span class="p">(</span><span class="nx">max</span><span class="w"> </span><span class="kt">int</span><span class="p">)</span><span class="w"> </span><span class="p">[]</span><span class="kt">byte</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="kd">func</span><span class="w"> </span><span class="p">(</span><span class="nx">t</span><span class="w"> </span><span class="o">*</span><span class="nx">Tape</span><span class="p">)</span><span class="w"> </span><span class="nf">IntN</span><span class="p">(</span><span class="nx">n</span><span class="w"> </span><span class="kt">int</span><span class="p">)</span><span class="w"> </span><span class="kt">int</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="kd">func</span><span class="w"> </span><span class="p">(</span><span class="nx">t</span><span class="w"> </span><span class="o">*</span><span class="nx">Tape</span><span class="p">)</span><span class="w"> </span><span class="nf">Uint64</span><span class="p">()</span><span class="w"> </span><span class="kt">uint64</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="kd">func</span><span class="w"> </span><span class="p">(</span><span class="nx">t</span><span class="w"> </span><span class="o">*</span><span class="nx">Tape</span><span class="p">)</span><span class="w"> </span><span class="nx">Draw</span><span class="p">[</span><span class="nx">V</span><span class="w"> </span><span class="kt">any</span><span class="p">](</span><span class="nx">g</span><span class="w"> </span><span class="nx">Gen</span><span class="p">[</span><span class="nx">V</span><span class="p">])</span><span class="w"> </span><span class="nx">V</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="kd">func</span><span class="w"> </span><span class="p">(</span><span class="nx">t</span><span class="w"> </span><span class="o">*</span><span class="nx">Tape</span><span class="p">)</span><span class="w"> </span><span class="nx">Pick</span><span class="p">[</span><span class="nx">V</span><span class="w"> </span><span class="kt">any</span><span class="p">](</span><span class="nx">opts</span><span class="w"> </span><span class="p">[]</span><span class="nx">V</span><span class="p">)</span><span class="w"> </span><span class="nx">V</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="kd">func</span><span class="w"> </span><span class="p">(</span><span class="nx">t</span><span class="w"> </span><span class="o">*</span><span class="nx">Tape</span><span class="p">)</span><span class="w"> </span><span class="nx">OneOf</span><span class="p">[</span><span class="nx">V</span><span class="w"> </span><span class="kt">any</span><span class="p">](</span><span class="nx">gens</span><span class="w"> </span><span class="o">...</span><span class="nx">Gen</span><span class="p">[</span><span class="nx">V</span><span class="p">])</span><span class="w"> </span><span class="nx">V</span><span class="w">
-</span></span></span></code></pre></div>
-<h3 id="generators-github-com/tmc/fuzztape">Generators (<code>github.com/tmc/fuzztape</code>)</h3>
-<p>A <code>Gen[V]</code> is a function taking <code>*Tape</code> and returning <code>V</code>. Call constructors to obtain a <code>Gen[V]</code>, then invoke it with <code>(t.Tape)</code> (or pass it to <code>t.Draw(g)</code> or <code>model.Op</code>):</p>
-<div class="md-code" data-language="Go">
-<span class="md-code-lang" aria-hidden="true">Go</span>
-<pre class="chroma"><code><span class="line"><span class="cl"><span class="kd">type</span><span class="w"> </span><span class="nx">Gen</span><span class="p">[</span><span class="nx">V</span><span class="w"> </span><span class="kt">any</span><span class="p">]</span><span class="w"> </span><span class="kd">func</span><span class="p">(</span><span class="o">*</span><span class="nx">Tape</span><span class="p">)</span><span class="w"> </span><span class="nx">V</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="kd">func</span><span class="w"> </span><span class="nf">IntRange</span><span class="p">(</span><span class="nx">lo</span><span class="p">,</span><span class="w"> </span><span class="nx">hi</span><span class="w"> </span><span class="kt">int</span><span class="p">)</span><span class="w"> </span><span class="nx">Gen</span><span class="p">[</span><span class="kt">int</span><span class="p">]</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="kd">func</span><span class="w"> </span><span class="nx">Pick</span><span class="p">[</span><span class="nx">V</span><span class="w"> </span><span class="kt">any</span><span class="p">](</span><span class="nx">t</span><span class="w"> </span><span class="kd">interface</span><span class="p">{</span><span class="w"> </span><span class="nf">IntN</span><span class="p">(</span><span class="nx">n</span><span class="w"> </span><span class="kt">int</span><span class="p">)</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="nx">opts</span><span class="w"> </span><span class="p">[]</span><span class="nx">V</span><span class="p">)</span><span class="w"> </span><span class="nx">V</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="kd">func</span><span class="w"> </span><span class="nx">OneOf</span><span class="p">[</span><span class="nx">V</span><span class="w"> </span><span class="kt">any</span><span class="p">](</span><span class="nx">gens</span><span class="w"> </span><span class="o">...</span><span class="nx">Gen</span><span class="p">[</span><span class="nx">V</span><span class="p">])</span><span class="w"> </span><span class="nx">Gen</span><span class="p">[</span><span class="nx">V</span><span class="p">]</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="kd">func</span><span class="w"> </span><span class="nx">SliceOf</span><span class="p">[</span><span class="nx">V</span><span class="w"> </span><span class="kt">any</span><span class="p">](</span><span class="nx">g</span><span class="w"> </span><span class="nx">Gen</span><span class="p">[</span><span class="nx">V</span><span class="p">],</span><span class="w"> </span><span class="nx">max</span><span class="w"> </span><span class="kt">int</span><span class="p">)</span><span class="w"> </span><span class="nx">Gen</span><span class="p">[[]</span><span class="nx">V</span><span class="p">]</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="kd">func</span><span class="w"> </span><span class="nx">Weighted</span><span class="p">[</span><span class="nx">V</span><span class="w"> </span><span class="kt">any</span><span class="p">](</span><span class="nx">opts</span><span class="w"> </span><span class="p">[]</span><span class="nx">V</span><span class="p">,</span><span class="w"> </span><span class="nx">weights</span><span class="w"> </span><span class="p">[]</span><span class="kt">int</span><span class="p">)</span><span class="w"> </span><span class="nx">Gen</span><span class="p">[</span><span class="nx">V</span><span class="p">]</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="kd">func</span><span class="w"> </span><span class="nf">Duration</span><span class="p">(</span><span class="nx">lo</span><span class="p">,</span><span class="w"> </span><span class="nx">hi</span><span class="w"> </span><span class="nx">time</span><span class="p">.</span><span class="nx">Duration</span><span class="p">)</span><span class="w"> </span><span class="nx">Gen</span><span class="p">[</span><span class="nx">time</span><span class="p">.</span><span class="nx">Duration</span><span class="p">]</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="kd">func</span><span class="w"> </span><span class="nf">StringASCII</span><span class="p">(</span><span class="nx">max</span><span class="w"> </span><span class="kt">int</span><span class="p">)</span><span class="w"> </span><span class="nx">Gen</span><span class="p">[</span><span class="kt">string</span><span class="p">]</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="kd">func</span><span class="w"> </span><span class="nf">StringUTF8</span><span class="p">(</span><span class="nx">max</span><span class="w"> </span><span class="kt">int</span><span class="p">)</span><span class="w"> </span><span class="nx">Gen</span><span class="p">[</span><span class="kt">string</span><span class="p">]</span><span class="w">
-</span></span></span></code></pre></div>
-<h3 id="differential-models-github-com/tmc/fuzztape/model">Differential Models (<code>github.com/tmc/fuzztape/model</code>)</h3>
-<div class="md-code" data-language="Go">
-<span class="md-code-lang" aria-hidden="true">Go</span>
-<pre class="chroma"><code><span class="line"><span class="cl"><span class="kd">type</span><span class="w"> </span><span class="nx">Pair</span><span class="p">[</span><span class="nx">S</span><span class="p">,</span><span class="w"> </span><span class="nx">M</span><span class="w"> </span><span class="kt">any</span><span class="p">]</span><span class="w"> </span><span class="kd">struct</span><span class="w"> </span><span class="p">{</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nx">SUT</span><span class="w">   </span><span class="nx">S</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nx">Model</span><span class="w"> </span><span class="nx">M</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="p">}</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="kd">func</span><span class="w"> </span><span class="nx">Init</span><span class="p">[</span><span class="nx">S</span><span class="p">,</span><span class="w"> </span><span class="nx">M</span><span class="w"> </span><span class="kt">any</span><span class="p">](</span><span class="nx">sut</span><span class="w"> </span><span class="kd">func</span><span class="p">(</span><span class="nx">t</span><span class="w"> </span><span class="o">*</span><span class="nx">fuzztape</span><span class="p">.</span><span class="nx">T</span><span class="p">)</span><span class="w"> </span><span class="nx">S</span><span class="p">,</span><span class="w"> </span><span class="nx">model</span><span class="w"> </span><span class="kd">func</span><span class="p">(</span><span class="nx">t</span><span class="w"> </span><span class="o">*</span><span class="nx">fuzztape</span><span class="p">.</span><span class="nx">T</span><span class="p">)</span><span class="w"> </span><span class="nx">M</span><span class="p">)</span><span class="w"> </span><span class="kd">func</span><span class="p">(</span><span class="nx">t</span><span class="w"> </span><span class="o">*</span><span class="nx">fuzztape</span><span class="p">.</span><span class="nx">T</span><span class="p">)</span><span class="w"> </span><span class="nx">Pair</span><span class="p">[</span><span class="nx">S</span><span class="p">,</span><span class="w"> </span><span class="nx">M</span><span class="p">]</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="kd">func</span><span class="w"> </span><span class="nx">Op</span><span class="p">[</span><span class="nx">S</span><span class="p">,</span><span class="w"> </span><span class="nx">M</span><span class="p">,</span><span class="w"> </span><span class="nx">A</span><span class="w"> </span><span class="kt">any</span><span class="p">,</span><span class="w"> </span><span class="nx">R</span><span class="w"> </span><span class="nx">comparable</span><span class="p">](</span><span class="nx">name</span><span class="w"> </span><span class="kt">string</span><span class="p">,</span><span class="w"> </span><span class="nx">g</span><span class="w"> </span><span class="nx">fuzztape</span><span class="p">.</span><span class="nx">Gen</span><span class="p">[</span><span class="nx">A</span><span class="p">],</span><span class="w"> </span><span class="nx">sut</span><span class="w"> </span><span class="kd">func</span><span class="p">(</span><span class="nx">t</span><span class="w"> </span><span class="o">*</span><span class="nx">fuzztape</span><span class="p">.</span><span class="nx">T</span><span class="p">,</span><span class="w"> </span><span class="nx">s</span><span class="w"> </span><span class="nx">S</span><span class="p">,</span><span class="w"> </span><span class="nx">v</span><span class="w"> </span><span class="nx">A</span><span class="p">)</span><span class="w"> </span><span class="nx">R</span><span class="p">,</span><span class="w"> </span><span class="nx">model</span><span class="w"> </span><span class="kd">func</span><span class="p">(</span><span class="nx">t</span><span class="w"> </span><span class="o">*</span><span class="nx">fuzztape</span><span class="p">.</span><span class="nx">T</span><span class="p">,</span><span class="w"> </span><span class="nx">m</span><span class="w"> </span><span class="nx">M</span><span class="p">,</span><span class="w"> </span><span class="nx">v</span><span class="w"> </span><span class="nx">A</span><span class="p">)</span><span class="w"> </span><span class="nx">R</span><span class="p">)</span><span class="w"> </span><span class="nx">fuzztape</span><span class="p">.</span><span class="nx">Op</span><span class="p">[</span><span class="nx">Pair</span><span class="p">[</span><span class="nx">S</span><span class="p">,</span><span class="w"> </span><span class="nx">M</span><span class="p">]]</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="kd">func</span><span class="w"> </span><span class="nx">OpFunc</span><span class="p">[</span><span class="nx">S</span><span class="p">,</span><span class="w"> </span><span class="nx">M</span><span class="p">,</span><span class="w"> </span><span class="nx">A</span><span class="p">,</span><span class="w"> </span><span class="nx">R</span><span class="w"> </span><span class="kt">any</span><span class="p">](</span><span class="nx">name</span><span class="w"> </span><span class="kt">string</span><span class="p">,</span><span class="w"> </span><span class="nx">g</span><span class="w"> </span><span class="nx">fuzztape</span><span class="p">.</span><span class="nx">Gen</span><span class="p">[</span><span class="nx">A</span><span class="p">],</span><span class="w"> </span><span class="nx">sut</span><span class="w"> </span><span class="kd">func</span><span class="p">(</span><span class="nx">t</span><span class="w"> </span><span class="o">*</span><span class="nx">fuzztape</span><span class="p">.</span><span class="nx">T</span><span class="p">,</span><span class="w"> </span><span class="nx">s</span><span class="w"> </span><span class="nx">S</span><span class="p">,</span><span class="w"> </span><span class="nx">v</span><span class="w"> </span><span class="nx">A</span><span class="p">)</span><span class="w"> </span><span class="nx">R</span><span class="p">,</span><span class="w"> </span><span class="nx">model</span><span class="w"> </span><span class="kd">func</span><span class="p">(</span><span class="nx">t</span><span class="w"> </span><span class="o">*</span><span class="nx">fuzztape</span><span class="p">.</span><span class="nx">T</span><span class="p">,</span><span class="w"> </span><span class="nx">m</span><span class="w"> </span><span class="nx">M</span><span class="p">,</span><span class="w"> </span><span class="nx">v</span><span class="w"> </span><span class="nx">A</span><span class="p">)</span><span class="w"> </span><span class="nx">R</span><span class="p">,</span><span class="w"> </span><span class="nx">equal</span><span class="w"> </span><span class="kd">func</span><span class="p">(</span><span class="nx">got</span><span class="p">,</span><span class="w"> </span><span class="nx">want</span><span class="w"> </span><span class="nx">R</span><span class="p">)</span><span class="w"> </span><span class="kt">bool</span><span class="p">)</span><span class="w"> </span><span class="nx">fuzztape</span><span class="p">.</span><span class="nx">Op</span><span class="p">[</span><span class="nx">Pair</span><span class="p">[</span><span class="nx">S</span><span class="p">,</span><span class="w"> </span><span class="nx">M</span><span class="p">]]</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="kd">func</span><span class="w"> </span><span class="nx">Do</span><span class="p">[</span><span class="nx">S</span><span class="p">,</span><span class="w"> </span><span class="nx">M</span><span class="p">,</span><span class="w"> </span><span class="nx">A</span><span class="w"> </span><span class="kt">any</span><span class="p">](</span><span class="nx">name</span><span class="w"> </span><span class="kt">string</span><span class="p">,</span><span class="w"> </span><span class="nx">g</span><span class="w"> </span><span class="nx">fuzztape</span><span class="p">.</span><span class="nx">Gen</span><span class="p">[</span><span class="nx">A</span><span class="p">],</span><span class="w"> </span><span class="nx">sut</span><span class="w"> </span><span class="kd">func</span><span class="p">(</span><span class="nx">t</span><span class="w"> </span><span class="o">*</span><span class="nx">fuzztape</span><span class="p">.</span><span class="nx">T</span><span class="p">,</span><span class="w"> </span><span class="nx">s</span><span class="w"> </span><span class="nx">S</span><span class="p">,</span><span class="w"> </span><span class="nx">v</span><span class="w"> </span><span class="nx">A</span><span class="p">),</span><span class="w"> </span><span class="nx">model</span><span class="w"> </span><span class="kd">func</span><span class="p">(</span><span class="nx">t</span><span class="w"> </span><span class="o">*</span><span class="nx">fuzztape</span><span class="p">.</span><span class="nx">T</span><span class="p">,</span><span class="w"> </span><span class="nx">m</span><span class="w"> </span><span class="nx">M</span><span class="p">,</span><span class="w"> </span><span class="nx">v</span><span class="w"> </span><span class="nx">A</span><span class="p">))</span><span class="w"> </span><span class="nx">fuzztape</span><span class="p">.</span><span class="nx">Op</span><span class="p">[</span><span class="nx">Pair</span><span class="p">[</span><span class="nx">S</span><span class="p">,</span><span class="w"> </span><span class="nx">M</span><span class="p">]]</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="kd">func</span><span class="w"> </span><span class="nx">Equal</span><span class="p">[</span><span class="nx">S</span><span class="p">,</span><span class="w"> </span><span class="nx">M</span><span class="w"> </span><span class="kt">any</span><span class="p">,</span><span class="w"> </span><span class="nx">R</span><span class="w"> </span><span class="nx">comparable</span><span class="p">](</span><span class="nx">sut</span><span class="w"> </span><span class="kd">func</span><span class="p">(</span><span class="nx">s</span><span class="w"> </span><span class="nx">S</span><span class="p">)</span><span class="w"> </span><span class="nx">R</span><span class="p">,</span><span class="w"> </span><span class="nx">model</span><span class="w"> </span><span class="kd">func</span><span class="p">(</span><span class="nx">m</span><span class="w"> </span><span class="nx">M</span><span class="p">)</span><span class="w"> </span><span class="nx">R</span><span class="p">)</span><span class="w"> </span><span class="kd">func</span><span class="p">(</span><span class="nx">t</span><span class="w"> </span><span class="o">*</span><span class="nx">fuzztape</span><span class="p">.</span><span class="nx">T</span><span class="p">,</span><span class="w"> </span><span class="nx">p</span><span class="w"> </span><span class="nx">Pair</span><span class="p">[</span><span class="nx">S</span><span class="p">,</span><span class="w"> </span><span class="nx">M</span><span class="p">])</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="kd">func</span><span class="w"> </span><span class="nx">EqualFunc</span><span class="p">[</span><span class="nx">S</span><span class="p">,</span><span class="w"> </span><span class="nx">M</span><span class="p">,</span><span class="w"> </span><span class="nx">R</span><span class="w"> </span><span class="kt">any</span><span class="p">](</span><span class="nx">sut</span><span class="w"> </span><span class="kd">func</span><span class="p">(</span><span class="nx">s</span><span class="w"> </span><span class="nx">S</span><span class="p">)</span><span class="w"> </span><span class="nx">R</span><span class="p">,</span><span class="w"> </span><span class="nx">model</span><span class="w"> </span><span class="kd">func</span><span class="p">(</span><span class="nx">m</span><span class="w"> </span><span class="nx">M</span><span class="p">)</span><span class="w"> </span><span class="nx">R</span><span class="p">,</span><span class="w"> </span><span class="nx">equal</span><span class="w"> </span><span class="kd">func</span><span class="p">(</span><span class="nx">got</span><span class="p">,</span><span class="w"> </span><span class="nx">want</span><span class="w"> </span><span class="nx">R</span><span class="p">)</span><span class="w"> </span><span class="kt">bool</span><span class="p">)</span><span class="w"> </span><span class="kd">func</span><span class="p">(</span><span class="nx">t</span><span class="w"> </span><span class="o">*</span><span class="nx">fuzztape</span><span class="p">.</span><span class="nx">T</span><span class="p">,</span><span class="w"> </span><span class="nx">p</span><span class="w"> </span><span class="nx">Pair</span><span class="p">[</span><span class="nx">S</span><span class="p">,</span><span class="w"> </span><span class="nx">M</span><span class="p">])</span><span class="w">
-</span></span></span></code></pre></div>
-<h3 id="reproducers-op-coverage-and-corpus-hygiene">Reproducers, Op Coverage, and Corpus Hygiene</h3>
-<div class="md-code" data-language="Go">
-<span class="md-code-lang" aria-hidden="true">Go</span>
-<pre class="chroma"><code><span class="line"><span class="cl"><span class="c1">// github.com/tmc/fuzztape/repro</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="kd">type</span><span class="w"> </span><span class="nx">Test</span><span class="w"> </span><span class="kd">struct</span><span class="w"> </span><span class="p">{</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nx">Package</span><span class="w"> </span><span class="kt">string</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nx">Name</span><span class="w">    </span><span class="kt">string</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nx">Machine</span><span class="w"> </span><span class="kt">string</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nx">Data</span><span class="w">    </span><span class="p">[]</span><span class="kt">byte</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nx">Ops</span><span class="w">     </span><span class="p">[]</span><span class="kt">string</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="p">}</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="kd">func</span><span class="w"> </span><span class="nf">Source</span><span class="p">(</span><span class="nx">t</span><span class="w"> </span><span class="nx">Test</span><span class="p">)</span><span class="w"> </span><span class="p">(</span><span class="kt">string</span><span class="p">,</span><span class="w"> </span><span class="kt">error</span><span class="p">)</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="kd">func</span><span class="w"> </span><span class="nf">File</span><span class="p">(</span><span class="nx">t</span><span class="w"> </span><span class="nx">Test</span><span class="p">)</span><span class="w"> </span><span class="p">(</span><span class="kt">string</span><span class="p">,</span><span class="w"> </span><span class="kt">error</span><span class="p">)</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="kd">func</span><span class="w"> </span><span class="nf">WriteFile</span><span class="p">(</span><span class="nx">path</span><span class="w"> </span><span class="kt">string</span><span class="p">,</span><span class="w"> </span><span class="nx">t</span><span class="w"> </span><span class="nx">Test</span><span class="p">)</span><span class="w"> </span><span class="kt">error</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="c1">// github.com/tmc/fuzztape/stats</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="kd">func</span><span class="w"> </span><span class="nx">Wrap</span><span class="p">[</span><span class="nx">S</span><span class="w"> </span><span class="kt">any</span><span class="p">](</span><span class="nx">ops</span><span class="w"> </span><span class="p">[]</span><span class="nx">fuzztape</span><span class="p">.</span><span class="nx">Op</span><span class="p">[</span><span class="nx">S</span><span class="p">])</span><span class="w"> </span><span class="p">([]</span><span class="nx">fuzztape</span><span class="p">.</span><span class="nx">Op</span><span class="p">[</span><span class="nx">S</span><span class="p">],</span><span class="w"> </span><span class="o">*</span><span class="nx">Report</span><span class="p">)</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="kd">func</span><span class="w"> </span><span class="p">(</span><span class="nx">r</span><span class="w"> </span><span class="o">*</span><span class="nx">Report</span><span class="p">)</span><span class="w"> </span><span class="nf">Check</span><span class="p">(</span><span class="nx">t</span><span class="w"> </span><span class="kd">interface</span><span class="w"> </span><span class="p">{</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nf">Logf</span><span class="p">(</span><span class="kt">string</span><span class="p">,</span><span class="w"> </span><span class="o">...</span><span class="kt">any</span><span class="p">)</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nf">Errorf</span><span class="p">(</span><span class="kt">string</span><span class="p">,</span><span class="w"> </span><span class="o">...</span><span class="kt">any</span><span class="p">)</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="p">})</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="kd">func</span><span class="w"> </span><span class="p">(</span><span class="nx">r</span><span class="w"> </span><span class="o">*</span><span class="nx">Report</span><span class="p">)</span><span class="w"> </span><span class="nf">Log</span><span class="p">(</span><span class="nx">t</span><span class="w"> </span><span class="kd">interface</span><span class="p">{</span><span class="w"> </span><span class="nf">Logf</span><span class="p">(</span><span class="kt">string</span><span class="p">,</span><span class="w"> </span><span class="o">...</span><span class="kt">any</span><span class="p">)</span><span class="w"> </span><span class="p">})</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="kd">func</span><span class="w"> </span><span class="p">(</span><span class="nx">r</span><span class="w"> </span><span class="o">*</span><span class="nx">Report</span><span class="p">)</span><span class="w"> </span><span class="nf">Missing</span><span class="p">()</span><span class="w"> </span><span class="p">[]</span><span class="kt">string</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="c1">// github.com/tmc/fuzztape/corpus</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="kd">type</span><span class="w"> </span><span class="nx">Finding</span><span class="w"> </span><span class="kd">struct</span><span class="w"> </span><span class="p">{</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nx">Path</span><span class="w">   </span><span class="kt">string</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nx">Reason</span><span class="w"> </span><span class="kt">string</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nx">Same</span><span class="w">   </span><span class="kt">string</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="p">}</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="kd">func</span><span class="w"> </span><span class="nx">Audit</span><span class="p">[</span><span class="nx">S</span><span class="w"> </span><span class="kt">any</span><span class="p">](</span><span class="nx">t</span><span class="w"> </span><span class="o">*</span><span class="nx">testing</span><span class="p">.</span><span class="nx">T</span><span class="p">,</span><span class="w"> </span><span class="nx">m</span><span class="w"> </span><span class="nx">fuzztape</span><span class="p">.</span><span class="nx">Machine</span><span class="p">[</span><span class="nx">S</span><span class="p">],</span><span class="w"> </span><span class="nx">dir</span><span class="w"> </span><span class="kt">string</span><span class="p">)</span><span class="w"> </span><span class="p">[]</span><span class="nx">Finding</span><span class="w">
-</span></span></span></code></pre></div>
-<h2 id="wrong-vs-right-common-agent-failure-modes">Wrong vs. Right (Common Agent Failure Modes)</h2>
+<div class="md-code" data-language="Shell">
+<span class="md-code-lang" aria-hidden="true">Shell</span>
+<pre class="chroma"><code><span class="line"><span class="cl">go <span class="nb">test</span> -count<span class="o">=</span><span class="m">1</span> -run <span class="s1">&#39;^TestSet$&#39;</span> -fuzztape.seed<span class="o">=</span><span class="m">1</span>
+</span></span></code></pre></div>
+<p>To test the check, temporarily omit <code>delete(p.SUT, i)</code> in the scratch
+copy. The first successful removal should leave a stale member. Restore
+the line and rerun with the saved corpus.</p>
+<h2 id="review-a-harness">Review a harness</h2>
 <table>
 <thead>
 <tr>
-<th>Trap</th>
-<th>Wrong (breaks or starves)</th>
-<th>Right (<code>v0.4.0</code>)</th>
+<th>Symptom</th>
+<th>Check first</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><strong>Generator receivers</strong></td>
-<td><code>t.IntRange(1, 5)</code> or <code>fuzztape.IntRange(t, 1, 5)</code></td>
-<td><code>fuzztape.IntRange(1, 5)(t.Tape)</code> or <code>fuzztape.Pick(t.Tape, opts)</code></td>
+<td>No useful operations</td>
+<td>Use <code>When</code> for state guards, <code>OpOver</code> for a live collection, <code>Rejectf</code> for a constraint known only after drawing.</td>
 </tr>
 <tr>
-<td><strong>Corpus splitting</strong></td>
-<td>Leaving <code>Machine.Name</code> empty alongside <code>FuzzX</code></td>
-<td>Set <code>Name: &quot;FuzzX&quot;</code> to match <code>func FuzzX(f *testing.F)</code> so <code>TestX</code> and <code>FuzzX</code> share <code>testdata/fuzz/FuzzX/</code></td>
+<td>Same bytes, different calls</td>
+<td>Sort candidates, reset state in <code>Init</code>, draw time and faults from the tape.</td>
 </tr>
 <tr>
-<td><strong>Dynamic preconditions</strong></td>
-<td>Calling <code>t.Rejectf(...)</code> inside <code>Apply</code> when a collection is empty</td>
-<td>Use <code>Op.When</code> for state guards or <code>fuzztape.OpOver</code> for rejection-free collection picks; verify op coverage with <code>stats.Report.Check</code></td>
+<td>Both sides agree on a wrong answer</td>
+<td>Draw once. Give the model a different representation. <a href="field-guide/03-negative-controls.html">Plant a fault</a>.</td>
 </tr>
 <tr>
-<td><strong>Tautological models</strong></td>
-<td>Mirroring SUT error/branch logic inside <code>Model</code></td>
-<td>Check an independent contract (conservation, prefix recovery, reference map) and prove it bites with a planted-bug canary</td>
+<td>Trace lacks arguments</td>
+<td>Use <code>NewRecordedOp</code> or <code>T.RecordArgs</code>.</td>
+</tr>
+<tr>
+<td>Bubble fails in <code>Exec</code></td>
+<td>Use <code>ExecTest</code> and inspect the result.</td>
+</tr>
+<tr>
+<td>Green CI, no replay</td>
+<td>Require a matching token and <a href="replay.html">JSONL verdict</a>.</td>
 </tr>
 </tbody>
 </table>
-<h2 id="deterministic-agent-verification-loop">Deterministic Agent Verification Loop</h2>
-<p>Run these three commands in order after authoring or editing a <code>fuzztape</code> harness:</p>
-<div class="md-code" data-language="Shell">
-<span class="md-code-lang" aria-hidden="true">Shell</span>
-<pre class="chroma"><code><span class="line"><span class="cl">go <span class="nb">test</span> -v -run <span class="s1">&#39;^TestX$&#39;</span> -fuzztape.seed<span class="o">=</span><span class="m">1</span> ./...      <span class="c1"># deterministic replay &amp; shrink</span>
-</span></span><span class="line"><span class="cl">go <span class="nb">test</span> -run <span class="s1">&#39;^$&#39;</span> -fuzz <span class="s1">&#39;^FuzzX$&#39;</span> -fuzztime 10s ./... <span class="c1"># bounded fuzzing</span>
-</span></span><span class="line"><span class="cl">go <span class="nb">test</span> -race ./...                                   <span class="c1"># verify saved corpus + canaries</span>
-</span></span></code></pre></div>
-<ol>
-<li><strong>Deterministic seed run (<code>-fuzztape.seed=1</code>):</strong> Reproduces failures reliably, prints the shrunk op trace, and saves shrunk seeds to <code>testdata/fuzz/FuzzX/</code>.</li>
-<li><strong>Bounded fuzzing (<code>-fuzz</code>):</strong> Explores coverage-guided mutations against the shared corpus under <code>testdata/fuzz/FuzzX/</code>.</li>
-<li><strong>Race &amp; regression check (<code>-race</code>):</strong> Replays every saved seed in <code>testdata/fuzz/FuzzX/</code> and validates canaries under the Go race detector.</li>
-</ol>
-<p>To discover and fuzz every <code>Fuzz*</code> target across a module with per-target budgets:</p>
-<div class="md-code" data-language="Shell">
-<span class="md-code-lang" aria-hidden="true">Shell</span>
-<pre class="chroma"><code><span class="line"><span class="cl">go run github.com/tmc/fuzztape/cmd/fuzztape@v0.4.0 list
-</span></span><span class="line"><span class="cl">go run github.com/tmc/fuzztape/cmd/fuzztape@v0.4.0 run -time 60s
-</span></span></code></pre></div>
+<p>Record the exact command, module revision, seed or token, and any skips.
+A bounded run says which cases ran. It cannot rule out every other sequence.</p>
 
 
             
 
 <footer class="page-footer">
-    <div class="last-updated">Last updated: 2026-12-11</div>
+    <div class="last-updated">Last updated: 2026-12-13</div>
     
 </footer>
 
@@ -2628,13 +2494,13 @@
   
   <a href="api-reference.html" class="nav-prev" rel="prev">
     <span class="nav-label">Previous</span>
-    <span class="nav-title">API &amp; Capability Tour</span>
+    <span class="nav-title">API reference</span>
   </a>
   
   
-  <a href="field-guide/01-four-op-bug.html" class="nav-next" rel="next">
+  <a href="more-examples.html" class="nav-next" rel="next">
     <span class="nav-label">Next</span>
-    <span class="nav-title">01. Four-Op Sequence Bugs</span>
+    <span class="nav-title">More examples</span>
   </a>
   
 </nav>

@@ -1,28 +1,25 @@
 ---
-title: c-libfuzzer — C + ASan
-description: Drive a C packet parser from a Go fuzztape Machine under libFuzzer with Clang sanitizer coverage, ASan, and UBSan (Arrangement B).
+title: Check a C packet parser
+description: "The C parser and Go reference must agree when only a checksum changes."
 ---
 
-| Tier | OS | Toolchain | ASan/UBSan | Bare `go test`? |
-| --- | --- | --- | --- | --- |
-| Practical (Arrangement B) | macOS / Linux | Stock Go (`go1.27.0`) + LLVM `clang` (libFuzzer runtime for `make fuzz`/`canary`/`mcdc`) | Yes (`-fsanitize=fuzzer,address,undefined`) | Yes (`go test -race ./...`) |
+The C parser and Go reference must agree when only a checksum changes. The `c-libfuzzer` test uses `Machine.Exec`.
 
-This module demonstrates the inverted C-fuzzing arrangement (Arrangement B
-in [../docs/fuzzing-c-libraries.md](../docs/fuzzing-c-libraries.md)):
-libFuzzer owns the byte-input loop, and Go uses a
-[fuzztape](https://github.com/tmc/fuzztape) `Machine` to turn each input
-into a short sequence of operations over a C packet parser.
+## Run the test
 
-Go's `go test -fuzz` coverage does not see C branches after a cgo call.
-Here `c/parser.c` is compiled with Clang sanitizer coverage instead, so
-libFuzzer gets native C edge feedback and AddressSanitizer/UBSan reports.
-The Go code is a `-buildmode=c-archive` library built with
-`-tags=libfuzzer_carchive` (so the archive contains no uninstrumented copy
-of `c/parser.c`); it is not instrumented itself.
+From the [examples root](../docs/quickstart.md#use-the-examples-checkout) with cgo and a C compiler, run the following command.
+
+```sh
+(cd c-libfuzzer && go test -count=1 -v . -run '^TestParserBugCanary$')
+```
+
+Output excerpt from Go 1.26.3 on macOS arm64.
 
 ```text
-libFuzzer input -> parserMachine.Exec -> cgo call -> instrumented C parser
+--- PASS: TestParserBugCanary (1.23s)
 ```
+
+The Go test checks the decoder and oracle. The separate Clang build supplies native counters.
 
 ## Contract
 
@@ -88,15 +85,6 @@ something only under one op table and one version of fuzztape's decoding.
 | `corrupt-payload-magic` | `parse_corrupt(46010100ffff)`, `parse_corrupt(6601000000)` |
 | `append-then-parse` | `append_raw(4601000000)`, `parse_buffered()` |
 
-They replace three seeds that claimed nothing and tested little: they
-decoded to one `parse_packet`, one `append_raw` and a `reset` plus
-`parse_packet`, so none reached `parse_corrupt` or `parse_buffered`; and
-the one that looked like `append "hello"` read its `05` through `IntN`'s
-uniform case, so it appended something else. The rewrite was also
-needed because `parse_corrupt` now draws its field first, which changes
-what any tape reaching it decodes to. (fuzztape v0.3.0 did not change
-how these tapes decode: its `IntN` case-3 change only fixes overflow for
-bounds above MaxInt/2.)
 `TestAuditSeeds` runs `corpus.Audit` over the seeds;
 because Audit compares op names and not recorded arguments, two seeds
 must differ in their op sequence, not just in their packets.
@@ -113,70 +101,6 @@ Building with `-DPARSER_BUG` drops the checksum test from `c/parser.c`.
   whose only defect is its checksum, and `FuzzTapeOneInput` panics with
   the same message;
 - the same tape passes against the correct parser.
-
-A real run, reproduced with:
-
-```sh
-mkdir -p build
-CGO_CFLAGS=-DPARSER_BUG go test -c -o build/parser_bug.test .
-PARSER_BUG_CANARY=run build/parser_bug.test \
-	-test.run='^TestParserBugCanary$' -fuzztape.seed=1
-```
-
-<Accordion title="Historical v0.3.0 notes">
-
-Historical `fuzztape v0.3.0` output:
-
-```text
---- FAIL: TestParserBugCanary (0.00s)
-    machine.go:193: fuzztape: seed 1 (rerun with -fuzztape.seed=1)
-    --- FAIL: TestParserBugCanary/case0003 (0.00s)
-        harness.go:95: parser_parse(46020303e7aa09d5) = 2, reference says 0
-        machine.go:302: fuzztape: op sequence (1 ops):
-                parse_corrupt
-    machine.go:210: fuzztape: shrunk failing input to 10 bytes: 055b0000000000000001
-```
-
-</Accordion>
-
-`fuzztape v0.4.0` (`go1.27.0`) output for the same command:
-
-```text
---- FAIL: TestParserBugCanary (0.00s)
-    machine.go:238: fuzztape: seed 1 (rerun with -fuzztape.seed=1)
-    --- FAIL: TestParserBugCanary/case0003 (0.00s)
-        harness.go:95: parser_parse(46020303e7aa09d5) = 2, reference says 0
-        machine.go:352: fuzztape: op sequence (1 ops):
-                parse_corrupt
-    machine.go:255: fuzztape: shrunk failing input to 10 bytes: 055b0000000000000001
-```
-
-Run found a version-2 packet with flags 3 and a three-byte payload; the
-shrunk tape decodes to `parse_corrupt(4601000001)`, an empty v1 packet
-with checksum 1 instead of 0. That is the minimal sequence, the same as
-seed `corrupt-checksum`, whose tape is the 2 bytes `0201`. The shrunk tape
-is 10 bytes because its selector `05` takes `IntN`'s uniform case and
-reads eight more bytes, which value bisection cannot collapse.
-
-Run does not always reach the minimal sequence. Over Run seeds 1–30,
-replaying each shrunk tape in the `-DPARSER_BUG` binary, 23 decoded to
-`[parse_corrupt(4601000001)]` and 7 kept one or two extra `reset`,
-`append_raw` or `parse_corrupt` ops before it. Part of that is the
-`When` on `parse_buffered`: deleting an `append_raw` empties the buffer,
-disables `parse_buffered`, and changes what every later selector byte
-means. Without the `When`, 28 of 30 reach the minimal sequence. So the
-canary checks the shape above for a fresh random seed, and separately
-pins `-fuzztape.seed=1`, the run quoted here, and requires exactly
-`[parse_corrupt(4601000001)]`.
-
-`make canary` checks the same bug under libFuzzer itself: it builds
-`build/fuzz-parser-bug` with `-DPARSER_BUG` and requires a crash within
-60 seconds. libFuzzer finds it in under a second; in five runs the last status
-line before the crash was between `#12` and `#814`:
-
-```text
-panic: parser_parse(4601000001) = 1, reference says 0
-```
 
 ## Run
 
@@ -214,10 +138,8 @@ adds.
   reference share — a misreading of the specification — is invisible.
 - `go test` without `-fuzz` runs a few hundred random tapes per `Run`
   (200 in `TestParserMachine` and the canary, 500 in
-  `TestStatsOpFrequency`). That finds the planted bug because
-  `parse_corrupt` aims at it, not because random tapes are a substitute
-  for coverage-guided fuzzing.
+  `TestStatsOpFrequency`). The canary aims a generator at its planted
+  defect. That result is not evidence that unguided random tapes replace
+  native coverage.
 
-For feeding C coverage back into Go's native `go test -fuzz` engine, see
-[../ccoverexample](../ccoverexample/README.md). For a comparison of all
-arrangements, see [../docs/fuzzing-c-libraries.md](../docs/fuzzing-c-libraries.md).
+[Next, combine Go and C counters](../combined-libfuzzer/README.md)

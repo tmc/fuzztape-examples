@@ -291,8 +291,16 @@ branches; watch D.
 
 ## Feature coverage
 
-The full repository-wide `fuzztape v0.4.0` capability map lives in the
-[API Reference & Capability Tour](api-reference.md).
+The full repository-wide `fuzztape v0.6.0` capability map lives in the
+[API Reference & Capability Tour](api-reference.md). In `v0.6.0`, two
+additional primitives support foreign-language harnesses without a custom Go
+overlay:
+
+- `github.com/tmc/fuzztape/extcoverage` (and `fuzztape covgen`) feeds foreign
+  8-bit coverage counters into `go test -fuzz` using generated Go counter
+  tables.
+- `Tape.Remaining()` and `Tape.Advance(n)` hand unread tape bytes directly to
+  a C or subprocess consumer and record the consumed span as a `Draw{Kind: "advance"}`.
 
 ## Out-of-scope features for synchronous C targets
 

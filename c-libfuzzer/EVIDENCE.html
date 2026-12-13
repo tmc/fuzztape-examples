@@ -7,13 +7,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Evidence: c-libfuzzer</title>
     
-
+<link rel="icon" href="../favicon.svg">
 <meta name="description" content="Measured MC/DC, branch, line, and region coverage of c/parser.c comparing hand-written seeds against libFuzzer-generated corpora.">
 
 <meta property="og:title" content="Evidence: c-libfuzzer">
 <meta property="og:description" content="Measured MC/DC, branch, line, and region coverage of c/parser.c comparing hand-written seeds against libFuzzer-generated corpora.">
 <meta property="og:type" content="article">
-<meta property="og:site_name" content="fuzztape-examples">
+<meta property="og:site_name" content="Fuzztape">
 
 
 <meta name="twitter:card" content="summary">
@@ -984,7 +984,126 @@
         color: var(--accent, #0969da);
     }
 
-    
+    /* Fuzztape Punch + Print brand layer for md2html.
+ * Palette: warm paper #FAFAF7, cobalt #1845EB, carbon #13161B,
+ * sparse vermilion #C03818; dark mode uses periwinkle #8AA7FF and chalk #FAFAF7. */
+
+:root {
+  --ft-paper: #FAFAF7;
+  --ft-carbon: #13161B;
+  --ft-cobalt: #1845EB;
+  --ft-periwinkle: #8AA7FF;
+  --ft-vermilion: #C03818;
+  --bg: var(--ft-paper);
+  --text-1: var(--ft-carbon);
+  --accent: var(--ft-cobalt);
+  --accent-hover: #1238C4;
+  --accent-soft: rgba(24, 69, 235, 0.09);
+  --accent-line: rgba(24, 69, 235, 0.35);
+  --ft-signature: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzNjYiIGhlaWdodD0iNjQiIHZpZXdCb3g9IjAgMCAzNjYgNjQiIGZpbGw9IiMxODQ1RUIiIGFyaWEtaGlkZGVuPSJ0cnVlIj48cGF0aCBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik00IDYwTDEyIDM0SDRMOCAyMkgxNkwxNyAxOFEyMSA0IDM2IDRINjRMNTkgMThIMzhRMzQgMTggMzMgMjJINTNMNDkgMzRIMjlMMjEgNjBaTTMyIDExYTMuNSAzLjUgMCAxIDAgNyAwYTMuNSAzLjUgMCAxIDAtNyAwTTQ0IDExYTMuNSAzLjUgMCAxIDAgNyAwYTMuNSAzLjUgMCAxIDAtNyAwIi8+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNzggNCkgc2NhbGUoMSAuOTQpIj48cGF0aCB0cmFuc2Zvcm09InRyYW5zbGF0ZSgwIDApIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik01IDUwVjIzSDBWMTRINVYxM1E1IDAgMjAgMEgyOFY5SDIyUTE2IDkgMTYgMTRIMjdWMjNIMTZWNTBaIi8+PHBhdGggdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMzAgMCkiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTAgMTRIMTFWMzVRMTEgNDIgMTcgNDJRMjQgNDIgMjQgMzNWMTRIMzVWNTBIMjRWNDZRMjAgNTEgMTMgNTFRMCA1MSAwIDM3WiIvPjxwYXRoIHRyYW5zZm9ybT0idHJhbnNsYXRlKDY5IDApIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik0wIDE0SDMzVjIyTDE1IDQxSDMzVjUwSDBWNDJMMTggMjNIMFoiLz48cGF0aCB0cmFuc2Zvcm09InRyYW5zbGF0ZSgxMDUgMCkiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTAgMTRIMzNWMjJMMTUgNDFIMzNWNTBIMFY0MkwxOCAyM0gwWiIvPjxwYXRoIHRyYW5zZm9ybT0idHJhbnNsYXRlKDE0MCAwKSIgZmlsbC1ydWxlPSJldmVub2RkIiBkPSJNNiA0SDE3VjE0SDI2VjIzSDE3VjM2UTE3IDQxIDIyIDQxSDI2VjUwSDE5UTYgNTAgNiAzOFYyM0gwVjE0SDZaIi8+PHBhdGggdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTY4IDApIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik0yIDI2UTMgMTMgMjAgMTNRMzYgMTMgMzYgMjhWNTBIMjVWNDZRMjEgNTEgMTMgNTFRMCA1MSAwIDQwUTAgMzAgMTMgMjlMMjUgMjhRMjUgMjEgMTkgMjFRMTMgMjEgMTMgMjZaTTI1IDM1TDE3IDM2UTExIDM2IDExIDQwUTExIDQzIDE2IDQzUTI1IDQzIDI1IDM1WiIvPjxwYXRoIHRyYW5zZm9ybT0idHJhbnNsYXRlKDIwOSAwKSIgZmlsbC1ydWxlPSJldmVub2RkIiBkPSJNMCAxNEgxMVYxOFExNSAxMyAyMiAxM0M0NCAxMyA0NCA1MSAyMyA1MVExNSA1MSAxMSA0NlY2M0gwWk0xOSAyMkM4IDIyIDggNDIgMTkgNDJDMzAgNDIgMzAgMjIgMTkgMjJaIi8+PHBhdGggdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMjUwIDApIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik0zNyAzNUgxMVExMiA0MyAyMCA0M1EyNCA0MyAyNiAzOUgzN1EzNCA1MSAxOSA1MUMtNiA1MSAtNyAxMyAxOSAxM1EzOCAxMyAzNyAzNVpNMTEgMjhIMjZDMjUgMTkgMTMgMTkgMTEgMjhaIi8+PC9nPjwvc3ZnPgo=");
+}
+
+.top-nav-title,
+.sidebar-header h1 {
+  display: block !important;
+  width: 160px !important;
+  height: 28px !important;
+  overflow: hidden;
+  color: transparent !important;
+  font-size: 0 !important;
+  background: var(--ft-signature) left center / contain no-repeat !important;
+}
+
+.sidebar-header h1 {
+  width: 174px !important;
+  height: 31px !important;
+  margin: 0 !important;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) body {
+    background-color: var(--ft-paper);
+    color: var(--ft-carbon);
+  }
+  .ft-brand-dark { display: none; }
+  .ft-brand-light { display: inline-block; }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --accent: var(--ft-periwinkle);
+    --accent-hover: #A9BCFF;
+    --accent-soft: rgba(138, 167, 255, 0.14);
+    --accent-line: rgba(138, 167, 255, 0.45);
+  }
+  .ft-brand-light { display: none; }
+  .ft-brand-dark { display: inline-block; }
+  :root:not([data-theme="light"]) .top-nav-title,
+  :root:not([data-theme="light"]) .sidebar-header h1 {
+    filter: brightness(1.85) saturate(0.75);
+  }
+}
+
+/* Explicit theme toggle support when md2html sets data-theme */
+html[data-theme="light"] body {
+  background-color: var(--ft-paper);
+  color: var(--ft-carbon);
+}
+html[data-theme="light"] .ft-brand-dark { display: none; }
+html[data-theme="light"] .ft-brand-light { display: inline-block; }
+
+html[data-theme="dark"] .ft-brand-light { display: none; }
+html[data-theme="dark"] .ft-brand-dark { display: inline-block; }
+html[data-theme="dark"] {
+  --accent: var(--ft-periwinkle);
+  --accent-hover: #A9BCFF;
+  --accent-soft: rgba(138, 167, 255, 0.14);
+  --accent-line: rgba(138, 167, 255, 0.45);
+}
+html[data-theme="dark"] .top-nav-title,
+html[data-theme="dark"] .sidebar-header h1 {
+  filter: brightness(1.85) saturate(0.75);
+}
+
+blockquote, .callout-warning, [data-callout="warning"] {
+  border-left-color: var(--ft-vermilion);
+}
+
+img[src*="signature-"] {
+  max-width: min(366px, 82vw);
+  height: auto;
+}
+
+img[src*="linux-beak.svg"] {
+  height: 1.15em;
+  width: auto;
+  vertical-align: -0.15em;
+  margin-right: 0.35em;
+}
+
+.ft-print-hero {
+  margin: 1rem 0 1.25rem;
+}
+.ft-print-hero img {
+  display: block;
+  width: 100%;
+  max-width: 720px;
+  height: auto;
+  border-radius: 10px;
+  border: 1px solid rgba(19, 22, 27, 0.12);
+}
+@media (prefers-color-scheme: dark) {
+  .ft-print-hero img {
+    border-color: rgba(250, 250, 247, 0.16);
+  }
+}
+html[data-theme="dark"] .ft-print-hero img {
+  border-color: rgba(250, 250, 247, 0.16);
+}
+
+/* Retain the README logo on GitHub. The docs header already displays it. */
+.main-content > h1 + p + p:has(> img[src$="/brand/signature-cobalt.svg"]:only-child) { display: none; }
+
     @media (prefers-color-scheme: dark) {
 /* Error */ :root:not([data-theme="light"]) .chroma .err { color: #f85149 }
 /* LineLink */ :root:not([data-theme="light"]) .chroma .lnlinks { outline: none; text-decoration: none; color: inherit }
@@ -1296,24 +1415,24 @@
 <style>
      
     :root {
-        --accent: #007D9C;
-        --accent-hover: #007D9C;
-        --accent-soft: color-mix(in srgb, #007D9C 10%, transparent);
-        --accent-line: color-mix(in srgb, #007D9C 40%, transparent);
+        --accent: #1845EB;
+        --accent-hover: #1845EB;
+        --accent-soft: color-mix(in srgb, #1845EB 10%, transparent);
+        --accent-line: color-mix(in srgb, #1845EB 40%, transparent);
     }
     @media (prefers-color-scheme: dark) {
         :root:not([data-theme="light"]) {
-            --accent: #007D9C;
-            --accent-hover: #007D9C;
-            --accent-soft: color-mix(in srgb, #007D9C 14%, transparent);
-            --accent-line: color-mix(in srgb, #007D9C 45%, transparent);
+            --accent: #8AA7FF;
+            --accent-hover: #8AA7FF;
+            --accent-soft: color-mix(in srgb, #8AA7FF 14%, transparent);
+            --accent-line: color-mix(in srgb, #8AA7FF 45%, transparent);
         }
     }
     :root[data-theme="dark"] {
-        --accent: #007D9C;
-        --accent-hover: #007D9C;
-        --accent-soft: color-mix(in srgb, #007D9C 14%, transparent);
-        --accent-line: color-mix(in srgb, #007D9C 45%, transparent);
+        --accent: #8AA7FF;
+        --accent-hover: #8AA7FF;
+        --accent-soft: color-mix(in srgb, #8AA7FF 14%, transparent);
+        --accent-line: color-mix(in srgb, #8AA7FF 45%, transparent);
     }
 </style>
 
@@ -1968,7 +2087,7 @@
             <span class="nav-toggle-bars" aria-hidden="true"></span>
         </button>
         
-        <a class="top-nav-title" href="../">fuzztape-examples</a>
+        <a class="top-nav-title" href="../">Fuzztape</a>
     </div>
     <div class="top-nav-center">
         
@@ -2001,7 +2120,7 @@
     <div class="docs-layout">
         <aside class="sidebar" id="site-sidebar">
             <div class="sidebar-header">
-                <h1>fuzztape-examples</h1>
+                <h1>Fuzztape</h1>
             </div>
             
 
@@ -2010,7 +2129,7 @@
 <ul class="nav-list">
 
   
-    <li class="nav-group">Start Here</li>
+    <li class="nav-group">Overview</li>
     
       
 <ul class="nav-list">
@@ -2019,7 +2138,7 @@
     <li class="nav-item level-1">
       <a href="../index.html">
         
-        Stateful fuzzing in plain go test
+        Stateful testing in Go
       </a>
       
     </li>
@@ -2027,9 +2146,9 @@
 
   
     <li class="nav-item level-1">
-      <a href="../docs/quickstart.html">
+      <a href="../docs/how-it-works.html">
         
-        Quickstart
+        How Fuzztape works
       </a>
       
     </li>
@@ -2039,27 +2158,7 @@
     <li class="nav-item level-1">
       <a href="../docs/compare.html">
         
-        Compare &amp; FAQ
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../docs/api-reference.html">
-        
-        API &amp; Capability Tour
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../docs/cheat-sheet.html">
-        
-        Cheat Sheet &amp; Agent Guide
+        Choose a testing tool
       </a>
       
     </li>
@@ -2071,16 +2170,16 @@
   
 
   
-    <li class="nav-group">Field Guide</li>
+    <li class="nav-group">Get started</li>
     
       
 <ul class="nav-list">
 
   
     <li class="nav-item level-1">
-      <a href="../docs/field-guide/01-four-op-bug.html">
+      <a href="../docs/quickstart.html">
         
-        01. Four-Op Sequence Bugs
+        Write your first test
       </a>
       
     </li>
@@ -2088,29 +2187,9 @@
 
   
     <li class="nav-item level-1">
-      <a href="../docs/field-guide/02-tautological-models.html">
+      <a href="../docs/replay.html">
         
-        02. Non-Tautological Oracles
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../docs/field-guide/03-negative-controls.html">
-        
-        03. Negative-Control Canaries
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../docs/field-guide/04-synctest-dpor.html">
-        
-        04. Deterministic Concurrency
+        Replay a failure in CI
       </a>
       
     </li>
@@ -2122,26 +2201,26 @@
   
 
   
-    <li class="nav-group">Go Examples</li>
+    <li class="nav-group">Featured examples</li>
     
       
 <ul class="nav-list">
+
+  
+    <li class="nav-item level-1">
+      <a href="../ttlcache/README.html">
+        
+        Shrink a stale timer bug
+      </a>
+      
+    </li>
+  
 
   
     <li class="nav-item level-1">
       <a href="../framedstream/README.html">
         
-        framedstream — Partial I/O
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../transferledger/README.html">
-        
-        transferledger — Conservation
+        Lose half an empty message
       </a>
       
     </li>
@@ -2151,58 +2230,17 @@
     <li class="nav-item level-1">
       <a href="../walstore/README.html">
         
-        walstore — Crash-Safe WAL
+        Lose a write on reopen
       </a>
       
     </li>
   
-
-  
-    <li class="nav-item level-1">
-      <a href="../leasepool/README.html">
-        
-        leasepool — Resource Leaks
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../ttlcache/README.html">
-        
-        ttlcache — Stale Expiry
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../boundedrecord/README.html">
-        
-        boundedrecord — Alloc Bounds
-      </a>
-      
-    </li>
-  
-
-</ul>
-
-    
-  
-
-  
-    <li class="nav-group">Concurrency</li>
-    
-      
-<ul class="nav-list">
 
   
     <li class="nav-item level-1">
       <a href="../workqueue/README.html">
         
-        workqueue — FIFO Queue
+        Dequeue one item twice
       </a>
       
     </li>
@@ -2210,19 +2248,9 @@
 
   
     <li class="nav-item level-1">
-      <a href="../walreset/README.html">
+      <a href="../docs/native-coverage.html">
         
-        walreset — WAL-Reset Race
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../cachedstore/README.html">
-        
-        cachedstore — Snapshot Cache
+        See inside a C parser
       </a>
       
     </li>
@@ -2234,16 +2262,16 @@
   
 
   
-    <li class="nav-group">C &amp; Native Fuzzing</li>
+    <li class="nav-group">Field guide</li>
     
       
 <ul class="nav-list">
 
   
     <li class="nav-item level-1">
-      <a href="../docs/fuzzing-c-libraries.html">
+      <a href="../docs/field-guide/01-four-op-bug.html">
         
-        Fuzzing C Libraries
+        1. Lose a write in four calls
       </a>
       
     </li>
@@ -2251,9 +2279,9 @@
 
   
     <li class="nav-item level-1">
-      <a href="README.html">
+      <a href="../docs/field-guide/02-tautological-models.html">
         
-        c-libfuzzer — C &#43; ASan
+        2. Decide what may survive
       </a>
       
     </li>
@@ -2261,9 +2289,19 @@
 
   
     <li class="nav-item level-1">
-      <a href="../combined-libfuzzer/README.html">
+      <a href="../docs/field-guide/03-negative-controls.html">
         
-        combined-libfuzzer — Go &#43; C
+        3. Test the test
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="../docs/field-guide/04-synctest-dpor.html">
+        
+        4. Control the schedule
       </a>
       
     </li>
@@ -2275,16 +2313,16 @@
   
 
   
-    <li class="nav-group">Research Labs &amp; Evidence</li>
+    <li class="nav-group">Reference</li>
     
       
 <ul class="nav-list">
 
   
     <li class="nav-item level-1">
-      <a href="../ccoverexample/README.html">
+      <a href="../docs/api-reference.html">
         
-        ccoverexample (Prototype)
+        API reference
       </a>
       
     </li>
@@ -2292,9 +2330,9 @@
 
   
     <li class="nav-item level-1">
-      <a href="../swiftcoverexample/README.html">
+      <a href="../docs/cheat-sheet.html">
         
-        swiftcoverexample (Prototype)
+        Agent cheat sheet
       </a>
       
     </li>
@@ -2302,49 +2340,9 @@
 
   
     <li class="nav-item level-1">
-      <a href="EVIDENCE.html" class="active" aria-current="page">
+      <a href="../docs/more-examples.html">
         
-        Evidence: c-libfuzzer
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../ccoverexample/EVIDENCE.html">
-        
-        Evidence: ccoverexample
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../swiftcoverexample/EVIDENCE.html">
-        
-        Evidence: swiftcoverexample
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../ccoverexample/design/EXTERNAL_C_COVERAGE.html">
-        
-        Design: External C Coverage
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../ccoverexample/design/DYLIB_DSYM_ATTRIBUTION.html">
-        
-        Design: dSYM Attribution
+        More examples
       </a>
       
     </li>
@@ -2363,17 +2361,6 @@
         </aside>
         <main class="main-content" id="main-content">
             
-
-<nav class="breadcrumb" aria-label="Breadcrumb">
-  <ol>
-    
-    <li><a href="">Research Labs &amp; Evidence</a></li>
-    
-    
-    <li aria-current="page">Evidence: c-libfuzzer</li>
-    
-  </ol>
-</nav>
 
 
             
@@ -2471,16 +2458,8 @@ is derived from the Go harness.</p>
 
 <nav class="page-nav" aria-label="Page navigation">
   
-  <a href="../swiftcoverexample/README.html" class="nav-prev" rel="prev">
-    <span class="nav-label">Previous</span>
-    <span class="nav-title">swiftcoverexample (Prototype)</span>
-  </a>
+  <span class="nav-prev-empty"></span>
   
-  
-  <a href="../ccoverexample/EVIDENCE.html" class="nav-next" rel="next">
-    <span class="nav-label">Next</span>
-    <span class="nav-title">Evidence: ccoverexample</span>
-  </a>
   
 </nav>
 

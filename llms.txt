@@ -1,49 +1,61 @@
-# fuzztape-examples
+# Fuzztape
 
-> Drive your Go system with random operation sequences, shrink failures to minimal reproducers, and share one corpus between go test and go test -fuzz.
+> Find the sequence of calls that breaks your code and keep it as a Go regression test.
 
-## Start Here
+## Overview
 
-- [Stateful fuzzing in plain go test](index.html): Drive your Go system with random operation sequences, shrink failures to minimal reproducers, and share one corpus between go test and go test -fuzz.
-- [Quickstart](docs/quickstart.html): Run, fix, and fuzz the TTL cache hero from the home page, upgrade it to model.Pair and OpOver, and climb the three-rung stateful fuzzing ladder.
-- [Compare & FAQ](docs/compare.html): Architectural comparison of fuzztape against go test -fuzz, pgregory.net/rapid, and hegel-go, plus answers to common engineering questions.
-- [API & Capability Tour](docs/api-reference.html): Complete 16-row map of fuzztape v0.4.0 capabilities across fuzztape-examples, CLI commands, and pkg.go.dev package links.
-- [Cheat Sheet & Agent Guide](docs/cheat-sheet.html): Copyable fuzztape v0.4.0 model-based fuzzing skeleton, exact Go signatures, common failure modes, and deterministic verification loop.
+- [Stateful testing in Go](index.html): Find the sequence of calls that breaks your code and keep it as a Go regression test.
+- [How Fuzztape works](docs/how-it-works.html): Learn how a tape drives a state machine, how checks find faults, and how failures become small replayable tests.
+- [Choose a testing tool](docs/compare.html): Decide who generates inputs, how to express a sequence, and what to keep after a failure.
 
-## Field Guide
+## Get started
 
-- [01. Four-Op Sequence Bugs](docs/field-guide/01-four-op-bug.html): Why sequence bugs like put, crash, put, reopen defeat single-state assertions, how choice-tape shrinking minimizes them, and how repro.WriteFile turns a seed...
-- [02. Non-Tautological Oracles](docs/field-guide/02-tautological-models.html): How to write non-tautological oracles: crash-prefix recovery in walstore and balance conservation in transferledger versus twin implementations that mirror SUT...
-- [03. Negative-Control Canaries](docs/field-guide/03-negative-controls.html): Why a green fuzz run and a saved seed are not proof of coverage, and how canarytest.CheckDual, canarytest.HasShape, stats.Report.Check, and corpus.Audit verify...
-- [04. Deterministic Concurrency](docs/field-guide/04-synctest-dpor.html): How testing/synctest bubbles, sched.Scheduler, and linear.Assert make concurrent bugs deterministic in walreset, workqueue, and cachedstore — and where the...
+- [Write your first test](docs/quickstart.html): Build a two-operation cache test, see the seven bytes that break it, and replay the regression after a fix.
+- [Replay a failure in CI](docs/replay.html): Shrink a saved TTL cache regression with Machine.Shrink, replay its verified ft1_ token against a fix, and check the -fuzztape.report JSONL verdict.
 
-## Go Examples
+## Featured examples
 
-- [framedstream — Partial I/O](framedstream/README.html): Length-prefixed stream framing tested with fuzztape/faults short-write injection, scripted I/O errors, and typed packet generators.
-- [transferledger — Conservation](transferledger/README.html): Atomic multi-account transfer ledger tested with model.Pair, recorded ops, balance conservation invariants, and precondition strategies.
-- [walstore — Crash-Safe WAL](walstore/README.html): Write-ahead log key-value store tested with fuzztape state machines, TLA+ trace checking, fault injection, and allocation budgets.
-- [leasepool — Resource Leaks](leasepool/README.html): Sequential resource lease pool tested for leak freedom with fuzztape/budget.Ledger and lifecycle hooks.
-- [ttlcache — Stale Expiry](ttlcache/README.html): Logical-clock TTL cache tested with fuzztape recorded ops, expiration invariants, and a stale-expiry canary.
-- [boundedrecord — Alloc Bounds](boundedrecord/README.html): Length-prefixed record decoder checked for framing correctness and bounded allocations with fuzztape/budget.Alloc.
+- [Shrink a stale timer bug](ttlcache/README.html): A cache drops a fresh entry one tick early. Reduce twelve calls to three and see why an empty string exposes the bug.
+- [Lose half an empty message](framedstream/README.html): Inject a short write in a two-byte header and check exactly which bytes the writer must retry.
+- [Lose a write on reopen](walstore/README.html): A crash leaves a partial record in a write-ahead log. Find the later write it hides and check recovery with a Go model and a TLA+ spec.
+- [Dequeue one item twice](workqueue/README.html): Replay two overlapping calls and use their return values to catch a bug that leaves the queue empty.
+- [See inside a C parser](docs/native-coverage.html): Use a Go test to check packet checksums and C coverage to guide the search for new cases.
 
-## Concurrency
+## Field guide
 
-- [workqueue — FIFO Queue](workqueue/README.html): Three-item concurrent FIFO queue checked for linearizability with fuzztape/sched and fuzztape/linear.
-- [walreset — WAL-Reset Race](walreset/README.html): Yield-instrumented model of the SQLite WAL-reset race checked with fuzztape/sched under testing/synctest.
-- [cachedstore — Snapshot Cache](cachedstore/README.html): Concurrent snapshot cache over walstore.Store checked for linearizability with fuzztape/sched and fuzztape/linear.
+- [1. Lose a write in four calls](docs/field-guide/01-four-op-bug.html): Follow a torn log record through a crash, a new write and a reopen. See why the last call reveals the loss.
+- [2. Decide what may survive](docs/field-guide/02-tautological-models.html): Derive a crash recovery rule from the order of writes and compare it with equality and subset checks.
+- [3. Test the test](docs/field-guide/03-negative-controls.html): Distinguish replay, fresh discovery and operation counts by checking a known defect against a clean implementation.
+- [4. Control the schedule](docs/field-guide/04-synctest-dpor.html): Separate virtual time, worker selection and legal histories in a concurrent queue and snapshot cache.
 
-## C & Native Fuzzing
+## Reference
 
-- [Fuzzing C Libraries](docs/fuzzing-c-libraries.html): Compare four arrangements for fuzzing stateful C libraries from Go with fuzztape, from native go test -fuzz to combined libFuzzer and pinned-overlay C coverage.
-- [c-libfuzzer — C + ASan](c-libfuzzer/README.html): Drive a C packet parser from a Go fuzztape Machine under libFuzzer with Clang sanitizer coverage, ASan, and UBSan (Arrangement B).
-- [combined-libfuzzer — Go + C](combined-libfuzzer/README.html): Fuzz a stateful C machine from Go with combined Go and C coverage feedback under libFuzzer using stock Go (-d=libfuzzer) and LLVM clang (Arrangement C).
+- [API reference](docs/api-reference.html): Choose an execution method, decode a tape, check outcomes, and look up the candidate's package and command interfaces.
+- [Agent cheat sheet](docs/cheat-sheet.html): Copy a model-based test, keep candidate order deterministic, and verify what a passing result covers.
+- [More examples](docs/more-examples.html): Find a test to adapt, a driver for your system, or the measurements behind a native coverage example.
 
-## Research Labs & Evidence
+## Other
 
-- [ccoverexample (Prototype)](ccoverexample/README.html): Research prototype feeding C sanitizer coverage into native go test -fuzz via a version-pinned internal/fuzz overlay, plus stock-Go cgo budget and differential...
-- [swiftcoverexample (Prototype)](swiftcoverexample/README.html): macOS/Xcode research prototype collecting live sanitizer edge feedback and offline llvm-cov source regions from a Swift state machine called through cgo.
+- [Bound decoder allocations](boundedrecord/README.html): Reject an oversized length before allocating its payload.
 - [Evidence: c-libfuzzer](c-libfuzzer/EVIDENCE.html): Measured MC/DC, branch, line, and region coverage of c/parser.c comparing hand-written seeds against libFuzzer-generated corpora.
+- [Check a C packet parser](c-libfuzzer/README.html): The C parser and Go reference must agree when only a checksum changes.
+- [Publish snapshots in order](cachedstore/README.html): A read after both writers finish must include both updates.
 - [Evidence: ccoverexample](ccoverexample/EVIDENCE.html): Provenance, overlay base hashes, mutator-seeding measurements, corpus isolation, and quarantined historical runs for the ccoverexample prototype.
-- [Evidence: swiftcoverexample](swiftcoverexample/EVIDENCE.html): Measured deterministic controls, uncontrolled overlay smoke-run caveats, and Apple Swift 6.3.3 branch and MC/DC frontend limits on macOS arm64.
-- [Design: External C Coverage](ccoverexample/design/EXTERNAL_C_COVERAGE.html): Design note for importing synchronous C sanitizer coverage counters into Go's native go test -fuzz loop via a minimal internal/fuzz overlay.
+- [Feed C coverage to Go](ccoverexample/README.html): Build a C target for deterministic tests, then study the pinned-overlay prototype for native go test fuzzing.
 - [Design: dSYM Attribution](ccoverexample/design/DYLIB_DSYM_ATTRIBUTION.html): Proposed reporting design for mapping sanitizer-instrumented dylib guard IDs to source locations using matching dSYM bundles and sidecar records.
+- [Design: External C Coverage](ccoverexample/design/EXTERNAL_C_COVERAGE.html): Design note for importing synchronous C sanitizer coverage counters into Go's native go test -fuzz loop via a minimal internal/fuzz overlay.
+- [Combine Go and C counters](combined-libfuzzer/README.html): The C state machine must respect a change in state even when operations overlap in meaning.
+- [Experimental Packages (fuzztape-exp)](docs/exp/README.html): Overview of the 22 experimental tools, oracles, and system drivers in github.com/tmc/fuzztape-exp.
+- [Application, Protocol & Cloud Drivers](docs/exp/app-and-cloud-drivers.html): Nested-module fuzztape-exp drivers for Temporal workflows, OpenFGA/ReBAC, Kubernetes controllers, etcd Raft + TLA+, Go CLIs, and Machine scaffolding.
+- [Oracles, Linting & Core Tools](docs/exp/oracles-and-tools.html): Pure-Go root packages in fuzztape-exp for anti-vacuity, temporal properties, linearizability, flakiness, and synctest networking.
+- [UI, Network & GPU Drivers](docs/exp/ui-net-and-gpu-drivers.html): Nested-module fuzztape-exp drivers for headless browsers, terminal TUIs, macOS Accessibility, Linux netem, CPU-only CUDA mocks, and NVBit GPU coverage.
+- [Fuzzing C Libraries](docs/fuzzing-c-libraries.html): Compare four arrangements for fuzzing stateful C libraries from Go with fuzztape, from native go test -fuzz to combined libFuzzer and pinned-overlay C coverage.
+- [Writing an example](docs/style.html): House style and local checks for contributors to the Fuzztape examples.
+- [Check checkout totals](fullstackshop/README.html): A checkout token must create at most one order. A discount must leave a nonnegative total.
+- [Check HTTP responses and state](httpapi/README.html): The notes service must return a response consistent with its stored notes.
+- [Release a failed lease](leasepool/README.html): A resource acquired before initialization must be returned if initialization fails.
+- [Retry a counter request](netframe/README.html): A lost reply must never cause a second increment.
+- [Evidence: swiftcoverexample](swiftcoverexample/EVIDENCE.html): Measured deterministic controls, uncontrolled overlay smoke-run caveats, and Apple Swift 6.3.3 branch and MC/DC frontend limits on macOS arm64.
+- [Measure Swift coverage](swiftcoverexample/README.html): Build a Swift state machine called from Go and separate live edge feedback from offline source coverage.
+- [Conserve the balance](transferledger/README.html): A failed transfer must leave every account unchanged.
+- [Catch a stale checkpoint](walreset/README.html): A checkpoint may only credit frames from the log generation it copied.

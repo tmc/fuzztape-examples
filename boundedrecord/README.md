@@ -1,7 +1,25 @@
 ---
-title: boundedrecord — Alloc Bounds
-description: "Length-prefixed record decoder checked for framing correctness and bounded allocations with fuzztape/budget.Alloc."
+title: Bound decoder allocations
+description: "Reject an oversized length before allocating its payload."
 ---
+
+Reject an oversized length before allocating its payload. The `boundedrecord` test uses `budget.Alloc`.
+
+## Run the test
+
+From the [examples root](../docs/quickstart.md#use-the-examples-checkout), run the following command.
+
+```sh
+go test -count=1 -v ./boundedrecord -run '^TestRecordAllocationCanary$'
+```
+
+Output excerpt from Go 1.26.3 on macOS arm64.
+
+```text
+--- PASS: TestRecordAllocationCanary (0.02s)
+```
+
+Two decoders return the same error. Only the faulty one pays for a payload it will never read.
 
 ## Contract
 
@@ -22,9 +40,14 @@ only the 2-byte header; and truncated or erroring streams must fail with a
 `nil` payload and the expected `io.EOF`, `io.ErrUnexpectedEOF`, or injected
 error.
 
-`budget.Alloc(t, 16, 16384)`, registered from `Init`, fails a sequence
-that allocated more than 16 bytes per tape byte plus 16384 bytes of
-overhead. The overhead covers harness allocations and `-race`. Negative-control
+`budget.Alloc(t, allocPerByte, allocOverhead)` (`maxPayload/4` = 64 bytes
+per tape byte plus `maxOps*1024` = 24576 bytes of overhead), registered from
+`Init`, fails a sequence whose cumulative allocations exceed that ceiling.
+Under `Machine.Run`, the measurement window includes `Read`'s valid payloads,
+`fuzztape`'s `Run`-only `choiceLog` and `valueReuse` slices across up to 24
+ops, and roughly 20% `-race` instrumentation overhead; the formula leaves ~30–40%
+headroom above worst-case 24-op `-race` runs while keeping short-tape
+ceilings (~25 KiB) well below a 65535-byte oversized payload. Negative-control
 canaries live in `canary_test.go` using `internal/canarytest`.
 
 ## Ops
@@ -41,11 +64,27 @@ At most 24 ops per tape. Ops with an argument use
 - `append_record(n, seed, step)` (`When: len(frame) <= 512`): appends
   another valid record.
 - `decode(reader)`: decodes through `bytes` (`bytes.Reader`), `one-byte`
-  (`iotest.OneByteReader`), `data-err` (`iotest.DataErrReader`), or
+  (`iotest.OneByteReader`), `data-err` (EOF with the final bytes), or
   `err-after` (an injected error after a tape-chosen cut).
 
 `TestRecordMachine` wraps the ops with `stats.Wrap` and fails if any never
 runs.
+
+## Count the harness too
+
+The budget includes the reader and the cost of recording state. Allocating
+a lookahead buffer for every decode can exhaust it even for valid records.
+The machine already knows how many bytes remain, so `eofReader` returns
+EOF with the last bytes directly. The state summary prints the frame
+length and error instead of copying the payload into each replay log.
+
+```sh
+go test -count=1 -v ./boundedrecord -run '^Test(RepeatedDataEOF|RecordAllocationCanary)$'
+```
+
+The first test decodes a valid 256-byte payload 16 times. The canary
+checks the opposite case, where a faulty decoder allocates an oversized
+payload before rejecting its length. Both tests use the same budget.
 
 ## Corpus
 
@@ -85,42 +124,17 @@ decoder must pass the same input.
   The parent requires that this saved seed is the only file written, then
   executes it.
 
-<Accordion title="Historical v0.3.0 notes">
-
-With `-fuzztape.seed=1`, the first random case (353 bytes, 19 ops)
-allocates 207448 bytes against a 22032-byte ceiling. It shrinks to 46
-bytes:
-
-```text
-shrunk to 46 bytes: ["build(0, 0x00, 0x00)" "mutate(16128)" "decode(bytes)" "build(0, 0x00, 0x00)" "build(0, 0x00, 0x00)"]: budget: 46-byte input allocated 17912 bytes, over the 17120-byte ceiling (16/byte + 16384)
-```
-
-Under `-race` the same input allocates 18152 bytes. The byte counts in
-this README were measured with go1.27.0 on darwin/arm64 and shift with
-the toolchain; the tests assert only the comparisons. Two things in this
-output come from the shrinker, not from the example:
-
-- The trailing `build` ops remain because fuzztape v0.3.0 removes ops
-  before it lowers byte values. Those bytes became zero-length builds
-  only after op removal had finished. The first 40 bytes alone still
-  fail.
-- `mutate(16128)` is the smallest length value bisection reached that
-  still breaks the budget. Halving its high byte gives 7936, whose
-  8192-byte buffer fits under the ceiling. The margin is about 800 bytes
-  (about 1000 under `-race`).
-
-</Accordion>
-
 ## Limits of budget.Alloc
 
 `budget.Alloc` measures the process's cumulative allocation once, at the
-end of the sequence, against a ceiling of 16384 bytes plus 16 per tape
-byte. An oversized length from 257 up to that ceiling, less about 1 KB
-of harness allocation, stays under it, so the machine does not catch the
-planted bug for those lengths. For a 16-byte `build`, `mutate(n)`,
-`decode` tape, `n = 14000` passes and `n = 15000` fails. A 512-byte tape
-raises the ceiling to 24576. Lengths of `32768` and above, including
-`65535`, always fail.
+end of the sequence, against a ceiling of `maxOps*1024` (24576) bytes plus
+`maxPayload/4` (64) bytes per tape byte. An oversized length from 257 up to
+that ceiling, less about 1 KB of harness allocation, stays under it, so the
+machine does not catch the planted bug for those lengths. On an 8-byte
+`build`, `mutate(n)`, `decode` tape (`length-order`), the ceiling is 25088
+bytes, so `n = 65535` (allocating ~66.4 KB) is over 2.6x above it. A
+512-byte tape raises the ceiling to 57344 bytes, which `n = 65535` still
+exceeds on a single decode.
 
 `TestReadOversizedAllocation` covers the rest. For lengths 257, 300,
 4096, 16384, and 65535 it measures the mean bytes allocated by 1000
@@ -134,18 +148,4 @@ The counter is process-wide, so none of these tests run in parallel, and
 allocations from adding noise to `budget.Alloc` measurements. `Read` on a
 blocking reader still needs its caller to arrange a deadline.
 
-## Run
-
-From the module root (`fuzztape v0.4.0`):
-
-```sh
-go test -race -count=1 ./boundedrecord
-go test -count=1 ./boundedrecord -run '^TestRecordAllocationCanary$' -v
-go test ./boundedrecord -run '^$' -fuzz '^FuzzRecord$' -fuzztime=5s -parallel=1
-```
-
-Measured output on `fuzztape v0.4.0`:
-
-```text
-canary_test.go:124: shrunk to 46 bytes: ["build(0, 0x00, 0x00)" "mutate(16128)" "decode(bytes)" "build(0, 0x00, 0x00)" "build(0, 0x00, 0x00)"]: budget: 46-byte input allocated 17896 bytes, over the 17120-byte ceiling (16/byte + 16384)
-```
+[Next, check HTTP responses and state](../httpapi/README.md)

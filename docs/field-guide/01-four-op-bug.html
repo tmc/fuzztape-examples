@@ -5,15 +5,15 @@
     <!-- Font Awesome Free 7.2.0 by Fonticons, Inc. (https://fontawesome.com), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/) -->
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>01. Four-Op Sequence Bugs</title>
+    <title>1. Lose a write in four calls</title>
     
+<link rel="icon" href="../../favicon.svg">
+<meta name="description" content="Follow a torn log record through a crash, a new write and a reopen. See why the last call reveals the loss.">
 
-<meta name="description" content="Why sequence bugs like put, crash, put, reopen defeat single-state assertions, how choice-tape shrinking minimizes them, and how repro.WriteFile turns a seed into a Go test.">
-
-<meta property="og:title" content="01. Four-Op Sequence Bugs">
-<meta property="og:description" content="Why sequence bugs like put, crash, put, reopen defeat single-state assertions, how choice-tape shrinking minimizes them, and how repro.WriteFile turns a seed into a Go test.">
+<meta property="og:title" content="1. Lose a write in four calls">
+<meta property="og:description" content="Follow a torn log record through a crash, a new write and a reopen. See why the last call reveals the loss.">
 <meta property="og:type" content="article">
-<meta property="og:site_name" content="fuzztape-examples">
+<meta property="og:site_name" content="Fuzztape">
 
 
 <meta name="twitter:card" content="summary">
@@ -984,7 +984,126 @@
         color: var(--accent, #0969da);
     }
 
-    
+    /* Fuzztape Punch + Print brand layer for md2html.
+ * Palette: warm paper #FAFAF7, cobalt #1845EB, carbon #13161B,
+ * sparse vermilion #C03818; dark mode uses periwinkle #8AA7FF and chalk #FAFAF7. */
+
+:root {
+  --ft-paper: #FAFAF7;
+  --ft-carbon: #13161B;
+  --ft-cobalt: #1845EB;
+  --ft-periwinkle: #8AA7FF;
+  --ft-vermilion: #C03818;
+  --bg: var(--ft-paper);
+  --text-1: var(--ft-carbon);
+  --accent: var(--ft-cobalt);
+  --accent-hover: #1238C4;
+  --accent-soft: rgba(24, 69, 235, 0.09);
+  --accent-line: rgba(24, 69, 235, 0.35);
+  --ft-signature: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzNjYiIGhlaWdodD0iNjQiIHZpZXdCb3g9IjAgMCAzNjYgNjQiIGZpbGw9IiMxODQ1RUIiIGFyaWEtaGlkZGVuPSJ0cnVlIj48cGF0aCBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik00IDYwTDEyIDM0SDRMOCAyMkgxNkwxNyAxOFEyMSA0IDM2IDRINjRMNTkgMThIMzhRMzQgMTggMzMgMjJINTNMNDkgMzRIMjlMMjEgNjBaTTMyIDExYTMuNSAzLjUgMCAxIDAgNyAwYTMuNSAzLjUgMCAxIDAtNyAwTTQ0IDExYTMuNSAzLjUgMCAxIDAgNyAwYTMuNSAzLjUgMCAxIDAtNyAwIi8+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNzggNCkgc2NhbGUoMSAuOTQpIj48cGF0aCB0cmFuc2Zvcm09InRyYW5zbGF0ZSgwIDApIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik01IDUwVjIzSDBWMTRINVYxM1E1IDAgMjAgMEgyOFY5SDIyUTE2IDkgMTYgMTRIMjdWMjNIMTZWNTBaIi8+PHBhdGggdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMzAgMCkiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTAgMTRIMTFWMzVRMTEgNDIgMTcgNDJRMjQgNDIgMjQgMzNWMTRIMzVWNTBIMjRWNDZRMjAgNTEgMTMgNTFRMCA1MSAwIDM3WiIvPjxwYXRoIHRyYW5zZm9ybT0idHJhbnNsYXRlKDY5IDApIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik0wIDE0SDMzVjIyTDE1IDQxSDMzVjUwSDBWNDJMMTggMjNIMFoiLz48cGF0aCB0cmFuc2Zvcm09InRyYW5zbGF0ZSgxMDUgMCkiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTAgMTRIMzNWMjJMMTUgNDFIMzNWNTBIMFY0MkwxOCAyM0gwWiIvPjxwYXRoIHRyYW5zZm9ybT0idHJhbnNsYXRlKDE0MCAwKSIgZmlsbC1ydWxlPSJldmVub2RkIiBkPSJNNiA0SDE3VjE0SDI2VjIzSDE3VjM2UTE3IDQxIDIyIDQxSDI2VjUwSDE5UTYgNTAgNiAzOFYyM0gwVjE0SDZaIi8+PHBhdGggdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTY4IDApIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik0yIDI2UTMgMTMgMjAgMTNRMzYgMTMgMzYgMjhWNTBIMjVWNDZRMjEgNTEgMTMgNTFRMCA1MSAwIDQwUTAgMzAgMTMgMjlMMjUgMjhRMjUgMjEgMTkgMjFRMTMgMjEgMTMgMjZaTTI1IDM1TDE3IDM2UTExIDM2IDExIDQwUTExIDQzIDE2IDQzUTI1IDQzIDI1IDM1WiIvPjxwYXRoIHRyYW5zZm9ybT0idHJhbnNsYXRlKDIwOSAwKSIgZmlsbC1ydWxlPSJldmVub2RkIiBkPSJNMCAxNEgxMVYxOFExNSAxMyAyMiAxM0M0NCAxMyA0NCA1MSAyMyA1MVExNSA1MSAxMSA0NlY2M0gwWk0xOSAyMkM4IDIyIDggNDIgMTkgNDJDMzAgNDIgMzAgMjIgMTkgMjJaIi8+PHBhdGggdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMjUwIDApIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik0zNyAzNUgxMVExMiA0MyAyMCA0M1EyNCA0MyAyNiAzOUgzN1EzNCA1MSAxOSA1MUMtNiA1MSAtNyAxMyAxOSAxM1EzOCAxMyAzNyAzNVpNMTEgMjhIMjZDMjUgMTkgMTMgMTkgMTEgMjhaIi8+PC9nPjwvc3ZnPgo=");
+}
+
+.top-nav-title,
+.sidebar-header h1 {
+  display: block !important;
+  width: 160px !important;
+  height: 28px !important;
+  overflow: hidden;
+  color: transparent !important;
+  font-size: 0 !important;
+  background: var(--ft-signature) left center / contain no-repeat !important;
+}
+
+.sidebar-header h1 {
+  width: 174px !important;
+  height: 31px !important;
+  margin: 0 !important;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) body {
+    background-color: var(--ft-paper);
+    color: var(--ft-carbon);
+  }
+  .ft-brand-dark { display: none; }
+  .ft-brand-light { display: inline-block; }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --accent: var(--ft-periwinkle);
+    --accent-hover: #A9BCFF;
+    --accent-soft: rgba(138, 167, 255, 0.14);
+    --accent-line: rgba(138, 167, 255, 0.45);
+  }
+  .ft-brand-light { display: none; }
+  .ft-brand-dark { display: inline-block; }
+  :root:not([data-theme="light"]) .top-nav-title,
+  :root:not([data-theme="light"]) .sidebar-header h1 {
+    filter: brightness(1.85) saturate(0.75);
+  }
+}
+
+/* Explicit theme toggle support when md2html sets data-theme */
+html[data-theme="light"] body {
+  background-color: var(--ft-paper);
+  color: var(--ft-carbon);
+}
+html[data-theme="light"] .ft-brand-dark { display: none; }
+html[data-theme="light"] .ft-brand-light { display: inline-block; }
+
+html[data-theme="dark"] .ft-brand-light { display: none; }
+html[data-theme="dark"] .ft-brand-dark { display: inline-block; }
+html[data-theme="dark"] {
+  --accent: var(--ft-periwinkle);
+  --accent-hover: #A9BCFF;
+  --accent-soft: rgba(138, 167, 255, 0.14);
+  --accent-line: rgba(138, 167, 255, 0.45);
+}
+html[data-theme="dark"] .top-nav-title,
+html[data-theme="dark"] .sidebar-header h1 {
+  filter: brightness(1.85) saturate(0.75);
+}
+
+blockquote, .callout-warning, [data-callout="warning"] {
+  border-left-color: var(--ft-vermilion);
+}
+
+img[src*="signature-"] {
+  max-width: min(366px, 82vw);
+  height: auto;
+}
+
+img[src*="linux-beak.svg"] {
+  height: 1.15em;
+  width: auto;
+  vertical-align: -0.15em;
+  margin-right: 0.35em;
+}
+
+.ft-print-hero {
+  margin: 1rem 0 1.25rem;
+}
+.ft-print-hero img {
+  display: block;
+  width: 100%;
+  max-width: 720px;
+  height: auto;
+  border-radius: 10px;
+  border: 1px solid rgba(19, 22, 27, 0.12);
+}
+@media (prefers-color-scheme: dark) {
+  .ft-print-hero img {
+    border-color: rgba(250, 250, 247, 0.16);
+  }
+}
+html[data-theme="dark"] .ft-print-hero img {
+  border-color: rgba(250, 250, 247, 0.16);
+}
+
+/* Retain the README logo on GitHub. The docs header already displays it. */
+.main-content > h1 + p + p:has(> img[src$="/brand/signature-cobalt.svg"]:only-child) { display: none; }
+
     @media (prefers-color-scheme: dark) {
 /* Error */ :root:not([data-theme="light"]) .chroma .err { color: #f85149 }
 /* LineLink */ :root:not([data-theme="light"]) .chroma .lnlinks { outline: none; text-decoration: none; color: inherit }
@@ -1296,24 +1415,24 @@
 <style>
      
     :root {
-        --accent: #007D9C;
-        --accent-hover: #007D9C;
-        --accent-soft: color-mix(in srgb, #007D9C 10%, transparent);
-        --accent-line: color-mix(in srgb, #007D9C 40%, transparent);
+        --accent: #1845EB;
+        --accent-hover: #1845EB;
+        --accent-soft: color-mix(in srgb, #1845EB 10%, transparent);
+        --accent-line: color-mix(in srgb, #1845EB 40%, transparent);
     }
     @media (prefers-color-scheme: dark) {
         :root:not([data-theme="light"]) {
-            --accent: #007D9C;
-            --accent-hover: #007D9C;
-            --accent-soft: color-mix(in srgb, #007D9C 14%, transparent);
-            --accent-line: color-mix(in srgb, #007D9C 45%, transparent);
+            --accent: #8AA7FF;
+            --accent-hover: #8AA7FF;
+            --accent-soft: color-mix(in srgb, #8AA7FF 14%, transparent);
+            --accent-line: color-mix(in srgb, #8AA7FF 45%, transparent);
         }
     }
     :root[data-theme="dark"] {
-        --accent: #007D9C;
-        --accent-hover: #007D9C;
-        --accent-soft: color-mix(in srgb, #007D9C 14%, transparent);
-        --accent-line: color-mix(in srgb, #007D9C 45%, transparent);
+        --accent: #8AA7FF;
+        --accent-hover: #8AA7FF;
+        --accent-soft: color-mix(in srgb, #8AA7FF 14%, transparent);
+        --accent-line: color-mix(in srgb, #8AA7FF 45%, transparent);
     }
 </style>
 
@@ -1968,7 +2087,7 @@
             <span class="nav-toggle-bars" aria-hidden="true"></span>
         </button>
         
-        <a class="top-nav-title" href="../../">fuzztape-examples</a>
+        <a class="top-nav-title" href="../../">Fuzztape</a>
     </div>
     <div class="top-nav-center">
         
@@ -2001,7 +2120,7 @@
     <div class="docs-layout">
         <aside class="sidebar" id="site-sidebar">
             <div class="sidebar-header">
-                <h1>fuzztape-examples</h1>
+                <h1>Fuzztape</h1>
             </div>
             
 
@@ -2010,7 +2129,7 @@
 <ul class="nav-list">
 
   
-    <li class="nav-group">Start Here</li>
+    <li class="nav-group">Overview</li>
     
       
 <ul class="nav-list">
@@ -2019,7 +2138,7 @@
     <li class="nav-item level-1">
       <a href="../../index.html">
         
-        Stateful fuzzing in plain go test
+        Stateful testing in Go
       </a>
       
     </li>
@@ -2027,9 +2146,9 @@
 
   
     <li class="nav-item level-1">
-      <a href="../quickstart.html">
+      <a href="../how-it-works.html">
         
-        Quickstart
+        How Fuzztape works
       </a>
       
     </li>
@@ -2039,27 +2158,7 @@
     <li class="nav-item level-1">
       <a href="../compare.html">
         
-        Compare &amp; FAQ
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../api-reference.html">
-        
-        API &amp; Capability Tour
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../cheat-sheet.html">
-        
-        Cheat Sheet &amp; Agent Guide
+        Choose a testing tool
       </a>
       
     </li>
@@ -2071,16 +2170,16 @@
   
 
   
-    <li class="nav-group">Field Guide</li>
+    <li class="nav-group">Get started</li>
     
       
 <ul class="nav-list">
 
   
     <li class="nav-item level-1">
-      <a href="01-four-op-bug.html" class="active" aria-current="page">
+      <a href="../quickstart.html">
         
-        01. Four-Op Sequence Bugs
+        Write your first test
       </a>
       
     </li>
@@ -2088,29 +2187,9 @@
 
   
     <li class="nav-item level-1">
-      <a href="02-tautological-models.html">
+      <a href="../replay.html">
         
-        02. Non-Tautological Oracles
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="03-negative-controls.html">
-        
-        03. Negative-Control Canaries
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="04-synctest-dpor.html">
-        
-        04. Deterministic Concurrency
+        Replay a failure in CI
       </a>
       
     </li>
@@ -2122,26 +2201,26 @@
   
 
   
-    <li class="nav-group">Go Examples</li>
+    <li class="nav-group">Featured examples</li>
     
       
 <ul class="nav-list">
+
+  
+    <li class="nav-item level-1">
+      <a href="../../ttlcache/README.html">
+        
+        Shrink a stale timer bug
+      </a>
+      
+    </li>
+  
 
   
     <li class="nav-item level-1">
       <a href="../../framedstream/README.html">
         
-        framedstream — Partial I/O
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../../transferledger/README.html">
-        
-        transferledger — Conservation
+        Lose half an empty message
       </a>
       
     </li>
@@ -2151,58 +2230,17 @@
     <li class="nav-item level-1">
       <a href="../../walstore/README.html">
         
-        walstore — Crash-Safe WAL
+        Lose a write on reopen
       </a>
       
     </li>
   
-
-  
-    <li class="nav-item level-1">
-      <a href="../../leasepool/README.html">
-        
-        leasepool — Resource Leaks
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../../ttlcache/README.html">
-        
-        ttlcache — Stale Expiry
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../../boundedrecord/README.html">
-        
-        boundedrecord — Alloc Bounds
-      </a>
-      
-    </li>
-  
-
-</ul>
-
-    
-  
-
-  
-    <li class="nav-group">Concurrency</li>
-    
-      
-<ul class="nav-list">
 
   
     <li class="nav-item level-1">
       <a href="../../workqueue/README.html">
         
-        workqueue — FIFO Queue
+        Dequeue one item twice
       </a>
       
     </li>
@@ -2210,19 +2248,9 @@
 
   
     <li class="nav-item level-1">
-      <a href="../../walreset/README.html">
+      <a href="../native-coverage.html">
         
-        walreset — WAL-Reset Race
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../../cachedstore/README.html">
-        
-        cachedstore — Snapshot Cache
+        See inside a C parser
       </a>
       
     </li>
@@ -2234,16 +2262,16 @@
   
 
   
-    <li class="nav-group">C &amp; Native Fuzzing</li>
+    <li class="nav-group">Field guide</li>
     
       
 <ul class="nav-list">
 
   
     <li class="nav-item level-1">
-      <a href="../fuzzing-c-libraries.html">
+      <a href="01-four-op-bug.html" class="active" aria-current="page">
         
-        Fuzzing C Libraries
+        1. Lose a write in four calls
       </a>
       
     </li>
@@ -2251,9 +2279,9 @@
 
   
     <li class="nav-item level-1">
-      <a href="../../c-libfuzzer/README.html">
+      <a href="02-tautological-models.html">
         
-        c-libfuzzer — C &#43; ASan
+        2. Decide what may survive
       </a>
       
     </li>
@@ -2261,9 +2289,19 @@
 
   
     <li class="nav-item level-1">
-      <a href="../../combined-libfuzzer/README.html">
+      <a href="03-negative-controls.html">
         
-        combined-libfuzzer — Go &#43; C
+        3. Test the test
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="04-synctest-dpor.html">
+        
+        4. Control the schedule
       </a>
       
     </li>
@@ -2275,16 +2313,16 @@
   
 
   
-    <li class="nav-group">Research Labs &amp; Evidence</li>
+    <li class="nav-group">Reference</li>
     
       
 <ul class="nav-list">
 
   
     <li class="nav-item level-1">
-      <a href="../../ccoverexample/README.html">
+      <a href="../api-reference.html">
         
-        ccoverexample (Prototype)
+        API reference
       </a>
       
     </li>
@@ -2292,9 +2330,9 @@
 
   
     <li class="nav-item level-1">
-      <a href="../../swiftcoverexample/README.html">
+      <a href="../cheat-sheet.html">
         
-        swiftcoverexample (Prototype)
+        Agent cheat sheet
       </a>
       
     </li>
@@ -2302,49 +2340,9 @@
 
   
     <li class="nav-item level-1">
-      <a href="../../c-libfuzzer/EVIDENCE.html">
+      <a href="../more-examples.html">
         
-        Evidence: c-libfuzzer
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../../ccoverexample/EVIDENCE.html">
-        
-        Evidence: ccoverexample
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../../swiftcoverexample/EVIDENCE.html">
-        
-        Evidence: swiftcoverexample
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../../ccoverexample/design/EXTERNAL_C_COVERAGE.html">
-        
-        Design: External C Coverage
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../../ccoverexample/design/DYLIB_DSYM_ATTRIBUTION.html">
-        
-        Design: dSYM Attribution
+        More examples
       </a>
       
     </li>
@@ -2367,102 +2365,86 @@
 <nav class="breadcrumb" aria-label="Breadcrumb">
   <ol>
     
-    <li><a href="">Field Guide</a></li>
+    <li><a href="">Field guide</a></li>
     
     
-    <li aria-current="page">01. Four-Op Sequence Bugs</li>
+    <li aria-current="page">1. Lose a write in four calls</li>
     
   </ol>
 </nav>
 
 
             
-<h1 id="01-four-op-sequence-bugs">01. Four-Op Sequence Bugs</h1>
-<p>Why sequence bugs like put, crash, put, reopen defeat single-state assertions, how choice-tape shrinking minimizes them, and how repro.WriteFile turns a seed into a Go test.</p>
-<p>Every storage engine has a unit test for <code>Put</code>, a unit test for <code>Get</code>, and a unit test for crash recovery. None of them catch a store that loses acknowledged writes only after a crash <em>and</em> a second reopen.</p>
-<p>Consider <code>walstore.Open</code> in <a href="https://github.com/tmc/fuzztape-examples/blob/main/walstore/store.go"><code>walstore/store.go</code></a>. Replay scans each segment and stops at the first torn record at the end of the last segment. The bug is omitting one call: truncating the torn tail away.</p>
-<div class="md-code" data-language="Go">
-<span class="md-code-lang" aria-hidden="true">Go</span>
-<pre class="chroma"><code><span class="line"><span class="cl"><span class="k">if</span><span class="w"> </span><span class="nx">last</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">off</span><span class="w"> </span><span class="p">&lt;</span><span class="w"> </span><span class="nx">size</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="p">!</span><span class="nx">skipTailTruncate</span><span class="w"> </span><span class="p">{</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="k">if</span><span class="w"> </span><span class="nx">err</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">vol</span><span class="p">.</span><span class="nf">Truncate</span><span class="p">(</span><span class="nx">name</span><span class="p">,</span><span class="w"> </span><span class="nx">off</span><span class="p">);</span><span class="w"> </span><span class="nx">err</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="kc">nil</span><span class="w"> </span><span class="p">{</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">		</span><span class="k">return</span><span class="w"> </span><span class="kc">nil</span><span class="p">,</span><span class="w"> </span><span class="nx">fmt</span><span class="p">.</span><span class="nf">Errorf</span><span class="p">(</span><span class="s">&#34;walstore: repair %s: %w&#34;</span><span class="p">,</span><span class="w"> </span><span class="nx">name</span><span class="p">,</span><span class="w"> </span><span class="nx">err</span><span class="p">)</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="p">}</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nx">size</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="nx">off</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="p">}</span><span class="w">
-</span></span></span></code></pre></div>
-<p>Leave out that <code>Truncate</code>, and every single-step invariant still holds:</p>
-<ol>
-<li><code>put</code>: writes a valid record to the log and updates the in-memory map.</li>
-<li><code>crash</code>: tears the unsynced tail; <code>Open</code> stops at the torn record and returns a valid prefix.</li>
-<li><code>put</code>: appends a new record behind the torn bytes and updates the in-memory map. <code>Get</code> sees it.</li>
-<li><code>reopen</code>: replays from offset 0, stops at the old torn bytes, and drops the record from step 3.</li>
-</ol>
-<p>The store is self-consistent after ops 1, 2, and 3. The bug lives only in the sequence <code>put -&gt; crash -&gt; put -&gt; reopen</code>.</p>
-<h2 id="driving-sequences-from-a-choice-tape">Driving sequences from a choice tape</h2>
-<p>A <code>fuzztape.Machine</code> turns a flat <code>[]byte</code> fuzz input into a bounded sequence of typed operations. Reads from <code>fuzztape.Tape</code> move strictly front-to-back, and reads past the end return zero values. Because <code>storeMachine</code> in <a href="https://github.com/tmc/fuzztape-examples/blob/main/walstore/machine_test.go"><code>walstore/machine_test.go</code></a> draws segment sizes from 8 to 48 bytes and keys from <code>a</code> through <code>d</code>, rollover and key collisions happen in a handful of ops rather than millions.</p>
-<div class="md-code" data-language="Go">
-<span class="md-code-lang" aria-hidden="true">Go</span>
-<pre class="chroma"><code><span class="line"><span class="cl"><span class="kd">type</span><span class="w"> </span><span class="nx">state</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="nx">model</span><span class="p">.</span><span class="nx">Pair</span><span class="p">[</span><span class="o">*</span><span class="nx">store</span><span class="p">,</span><span class="w"> </span><span class="o">*</span><span class="nx">logModel</span><span class="p">]</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="kd">var</span><span class="w"> </span><span class="nx">storeMachine</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="nx">fuzztape</span><span class="p">.</span><span class="nx">Machine</span><span class="p">[</span><span class="nx">state</span><span class="p">]{</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nx">Name</span><span class="p">:</span><span class="w">   </span><span class="s">&#34;FuzzStore&#34;</span><span class="p">,</span><span class="w"> </span><span class="c1">// shares testdata/fuzz/FuzzStore/ across Test and Fuzz</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nx">Bubble</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w">        </span><span class="c1">// runs each case in a testing/synctest bubble</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nx">Init</span><span class="p">:</span><span class="w">   </span><span class="nx">model</span><span class="p">.</span><span class="nf">Init</span><span class="p">(</span><span class="nx">openStore</span><span class="p">,</span><span class="w"> </span><span class="nx">newLogModel</span><span class="p">),</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nx">Ops</span><span class="p">:</span><span class="w"> </span><span class="p">[]</span><span class="nx">fuzztape</span><span class="p">.</span><span class="nx">Op</span><span class="p">[</span><span class="nx">state</span><span class="p">]{</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">		</span><span class="nx">putOp</span><span class="p">,</span><span class="w"> </span><span class="nx">deleteOp</span><span class="p">,</span><span class="w"> </span><span class="nx">getOp</span><span class="p">,</span><span class="w"> </span><span class="nx">syncOp</span><span class="p">,</span><span class="w"> </span><span class="nx">reopenOp</span><span class="p">,</span><span class="w"> </span><span class="nx">deleteLiveOp</span><span class="p">,</span><span class="w"> </span><span class="nx">crashOp</span><span class="p">,</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="p">},</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nx">Check</span><span class="p">:</span><span class="w"> </span><span class="kd">func</span><span class="p">(</span><span class="nx">t</span><span class="w"> </span><span class="o">*</span><span class="nx">fuzztape</span><span class="p">.</span><span class="nx">T</span><span class="p">,</span><span class="w"> </span><span class="nx">s</span><span class="w"> </span><span class="nx">state</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">		</span><span class="c1">// After every op, verify the live store matches the reference model.</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">		</span><span class="k">if</span><span class="w"> </span><span class="p">!</span><span class="nx">maps</span><span class="p">.</span><span class="nf">Equal</span><span class="p">(</span><span class="nx">s</span><span class="p">.</span><span class="nx">SUT</span><span class="p">.</span><span class="nf">Keys</span><span class="p">(),</span><span class="w"> </span><span class="nx">s</span><span class="p">.</span><span class="nx">Model</span><span class="p">.</span><span class="nx">Live</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">			</span><span class="nx">t</span><span class="p">.</span><span class="nf">Fatalf</span><span class="p">(</span><span class="s">&#34;diverged: got %v, want %v&#34;</span><span class="p">,</span><span class="w"> </span><span class="nx">s</span><span class="p">.</span><span class="nx">SUT</span><span class="p">.</span><span class="nf">Keys</span><span class="p">(),</span><span class="w"> </span><span class="nx">s</span><span class="p">.</span><span class="nx">Model</span><span class="p">.</span><span class="nx">Live</span><span class="p">)</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">		</span><span class="p">}</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="p">},</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="p">}</span><span class="w">
-</span></span></span></code></pre></div>
-<p>When <code>skip-tail-truncate</code> is planted and <code>storeMachine.Run</code> runs with <code>-fuzztape.seed=5</code>, it fails on case 4 after 17 ops. Because each operation consumes a contiguous slice of the tape, the shrinker can delete whole op slices and bisect drawn values without knowing anything about <code>walstore</code>. The failing random input shrinks to 4 ops:</p>
+<h1 id="1-lose-a-write-in-four-calls">1. Lose a write in four calls</h1>
+<p>Follow a torn log record through a crash, a new write and a reopen. See why the last call reveals the loss.</p>
+<p>A write returns successfully. A read immediately sees the new value.
+Then the process reopens the log and the value disappears. Which call
+should the test blame?</p>
+<h2 id="follow-the-bytes">Follow the bytes</h2>
+<p>The <a href="../../walstore/README.html">log example</a> has a switch that skips
+truncation of a torn final record during recovery. The first recovery
+looks fine. The next write lands behind bytes that replay cannot cross.</p>
 <div class="md-code">
-<pre class="chroma"><code><span class="line"><span class="cl">--- FAIL: TestCanary/seed/fuzztape-067c7df4c396158 (0.00s)
-</span></span><span class="line"><span class="cl">    model.go:97: state diverged: system under test map[], model map[c:He+]
-</span></span><span class="line"><span class="cl">    machine.go:302: fuzztape: op sequence (4 ops):
-</span></span><span class="line"><span class="cl">        	delete
-</span></span><span class="line"><span class="cl">        	crash
-</span></span><span class="line"><span class="cl">        	put
-</span></span><span class="line"><span class="cl">        	reopen
+<pre class="chroma"><code><span class="line"><span class="cl">after write       [old record]
+</span></span><span class="line"><span class="cl">after crash       [torn
+</span></span><span class="line"><span class="cl">after new write   [torn [new record]
+</span></span><span class="line"><span class="cl">after reopen      ^ replay stops here
 </span></span></code></pre></div>
-<div class="admonition adm-note">
-<p>Shrinking does not always reach a single global minimum. Removing an earlier op shifts the bytes later ops draw, such as where <code>crash</code> cuts a segment, so different seeds land on different 4-op or 5-op witnesses. Pin exact sequences in committed corpus seeds; check op shapes in discovery tests.</p>
-</div>
-<h2 id="turning-a-seed-into-a-standalone-regression-test">Turning a seed into a standalone regression test</h2>
-<p>A corpus file under <code>testdata/fuzz/FuzzStore/</code> is replayed automatically by <code>go test</code>, but code reviewers reading a bug-fix PR cannot read raw tape bytes. <code>fuzztape/repro</code> emits a gofmt-canonical Go test with the decoded op sequence in comments.</p>
-<p>From <code>TestRepro</code> in <a href="https://github.com/tmc/fuzztape-examples/blob/main/walstore/corpus_test.go"><code>walstore/corpus_test.go</code></a>:</p>
-<div class="md-code" data-language="Go">
-<span class="md-code-lang" aria-hidden="true">Go</span>
-<pre class="chroma"><code><span class="line"><span class="cl"><span class="nx">rt</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">repro</span><span class="p">.</span><span class="nx">Test</span><span class="p">{</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nx">Package</span><span class="p">:</span><span class="w"> </span><span class="s">&#34;walstore_test&#34;</span><span class="p">,</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nx">Name</span><span class="p">:</span><span class="w">    </span><span class="s">&#34;TestBug1Repro&#34;</span><span class="p">,</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nx">Machine</span><span class="p">:</span><span class="w"> </span><span class="s">&#34;storeMachine&#34;</span><span class="p">,</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nx">Data</span><span class="p">:</span><span class="w">    </span><span class="nx">seed</span><span class="p">,</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nx">Ops</span><span class="p">:</span><span class="w">     </span><span class="nx">ops</span><span class="p">,</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="p">}</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="k">if</span><span class="w"> </span><span class="nx">err</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">repro</span><span class="p">.</span><span class="nf">WriteFile</span><span class="p">(</span><span class="nx">filepath</span><span class="p">.</span><span class="nf">Join</span><span class="p">(</span><span class="nx">dir</span><span class="p">,</span><span class="w"> </span><span class="s">&#34;repro_test.go&#34;</span><span class="p">),</span><span class="w"> </span><span class="nx">rt</span><span class="p">);</span><span class="w"> </span><span class="nx">err</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="kc">nil</span><span class="w"> </span><span class="p">{</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nx">t</span><span class="p">.</span><span class="nf">Fatal</span><span class="p">(</span><span class="nx">err</span><span class="p">)</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="p">}</span><span class="w">
-</span></span></span></code></pre></div>
-<p>The generated file calls <code>storeMachine.Replay(t, data)</code> with the hex-encoded seed and the decoded op list (<code>//	put</code>, <code>//	crash</code>, <code>//	put</code>, <code>//	reopen</code>) at the top. It needs no fuzzer flags, no external fixture files, and runs in under a millisecond under <code>go test -run=^TestBug1Repro$</code>.</p>
-<div class="admonition adm-tip">
-<p>Keep both: commit the corpus seed so <code>go test -fuzz</code> starts from known failure shapes, and generate a <code>repro.WriteFile</code> regression test when a bug fix deserves a readable, permanent test name in the PR diff.</p>
-</div>
-<h2 id="further-reading">Further reading</h2>
-<ul>
-<li>Full walkthrough and real failure traces: <a href="../../walstore/README.html">walstore README</a></li>
-<li>Next: <a href="02-tautological-models.html">02. Why Your Reference Model Is Tautological</a></li>
-</ul>
+<p>A delete writes a record too. Run the spec check with the missing
+truncation deliberately enabled.</p>
+<div class="md-code" data-language="Shell">
+<span class="md-code-lang" aria-hidden="true">Shell</span>
+<pre class="chroma"><code><span class="line"><span class="cl">go <span class="nb">test</span> -count<span class="o">=</span><span class="m">1</span> -v ./walstore -run <span class="s1">&#39;^TestCanary$/^spec-skip-tail-truncate$&#39;</span>
+</span></span></code></pre></div>
+<p>One run reduced the failure to this sequence.</p>
+<div class="md-code">
+<pre class="chroma"><code><span class="line"><span class="cl">shrunk to 9 bytes, 4 ops: delete, crash, put, reopen
+</span></span></code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Operation</th>
+<th>What to look for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>delete</code></td>
+<td>Even a deletion can leave bytes at the end of a segment.</td>
+</tr>
+<tr>
+<td><code>crash</code></td>
+<td>Recovery ignores an incomplete record. The faulty store leaves those bytes on disk.</td>
+</tr>
+<tr>
+<td><code>put</code></td>
+<td>The in-memory map and the new write agree.</td>
+</tr>
+<tr>
+<td><code>reopen</code></td>
+<td>Scanning stops at the damaged record. The map rebuilt from disk lacks the new value.</td>
+</tr>
+</tbody>
+</table>
+<p>The repair belongs in recovery. Truncate to the last complete record
+before accepting another write. An assertion immediately after <code>put</code>
+alone would miss the loss.</p>
+<h2 id="keep-the-evidence">Keep the evidence</h2>
+<p>A tape records both the operations and choices such as the crash cut.
+Deleting a call can change how later choices decode. A shorter failing
+tape need not be the shortest possible one.</p>
+<p>The saved regression and the fresh search serve different purposes.
+Run <code>go test ./walstore -run '^Test(CorpusAudit|Repro)$'</code>. The audit
+checks the retained sequence against both stores. <code>TestRepro</code> uses
+<code>repro.WriteFile</code> to generate a named Go test that replays the bytes
+through the same machine.</p>
+<p><a href="../quickstart.html">Quickstart</a> · <a href="02-tautological-models.html">Next, decide which writes may disappear</a></p>
 
 
             
 
 <footer class="page-footer">
-    <div class="last-updated">Last updated: 2026-12-11</div>
+    <div class="last-updated">Last updated: 2026-12-13</div>
     
 </footer>
 
@@ -2471,15 +2453,15 @@
 
 <nav class="page-nav" aria-label="Page navigation">
   
-  <a href="../cheat-sheet.html" class="nav-prev" rel="prev">
+  <a href="../native-coverage.html" class="nav-prev" rel="prev">
     <span class="nav-label">Previous</span>
-    <span class="nav-title">Cheat Sheet &amp; Agent Guide</span>
+    <span class="nav-title">See inside a C parser</span>
   </a>
   
   
   <a href="02-tautological-models.html" class="nav-next" rel="next">
     <span class="nav-label">Next</span>
-    <span class="nav-title">02. Non-Tautological Oracles</span>
+    <span class="nav-title">2. Decide what may survive</span>
   </a>
   
 </nav>

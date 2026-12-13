@@ -5,15 +5,15 @@
     <!-- Font Awesome Free 7.2.0 by Fonticons, Inc. (https://fontawesome.com), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/) -->
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Stateful fuzzing in plain go test</title>
+    <title>Stateful testing in Go</title>
     
+<link rel="icon" href="./favicon.svg">
+<meta name="description" content="Find the sequence of calls that breaks your code and keep it as a Go regression test.">
 
-<meta name="description" content="Drive your Go system with random operation sequences, shrink failures to minimal reproducers, and share one corpus between go test and go test -fuzz.">
-
-<meta property="og:title" content="Stateful fuzzing in plain go test">
-<meta property="og:description" content="Drive your Go system with random operation sequences, shrink failures to minimal reproducers, and share one corpus between go test and go test -fuzz.">
+<meta property="og:title" content="Stateful testing in Go">
+<meta property="og:description" content="Find the sequence of calls that breaks your code and keep it as a Go regression test.">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="fuzztape-examples">
+<meta property="og:site_name" content="Fuzztape">
 
 
 <meta name="twitter:card" content="summary">
@@ -984,7 +984,126 @@
         color: var(--accent, #0969da);
     }
 
-    
+    /* Fuzztape Punch + Print brand layer for md2html.
+ * Palette: warm paper #FAFAF7, cobalt #1845EB, carbon #13161B,
+ * sparse vermilion #C03818; dark mode uses periwinkle #8AA7FF and chalk #FAFAF7. */
+
+:root {
+  --ft-paper: #FAFAF7;
+  --ft-carbon: #13161B;
+  --ft-cobalt: #1845EB;
+  --ft-periwinkle: #8AA7FF;
+  --ft-vermilion: #C03818;
+  --bg: var(--ft-paper);
+  --text-1: var(--ft-carbon);
+  --accent: var(--ft-cobalt);
+  --accent-hover: #1238C4;
+  --accent-soft: rgba(24, 69, 235, 0.09);
+  --accent-line: rgba(24, 69, 235, 0.35);
+  --ft-signature: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzNjYiIGhlaWdodD0iNjQiIHZpZXdCb3g9IjAgMCAzNjYgNjQiIGZpbGw9IiMxODQ1RUIiIGFyaWEtaGlkZGVuPSJ0cnVlIj48cGF0aCBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik00IDYwTDEyIDM0SDRMOCAyMkgxNkwxNyAxOFEyMSA0IDM2IDRINjRMNTkgMThIMzhRMzQgMTggMzMgMjJINTNMNDkgMzRIMjlMMjEgNjBaTTMyIDExYTMuNSAzLjUgMCAxIDAgNyAwYTMuNSAzLjUgMCAxIDAtNyAwTTQ0IDExYTMuNSAzLjUgMCAxIDAgNyAwYTMuNSAzLjUgMCAxIDAtNyAwIi8+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNzggNCkgc2NhbGUoMSAuOTQpIj48cGF0aCB0cmFuc2Zvcm09InRyYW5zbGF0ZSgwIDApIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik01IDUwVjIzSDBWMTRINVYxM1E1IDAgMjAgMEgyOFY5SDIyUTE2IDkgMTYgMTRIMjdWMjNIMTZWNTBaIi8+PHBhdGggdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMzAgMCkiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTAgMTRIMTFWMzVRMTEgNDIgMTcgNDJRMjQgNDIgMjQgMzNWMTRIMzVWNTBIMjRWNDZRMjAgNTEgMTMgNTFRMCA1MSAwIDM3WiIvPjxwYXRoIHRyYW5zZm9ybT0idHJhbnNsYXRlKDY5IDApIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik0wIDE0SDMzVjIyTDE1IDQxSDMzVjUwSDBWNDJMMTggMjNIMFoiLz48cGF0aCB0cmFuc2Zvcm09InRyYW5zbGF0ZSgxMDUgMCkiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTAgMTRIMzNWMjJMMTUgNDFIMzNWNTBIMFY0MkwxOCAyM0gwWiIvPjxwYXRoIHRyYW5zZm9ybT0idHJhbnNsYXRlKDE0MCAwKSIgZmlsbC1ydWxlPSJldmVub2RkIiBkPSJNNiA0SDE3VjE0SDI2VjIzSDE3VjM2UTE3IDQxIDIyIDQxSDI2VjUwSDE5UTYgNTAgNiAzOFYyM0gwVjE0SDZaIi8+PHBhdGggdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTY4IDApIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik0yIDI2UTMgMTMgMjAgMTNRMzYgMTMgMzYgMjhWNTBIMjVWNDZRMjEgNTEgMTMgNTFRMCA1MSAwIDQwUTAgMzAgMTMgMjlMMjUgMjhRMjUgMjEgMTkgMjFRMTMgMjEgMTMgMjZaTTI1IDM1TDE3IDM2UTExIDM2IDExIDQwUTExIDQzIDE2IDQzUTI1IDQzIDI1IDM1WiIvPjxwYXRoIHRyYW5zZm9ybT0idHJhbnNsYXRlKDIwOSAwKSIgZmlsbC1ydWxlPSJldmVub2RkIiBkPSJNMCAxNEgxMVYxOFExNSAxMyAyMiAxM0M0NCAxMyA0NCA1MSAyMyA1MVExNSA1MSAxMSA0NlY2M0gwWk0xOSAyMkM4IDIyIDggNDIgMTkgNDJDMzAgNDIgMzAgMjIgMTkgMjJaIi8+PHBhdGggdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMjUwIDApIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik0zNyAzNUgxMVExMiA0MyAyMCA0M1EyNCA0MyAyNiAzOUgzN1EzNCA1MSAxOSA1MUMtNiA1MSAtNyAxMyAxOSAxM1EzOCAxMyAzNyAzNVpNMTEgMjhIMjZDMjUgMTkgMTMgMTkgMTEgMjhaIi8+PC9nPjwvc3ZnPgo=");
+}
+
+.top-nav-title,
+.sidebar-header h1 {
+  display: block !important;
+  width: 160px !important;
+  height: 28px !important;
+  overflow: hidden;
+  color: transparent !important;
+  font-size: 0 !important;
+  background: var(--ft-signature) left center / contain no-repeat !important;
+}
+
+.sidebar-header h1 {
+  width: 174px !important;
+  height: 31px !important;
+  margin: 0 !important;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) body {
+    background-color: var(--ft-paper);
+    color: var(--ft-carbon);
+  }
+  .ft-brand-dark { display: none; }
+  .ft-brand-light { display: inline-block; }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --accent: var(--ft-periwinkle);
+    --accent-hover: #A9BCFF;
+    --accent-soft: rgba(138, 167, 255, 0.14);
+    --accent-line: rgba(138, 167, 255, 0.45);
+  }
+  .ft-brand-light { display: none; }
+  .ft-brand-dark { display: inline-block; }
+  :root:not([data-theme="light"]) .top-nav-title,
+  :root:not([data-theme="light"]) .sidebar-header h1 {
+    filter: brightness(1.85) saturate(0.75);
+  }
+}
+
+/* Explicit theme toggle support when md2html sets data-theme */
+html[data-theme="light"] body {
+  background-color: var(--ft-paper);
+  color: var(--ft-carbon);
+}
+html[data-theme="light"] .ft-brand-dark { display: none; }
+html[data-theme="light"] .ft-brand-light { display: inline-block; }
+
+html[data-theme="dark"] .ft-brand-light { display: none; }
+html[data-theme="dark"] .ft-brand-dark { display: inline-block; }
+html[data-theme="dark"] {
+  --accent: var(--ft-periwinkle);
+  --accent-hover: #A9BCFF;
+  --accent-soft: rgba(138, 167, 255, 0.14);
+  --accent-line: rgba(138, 167, 255, 0.45);
+}
+html[data-theme="dark"] .top-nav-title,
+html[data-theme="dark"] .sidebar-header h1 {
+  filter: brightness(1.85) saturate(0.75);
+}
+
+blockquote, .callout-warning, [data-callout="warning"] {
+  border-left-color: var(--ft-vermilion);
+}
+
+img[src*="signature-"] {
+  max-width: min(366px, 82vw);
+  height: auto;
+}
+
+img[src*="linux-beak.svg"] {
+  height: 1.15em;
+  width: auto;
+  vertical-align: -0.15em;
+  margin-right: 0.35em;
+}
+
+.ft-print-hero {
+  margin: 1rem 0 1.25rem;
+}
+.ft-print-hero img {
+  display: block;
+  width: 100%;
+  max-width: 720px;
+  height: auto;
+  border-radius: 10px;
+  border: 1px solid rgba(19, 22, 27, 0.12);
+}
+@media (prefers-color-scheme: dark) {
+  .ft-print-hero img {
+    border-color: rgba(250, 250, 247, 0.16);
+  }
+}
+html[data-theme="dark"] .ft-print-hero img {
+  border-color: rgba(250, 250, 247, 0.16);
+}
+
+/* Retain the README logo on GitHub. The docs header already displays it. */
+.main-content > h1 + p + p:has(> img[src$="/brand/signature-cobalt.svg"]:only-child) { display: none; }
+
     @media (prefers-color-scheme: dark) {
 /* Error */ :root:not([data-theme="light"]) .chroma .err { color: #f85149 }
 /* LineLink */ :root:not([data-theme="light"]) .chroma .lnlinks { outline: none; text-decoration: none; color: inherit }
@@ -1296,24 +1415,24 @@
 <style>
      
     :root {
-        --accent: #007D9C;
-        --accent-hover: #007D9C;
-        --accent-soft: color-mix(in srgb, #007D9C 10%, transparent);
-        --accent-line: color-mix(in srgb, #007D9C 40%, transparent);
+        --accent: #1845EB;
+        --accent-hover: #1845EB;
+        --accent-soft: color-mix(in srgb, #1845EB 10%, transparent);
+        --accent-line: color-mix(in srgb, #1845EB 40%, transparent);
     }
     @media (prefers-color-scheme: dark) {
         :root:not([data-theme="light"]) {
-            --accent: #007D9C;
-            --accent-hover: #007D9C;
-            --accent-soft: color-mix(in srgb, #007D9C 14%, transparent);
-            --accent-line: color-mix(in srgb, #007D9C 45%, transparent);
+            --accent: #8AA7FF;
+            --accent-hover: #8AA7FF;
+            --accent-soft: color-mix(in srgb, #8AA7FF 14%, transparent);
+            --accent-line: color-mix(in srgb, #8AA7FF 45%, transparent);
         }
     }
     :root[data-theme="dark"] {
-        --accent: #007D9C;
-        --accent-hover: #007D9C;
-        --accent-soft: color-mix(in srgb, #007D9C 14%, transparent);
-        --accent-line: color-mix(in srgb, #007D9C 45%, transparent);
+        --accent: #8AA7FF;
+        --accent-hover: #8AA7FF;
+        --accent-soft: color-mix(in srgb, #8AA7FF 14%, transparent);
+        --accent-line: color-mix(in srgb, #8AA7FF 45%, transparent);
     }
 </style>
 
@@ -1968,7 +2087,7 @@
             <span class="nav-toggle-bars" aria-hidden="true"></span>
         </button>
         
-        <a class="top-nav-title" href="./">fuzztape-examples</a>
+        <a class="top-nav-title" href="./">Fuzztape</a>
     </div>
     <div class="top-nav-center">
         
@@ -2001,7 +2120,7 @@
     <div class="docs-layout">
         <aside class="sidebar" id="site-sidebar">
             <div class="sidebar-header">
-                <h1>fuzztape-examples</h1>
+                <h1>Fuzztape</h1>
             </div>
             
 
@@ -2010,7 +2129,7 @@
 <ul class="nav-list">
 
   
-    <li class="nav-group">Start Here</li>
+    <li class="nav-group">Overview</li>
     
       
 <ul class="nav-list">
@@ -2019,7 +2138,7 @@
     <li class="nav-item level-1">
       <a href="index.html" class="active" aria-current="page">
         
-        Stateful fuzzing in plain go test
+        Stateful testing in Go
       </a>
       
     </li>
@@ -2027,9 +2146,9 @@
 
   
     <li class="nav-item level-1">
-      <a href="docs/quickstart.html">
+      <a href="docs/how-it-works.html">
         
-        Quickstart
+        How Fuzztape works
       </a>
       
     </li>
@@ -2039,27 +2158,7 @@
     <li class="nav-item level-1">
       <a href="docs/compare.html">
         
-        Compare &amp; FAQ
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="docs/api-reference.html">
-        
-        API &amp; Capability Tour
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="docs/cheat-sheet.html">
-        
-        Cheat Sheet &amp; Agent Guide
+        Choose a testing tool
       </a>
       
     </li>
@@ -2071,16 +2170,16 @@
   
 
   
-    <li class="nav-group">Field Guide</li>
+    <li class="nav-group">Get started</li>
     
       
 <ul class="nav-list">
 
   
     <li class="nav-item level-1">
-      <a href="docs/field-guide/01-four-op-bug.html">
+      <a href="docs/quickstart.html">
         
-        01. Four-Op Sequence Bugs
+        Write your first test
       </a>
       
     </li>
@@ -2088,29 +2187,9 @@
 
   
     <li class="nav-item level-1">
-      <a href="docs/field-guide/02-tautological-models.html">
+      <a href="docs/replay.html">
         
-        02. Non-Tautological Oracles
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="docs/field-guide/03-negative-controls.html">
-        
-        03. Negative-Control Canaries
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="docs/field-guide/04-synctest-dpor.html">
-        
-        04. Deterministic Concurrency
+        Replay a failure in CI
       </a>
       
     </li>
@@ -2122,26 +2201,26 @@
   
 
   
-    <li class="nav-group">Go Examples</li>
+    <li class="nav-group">Featured examples</li>
     
       
 <ul class="nav-list">
+
+  
+    <li class="nav-item level-1">
+      <a href="ttlcache/README.html">
+        
+        Shrink a stale timer bug
+      </a>
+      
+    </li>
+  
 
   
     <li class="nav-item level-1">
       <a href="framedstream/README.html">
         
-        framedstream — Partial I/O
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="transferledger/README.html">
-        
-        transferledger — Conservation
+        Lose half an empty message
       </a>
       
     </li>
@@ -2151,58 +2230,17 @@
     <li class="nav-item level-1">
       <a href="walstore/README.html">
         
-        walstore — Crash-Safe WAL
+        Lose a write on reopen
       </a>
       
     </li>
   
-
-  
-    <li class="nav-item level-1">
-      <a href="leasepool/README.html">
-        
-        leasepool — Resource Leaks
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="ttlcache/README.html">
-        
-        ttlcache — Stale Expiry
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="boundedrecord/README.html">
-        
-        boundedrecord — Alloc Bounds
-      </a>
-      
-    </li>
-  
-
-</ul>
-
-    
-  
-
-  
-    <li class="nav-group">Concurrency</li>
-    
-      
-<ul class="nav-list">
 
   
     <li class="nav-item level-1">
       <a href="workqueue/README.html">
         
-        workqueue — FIFO Queue
+        Dequeue one item twice
       </a>
       
     </li>
@@ -2210,19 +2248,9 @@
 
   
     <li class="nav-item level-1">
-      <a href="walreset/README.html">
+      <a href="docs/native-coverage.html">
         
-        walreset — WAL-Reset Race
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="cachedstore/README.html">
-        
-        cachedstore — Snapshot Cache
+        See inside a C parser
       </a>
       
     </li>
@@ -2234,16 +2262,16 @@
   
 
   
-    <li class="nav-group">C &amp; Native Fuzzing</li>
+    <li class="nav-group">Field guide</li>
     
       
 <ul class="nav-list">
 
   
     <li class="nav-item level-1">
-      <a href="docs/fuzzing-c-libraries.html">
+      <a href="docs/field-guide/01-four-op-bug.html">
         
-        Fuzzing C Libraries
+        1. Lose a write in four calls
       </a>
       
     </li>
@@ -2251,9 +2279,9 @@
 
   
     <li class="nav-item level-1">
-      <a href="c-libfuzzer/README.html">
+      <a href="docs/field-guide/02-tautological-models.html">
         
-        c-libfuzzer — C &#43; ASan
+        2. Decide what may survive
       </a>
       
     </li>
@@ -2261,9 +2289,19 @@
 
   
     <li class="nav-item level-1">
-      <a href="combined-libfuzzer/README.html">
+      <a href="docs/field-guide/03-negative-controls.html">
         
-        combined-libfuzzer — Go &#43; C
+        3. Test the test
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="docs/field-guide/04-synctest-dpor.html">
+        
+        4. Control the schedule
       </a>
       
     </li>
@@ -2275,16 +2313,16 @@
   
 
   
-    <li class="nav-group">Research Labs &amp; Evidence</li>
+    <li class="nav-group">Reference</li>
     
       
 <ul class="nav-list">
 
   
     <li class="nav-item level-1">
-      <a href="ccoverexample/README.html">
+      <a href="docs/api-reference.html">
         
-        ccoverexample (Prototype)
+        API reference
       </a>
       
     </li>
@@ -2292,9 +2330,9 @@
 
   
     <li class="nav-item level-1">
-      <a href="swiftcoverexample/README.html">
+      <a href="docs/cheat-sheet.html">
         
-        swiftcoverexample (Prototype)
+        Agent cheat sheet
       </a>
       
     </li>
@@ -2302,49 +2340,9 @@
 
   
     <li class="nav-item level-1">
-      <a href="c-libfuzzer/EVIDENCE.html">
+      <a href="docs/more-examples.html">
         
-        Evidence: c-libfuzzer
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="ccoverexample/EVIDENCE.html">
-        
-        Evidence: ccoverexample
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="swiftcoverexample/EVIDENCE.html">
-        
-        Evidence: swiftcoverexample
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="ccoverexample/design/EXTERNAL_C_COVERAGE.html">
-        
-        Design: External C Coverage
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="ccoverexample/design/DYLIB_DSYM_ATTRIBUTION.html">
-        
-        Design: dSYM Attribution
+        More examples
       </a>
       
     </li>
@@ -2367,118 +2365,97 @@
 <nav class="breadcrumb" aria-label="Breadcrumb">
   <ol>
     
-    <li><a href="">Start Here</a></li>
+    <li><a href="">Overview</a></li>
     
     
-    <li aria-current="page">Stateful fuzzing in plain go test</li>
+    <li aria-current="page">Stateful testing in Go</li>
     
   </ol>
 </nav>
 
 
             
-<h1 id="stateful-fuzzing-in-plain-go-test">Stateful fuzzing in plain go test</h1>
-<p>Drive your Go system with random operation sequences, shrink failures to minimal reproducers, and share one corpus between go test and go test -fuzz.</p>
-<p>Drive your Go system with random operation sequences, shrink failures to minimal reproducers, and share one corpus between <code>go test</code> and <code>go test -fuzz</code>.</p>
-<p>0 deps · Go 1.26+ · v0.4.0 · <a href="https://github.com/tmc/fuzztape">GitHub</a> · <a href="https://pkg.go.dev/github.com/tmc/fuzztape">pkg.go.dev</a> · <a href="docs/cheat-sheet.html">Agent Guide</a></p>
-<p>Suppose a TTL cache schedules each key&rsquo;s expiration on a future tick, and forgets to cancel the old timer when a key is overwritten:</p>
-<div class="md-code" data-language="Go">
-<span class="md-code-lang" aria-hidden="true">Go</span>
-<pre class="chroma"><code><span class="line"><span class="cl"><span class="c1">// state holds the cache under test alongside a tiny reference model.</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="kd">type</span><span class="w"> </span><span class="nx">state</span><span class="w"> </span><span class="kd">struct</span><span class="w"> </span><span class="p">{</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nx">now</span><span class="w">      </span><span class="kt">int</span><span class="w">              </span><span class="c1">// logical clock, advanced by tick</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nx">live</span><span class="w">     </span><span class="kd">map</span><span class="p">[</span><span class="kt">string</span><span class="p">]</span><span class="kt">int</span><span class="w">   </span><span class="c1">// cache under test: key -&gt; expiry tick</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nx">want</span><span class="w">     </span><span class="kd">map</span><span class="p">[</span><span class="kt">string</span><span class="p">]</span><span class="kt">int</span><span class="w">   </span><span class="c1">// reference model: key -&gt; latest expiry tick</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nx">expireAt</span><span class="w"> </span><span class="kd">map</span><span class="p">[</span><span class="kt">int</span><span class="p">][]</span><span class="kt">string</span><span class="w"> </span><span class="c1">// timing wheel: tick -&gt; keys scheduled to expire</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="p">}</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="c1">// A Machine turns a flat []byte input (&#34;choice tape&#34;) into a sequence of</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="c1">// typed operations, shrinking any failing sequence automatically.</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="kd">var</span><span class="w"> </span><span class="nx">cacheMachine</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="nx">fuzztape</span><span class="p">.</span><span class="nx">Machine</span><span class="p">[</span><span class="o">*</span><span class="nx">state</span><span class="p">]{</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nx">Name</span><span class="p">:</span><span class="w"> </span><span class="s">&#34;FuzzCache&#34;</span><span class="p">,</span><span class="w"> </span><span class="c1">// shares testdata/fuzz/FuzzCache/ between Test and Fuzz</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="c1">// Init creates a fresh system and reference model for each fuzz case.</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nx">Init</span><span class="p">:</span><span class="w"> </span><span class="kd">func</span><span class="p">(</span><span class="o">*</span><span class="nx">fuzztape</span><span class="p">.</span><span class="nx">T</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="nx">state</span><span class="w"> </span><span class="p">{</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">		</span><span class="k">return</span><span class="w"> </span><span class="o">&amp;</span><span class="nx">state</span><span class="p">{</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">			</span><span class="nx">live</span><span class="p">:</span><span class="w">     </span><span class="kd">map</span><span class="p">[</span><span class="kt">string</span><span class="p">]</span><span class="kt">int</span><span class="p">{},</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">			</span><span class="nx">want</span><span class="p">:</span><span class="w">     </span><span class="kd">map</span><span class="p">[</span><span class="kt">string</span><span class="p">]</span><span class="kt">int</span><span class="p">{},</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">			</span><span class="nx">expireAt</span><span class="p">:</span><span class="w"> </span><span class="kd">map</span><span class="p">[</span><span class="kt">int</span><span class="p">][]</span><span class="kt">string</span><span class="p">{},</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">		</span><span class="p">}</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="p">},</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="c1">// Ops are selected and parameterized from t.Tape until the tape runs out.</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nx">Ops</span><span class="p">:</span><span class="w"> </span><span class="p">[]</span><span class="nx">fuzztape</span><span class="p">.</span><span class="nx">Op</span><span class="p">[</span><span class="o">*</span><span class="nx">state</span><span class="p">]{</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">		</span><span class="p">{</span><span class="nx">Name</span><span class="p">:</span><span class="w"> </span><span class="s">&#34;put&#34;</span><span class="p">,</span><span class="w"> </span><span class="nx">Apply</span><span class="p">:</span><span class="w"> </span><span class="kd">func</span><span class="p">(</span><span class="nx">t</span><span class="w"> </span><span class="o">*</span><span class="nx">fuzztape</span><span class="p">.</span><span class="nx">T</span><span class="p">,</span><span class="w"> </span><span class="nx">s</span><span class="w"> </span><span class="o">*</span><span class="nx">state</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">			</span><span class="c1">// Draw a small key space and short TTL so collisions happen quickly.</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">			</span><span class="nx">key</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">fuzztape</span><span class="p">.</span><span class="nf">Pick</span><span class="p">(</span><span class="nx">t</span><span class="p">.</span><span class="nx">Tape</span><span class="p">,</span><span class="w"> </span><span class="p">[]</span><span class="kt">string</span><span class="p">{</span><span class="s">&#34;a&#34;</span><span class="p">,</span><span class="w"> </span><span class="s">&#34;b&#34;</span><span class="p">})</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">			</span><span class="nx">ttl</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">fuzztape</span><span class="p">.</span><span class="nf">IntRange</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">)(</span><span class="nx">t</span><span class="p">.</span><span class="nx">Tape</span><span class="p">)</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">			</span><span class="nx">exp</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">s</span><span class="p">.</span><span class="nx">now</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">ttl</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">			</span><span class="nx">s</span><span class="p">.</span><span class="nx">live</span><span class="p">[</span><span class="nx">key</span><span class="p">]</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="nx">exp</span><span class="w"> </span><span class="c1">// update cache under test</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">			</span><span class="nx">s</span><span class="p">.</span><span class="nx">want</span><span class="p">[</span><span class="nx">key</span><span class="p">]</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="nx">exp</span><span class="w"> </span><span class="c1">// record expected expiry in reference model</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">			</span><span class="c1">// BUG: overwriting a key leaves its earlier timer entry queued.</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">			</span><span class="nx">s</span><span class="p">.</span><span class="nx">expireAt</span><span class="p">[</span><span class="nx">exp</span><span class="p">]</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="nb">append</span><span class="p">(</span><span class="nx">s</span><span class="p">.</span><span class="nx">expireAt</span><span class="p">[</span><span class="nx">exp</span><span class="p">],</span><span class="w"> </span><span class="nx">key</span><span class="p">)</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">		</span><span class="p">}},</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">		</span><span class="p">{</span><span class="nx">Name</span><span class="p">:</span><span class="w"> </span><span class="s">&#34;tick&#34;</span><span class="p">,</span><span class="w"> </span><span class="nx">Apply</span><span class="p">:</span><span class="w"> </span><span class="kd">func</span><span class="p">(</span><span class="nx">_</span><span class="w"> </span><span class="o">*</span><span class="nx">fuzztape</span><span class="p">.</span><span class="nx">T</span><span class="p">,</span><span class="w"> </span><span class="nx">s</span><span class="w"> </span><span class="o">*</span><span class="nx">state</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">			</span><span class="c1">// Advance the clock and evict every key scheduled for this tick.</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">			</span><span class="nx">s</span><span class="p">.</span><span class="nx">now</span><span class="o">++</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">			</span><span class="k">for</span><span class="w"> </span><span class="nx">_</span><span class="p">,</span><span class="w"> </span><span class="nx">key</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="k">range</span><span class="w"> </span><span class="nx">s</span><span class="p">.</span><span class="nx">expireAt</span><span class="p">[</span><span class="nx">s</span><span class="p">.</span><span class="nx">now</span><span class="p">]</span><span class="w"> </span><span class="p">{</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">				</span><span class="nb">delete</span><span class="p">(</span><span class="nx">s</span><span class="p">.</span><span class="nx">live</span><span class="p">,</span><span class="w"> </span><span class="nx">key</span><span class="p">)</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">			</span><span class="p">}</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">		</span><span class="p">}},</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="p">},</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="c1">// Check runs after every op: any key whose latest expiry is in the future</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="c1">// must still be present in the cache with that expiry.</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nx">Check</span><span class="p">:</span><span class="w"> </span><span class="kd">func</span><span class="p">(</span><span class="nx">t</span><span class="w"> </span><span class="o">*</span><span class="nx">fuzztape</span><span class="p">.</span><span class="nx">T</span><span class="p">,</span><span class="w"> </span><span class="nx">s</span><span class="w"> </span><span class="o">*</span><span class="nx">state</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">		</span><span class="k">for</span><span class="w"> </span><span class="nx">key</span><span class="p">,</span><span class="w"> </span><span class="nx">exp</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="k">range</span><span class="w"> </span><span class="nx">s</span><span class="p">.</span><span class="nx">want</span><span class="w"> </span><span class="p">{</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">			</span><span class="k">if</span><span class="w"> </span><span class="nx">exp</span><span class="w"> </span><span class="p">&gt;</span><span class="w"> </span><span class="nx">s</span><span class="p">.</span><span class="nx">now</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">s</span><span class="p">.</span><span class="nx">live</span><span class="p">[</span><span class="nx">key</span><span class="p">]</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="nx">exp</span><span class="w"> </span><span class="p">{</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">				</span><span class="nx">t</span><span class="p">.</span><span class="nf">Fatalf</span><span class="p">(</span><span class="s">&#34;key %q evicted early at t=%d&#34;</span><span class="p">,</span><span class="w"> </span><span class="nx">key</span><span class="p">,</span><span class="w"> </span><span class="nx">s</span><span class="p">.</span><span class="nx">now</span><span class="p">)</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">			</span><span class="p">}</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">		</span><span class="p">}</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="p">},</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="p">}</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="c1">// FuzzCache uses Go&#39;s coverage-guided fuzzer; TestCache replays saved seeds</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="c1">// from testdata/fuzz/FuzzCache/ and runs 500 fresh cases under plain `go test`.</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="kd">func</span><span class="w"> </span><span class="nf">FuzzCache</span><span class="p">(</span><span class="nx">f</span><span class="w"> </span><span class="o">*</span><span class="nx">testing</span><span class="p">.</span><span class="nx">F</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">cacheMachine</span><span class="p">.</span><span class="nf">Fuzz</span><span class="p">(</span><span class="nx">f</span><span class="p">)</span><span class="w"> </span><span class="p">}</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="kd">func</span><span class="w"> </span><span class="nf">TestCache</span><span class="p">(</span><span class="nx">t</span><span class="w"> </span><span class="o">*</span><span class="nx">testing</span><span class="p">.</span><span class="nx">T</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">cacheMachine</span><span class="p">.</span><span class="nf">Run</span><span class="p">(</span><span class="nx">t</span><span class="p">,</span><span class="w"> </span><span class="mi">500</span><span class="p">)</span><span class="w"> </span><span class="p">}</span><span class="w">
-</span></span></span></code></pre></div>
-<p><code>go test</code> collapses random bytes into a 3-op minimal reproducer and saves it to <code>testdata/fuzz/FuzzCache/</code>:</p>
+<h1 id="stateful-testing-in-go">Stateful testing in Go</h1>
+<p>Find the sequence of calls that breaks your code and keep it as a Go regression test.</p>
+<p><img src="docs/assets/brand/signature-cobalt.svg" alt="Fuzztape" /></p>
+<p>Fuzztape is a Go library for testing what happens <strong>between calls</strong>.
+You write the operations and a rule they must preserve. Fuzztape tries
+different sequences and reduces a failure to a short example.</p>
+<p><strong><a href="docs/quickstart.html">Write your first test</a></strong> · <a href="docs/how-it-works.html">How it works</a> · <a href="docs/compare.html">Compare tools</a></p>
+<h2 id="why-did-the-cache-delete-a-fresh-entry">Why did the cache delete a fresh entry?</h2>
+<p>A key expires at tick 1. Refresh it until tick 2. At tick 1, the old
+timer fires and deletes the replacement. Here&rsquo;s the entire failure
+after Fuzztape shrinks a 94-byte input.</p>
 <div class="md-code">
-<pre class="chroma"><code><span class="line"><span class="cl">fuzztape: shrunk failing input to 7 bytes: 00000000000101
-</span></span><span class="line"><span class="cl">fuzztape: saved failing input to testdata/fuzz/FuzzCache/fuzztape-d4ce9aa2142381c
-</span></span><span class="line"><span class="cl">fuzztape: draws (3 ops, 7 choices, 7 bytes):
-</span></span><span class="line"><span class="cl">    op 0 put   (&#34;a&#34;, ttl=1)
-</span></span><span class="line"><span class="cl">    op 1 put   (&#34;a&#34;, ttl=2)
-</span></span><span class="line"><span class="cl">    op 2 tick  (t=1)
-</span></span><span class="line"><span class="cl">    failure: check: key &#34;a&#34; evicted early at t=1
+<pre class="chroma"><code><span class="line"><span class="cl">94 → 26 bytes: put(&#34;a&#34;, &#34;&#34;, 1), put(&#34;a&#34;, &#34;&#34;, 2), advance(1)
 </span></span></code></pre></div>
-<p>Overwriting <code>&quot;a&quot;</code> at <code>t=0</code> with <code>ttl=2</code> left the <code>ttl=1</code> timer queued, so <code>tick</code> at <code>t=1</code> evicted the refreshed key.</p>
-<p><strong><a href="docs/quickstart.html">Follow the 5-minute Quickstart →</a></strong></p>
-<h2 id="try-it-and-climb-the-3-rung-progression">Try it and climb the 3-rung progression</h2>
+<p>Try it from the <a href="docs/quickstart.html#use-the-examples-checkout">configured examples checkout</a>.</p>
 <div class="md-code" data-language="Shell">
 <span class="md-code-lang" aria-hidden="true">Shell</span>
-<pre class="chroma"><code><span class="line"><span class="cl">go get github.com/tmc/fuzztape@v0.4.0
-</span></span><span class="line"><span class="cl">go <span class="nb">test</span> -race ./...
+<pre class="chroma"><code><span class="line"><span class="cl">go <span class="nb">test</span> -count<span class="o">=</span><span class="m">1</span> -v ./ttlcache -run <span class="s1">&#39;^(TestShrinkRefresh|TestCache|FuzzCache)$&#39;</span> -fuzztape.seed<span class="o">=</span><span class="m">1</span>
 </span></span></code></pre></div>
-<div class="md-card-group" data-cols="3"><div class="md-card"><a class="md-card-link" href="framedstream/README.html"><div class="md-card-title">1. framedstream</div></a><div class="md-card-body"><p>Typed <code>Gen</code> draws and partial I/O fault injection verifying exact byte conservation on retry.</p>
-</div></div><div class="md-card"><a class="md-card-link" href="transferledger/README.html"><div class="md-card-title">2. transferledger</div></a><div class="md-card-body"><p>Differential models with <code>model.Pair</code>, preconditions (<code>When</code> vs. <code>OpOver</code> vs. <code>T.Rejectf</code>), and conservation invariants.</p>
-</div></div><div class="md-card"><a class="md-card-link" href="walstore/README.html"><div class="md-card-title">3. walstore</div></a><div class="md-card-body"><p>Crash-recovery WAL with a prefix oracle, TLA+ spec checking, allocation budgets, <code>repro</code> regression generation, and the <code>introduce -&gt; reproduce -&gt; fix</code> git history.</p>
-</div></div></div><h2 id="where-to-go-next">Where to go next</h2>
-<ul>
-<li><strong><a href="docs/quickstart.html">Quickstart</a></strong> — Run, fix, and upgrade the TTL cache hero to <code>model.Pair</code> + <code>OpOver</code>.</li>
-<li><strong><a href="docs/field-guide/01-four-op-bug.html">Field Guide</a></strong> — Sequence bugs, non-tautological models, negative-control canaries, concurrency (<code>sched</code>/<code>linear</code>), and C/Swift harnesses.</li>
-<li><strong><a href="docs/api-reference.html">API Reference</a></strong> — Package-by-package catalog of <code>fuzztape v0.4.0</code>.</li>
-<li><strong><a href="docs/cheat-sheet.html">API Cheat Sheet &amp; Agent Guide</a></strong> — Exact <code>v0.4.0</code> signatures, copyable <code>model.Pair</code> + <code>OpOver</code> skeleton, and Wrong-vs-Right traps.</li>
-<li><strong><a href="docs/compare.html">Compare &amp; FAQ</a></strong> — Zero lock-in (<code>repro.WriteFile</code>) and architectural comparison with <code>go test -fuzz</code>, <code>rapid</code>, and <code>hegel-go</code>.</li>
-</ul>
+<p>Look for these lines among the results.</p>
+<div class="md-code">
+<pre class="chroma"><code><span class="line"><span class="cl">=== RUN   TestCache/seed/refresh
+</span></span><span class="line"><span class="cl">--- PASS: TestShrinkRefresh
+</span></span><span class="line"><span class="cl">=== RUN   FuzzCache/refresh
+</span></span></code></pre></div>
+<p>The shrink test passes when the three calls break the faulty cache and
+the repaired cache keeps the key. Both <code>refresh</code> lines refer to the
+original file in <code>testdata/fuzz/FuzzCache/</code>. To run just the shorter
+case against the repair, <a href="docs/replay.html">replay the printed token</a>.</p>
+<h2 id="one-test-two-ways-to-search">One test, two ways to search</h2>
+<p>The <a href="docs/quickstart.html">quickstart</a> builds a smaller version from scratch.
+These two functions share its operations, checks and saved inputs.</p>
+<div class="md-code" data-language="Go">
+<span class="md-code-lang" aria-hidden="true">Go</span>
+<pre class="chroma"><code><span class="line"><span class="cl"><span class="kd">func</span><span class="w"> </span><span class="nf">TestCache</span><span class="p">(</span><span class="nx">t</span><span class="w"> </span><span class="o">*</span><span class="nx">testing</span><span class="p">.</span><span class="nx">T</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">cacheMachine</span><span class="p">.</span><span class="nf">Run</span><span class="p">(</span><span class="nx">t</span><span class="p">,</span><span class="w"> </span><span class="mi">500</span><span class="p">)</span><span class="w"> </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="kd">func</span><span class="w"> </span><span class="nf">FuzzCache</span><span class="p">(</span><span class="nx">f</span><span class="w"> </span><span class="o">*</span><span class="nx">testing</span><span class="p">.</span><span class="nx">F</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">cacheMachine</span><span class="p">.</span><span class="nf">Fuzz</span><span class="p">(</span><span class="nx">f</span><span class="p">)</span><span class="w"> </span><span class="p">}</span><span class="w">
+</span></span></span></code></pre></div>
+<p>Run <code>go test</code> for saved inputs and 500 generated cases. Run
+<code>go test -fuzz '^FuzzCache$'</code> to let Go use coverage to guide the search.
+Keep a failing input with the fix so the next ordinary test run checks it.</p>
+<h2 id="examples-by-problem">Examples by problem</h2>
+<table>
+<thead>
+<tr>
+<th>What can go wrong?</th>
+<th>What to look for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="ttlcache/README.html">A timer deletes a fresh entry</a></td>
+<td>Three calls explain a stale deadline.</td>
+</tr>
+<tr>
+<td><a href="framedstream/README.html">Half an empty message goes missing</a></td>
+<td>A write returns both progress and an error.</td>
+</tr>
+<tr>
+<td><a href="walstore/README.html">A write disappears on reopen</a></td>
+<td>A torn record hides a write made after the crash.</td>
+</tr>
+<tr>
+<td><a href="workqueue/README.html">Two callers take the same item</a></td>
+<td>A saved schedule exposes a mistake even with a mutex.</td>
+</tr>
+<tr>
+<td><a href="docs/native-coverage.html">A C parser accepts a bad checksum</a></td>
+<td>A Go reference checks the answer while C coverage guides the search.</td>
+</tr>
+</tbody>
+</table>
+<p><a href="docs/more-examples.html">More examples</a> · <a href="docs/field-guide/01-four-op-bug.html">Field guide</a> · <a href="docs/api-reference.html">API reference</a></p>
+<h2 id="contributing">Contributing</h2>
+<p>See the <a href="docs/style.html">writing guide</a> and
+<a href="https://github.com/tmc/fuzztape">Fuzztape source</a>.</p>
 
 
             
 
 <footer class="page-footer">
-    <div class="last-updated">Last updated: 2026-12-11</div>
+    <div class="last-updated">Last updated: 2026-12-13</div>
     
 </footer>
 
@@ -2490,9 +2467,9 @@
   <span class="nav-prev-empty"></span>
   
   
-  <a href="docs/quickstart.html" class="nav-next" rel="next">
+  <a href="docs/how-it-works.html" class="nav-next" rel="next">
     <span class="nav-label">Next</span>
-    <span class="nav-title">Quickstart</span>
+    <span class="nav-title">How Fuzztape works</span>
   </a>
   
 </nav>

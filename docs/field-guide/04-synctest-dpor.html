@@ -5,15 +5,15 @@
     <!-- Font Awesome Free 7.2.0 by Fonticons, Inc. (https://fontawesome.com), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/) -->
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>04. Deterministic Concurrency</title>
+    <title>4. Control the schedule</title>
     
+<link rel="icon" href="../../favicon.svg">
+<meta name="description" content="Separate virtual time, worker selection and legal histories in a concurrent queue and snapshot cache.">
 
-<meta name="description" content="How testing/synctest bubbles, sched.Scheduler, and linear.Assert make concurrent bugs deterministic in walreset, workqueue, and cachedstore — and where the boundary ends.">
-
-<meta property="og:title" content="04. Deterministic Concurrency">
-<meta property="og:description" content="How testing/synctest bubbles, sched.Scheduler, and linear.Assert make concurrent bugs deterministic in walreset, workqueue, and cachedstore — and where the boundary ends.">
+<meta property="og:title" content="4. Control the schedule">
+<meta property="og:description" content="Separate virtual time, worker selection and legal histories in a concurrent queue and snapshot cache.">
 <meta property="og:type" content="article">
-<meta property="og:site_name" content="fuzztape-examples">
+<meta property="og:site_name" content="Fuzztape">
 
 
 <meta name="twitter:card" content="summary">
@@ -984,7 +984,126 @@
         color: var(--accent, #0969da);
     }
 
-    
+    /* Fuzztape Punch + Print brand layer for md2html.
+ * Palette: warm paper #FAFAF7, cobalt #1845EB, carbon #13161B,
+ * sparse vermilion #C03818; dark mode uses periwinkle #8AA7FF and chalk #FAFAF7. */
+
+:root {
+  --ft-paper: #FAFAF7;
+  --ft-carbon: #13161B;
+  --ft-cobalt: #1845EB;
+  --ft-periwinkle: #8AA7FF;
+  --ft-vermilion: #C03818;
+  --bg: var(--ft-paper);
+  --text-1: var(--ft-carbon);
+  --accent: var(--ft-cobalt);
+  --accent-hover: #1238C4;
+  --accent-soft: rgba(24, 69, 235, 0.09);
+  --accent-line: rgba(24, 69, 235, 0.35);
+  --ft-signature: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzNjYiIGhlaWdodD0iNjQiIHZpZXdCb3g9IjAgMCAzNjYgNjQiIGZpbGw9IiMxODQ1RUIiIGFyaWEtaGlkZGVuPSJ0cnVlIj48cGF0aCBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik00IDYwTDEyIDM0SDRMOCAyMkgxNkwxNyAxOFEyMSA0IDM2IDRINjRMNTkgMThIMzhRMzQgMTggMzMgMjJINTNMNDkgMzRIMjlMMjEgNjBaTTMyIDExYTMuNSAzLjUgMCAxIDAgNyAwYTMuNSAzLjUgMCAxIDAtNyAwTTQ0IDExYTMuNSAzLjUgMCAxIDAgNyAwYTMuNSAzLjUgMCAxIDAtNyAwIi8+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNzggNCkgc2NhbGUoMSAuOTQpIj48cGF0aCB0cmFuc2Zvcm09InRyYW5zbGF0ZSgwIDApIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik01IDUwVjIzSDBWMTRINVYxM1E1IDAgMjAgMEgyOFY5SDIyUTE2IDkgMTYgMTRIMjdWMjNIMTZWNTBaIi8+PHBhdGggdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMzAgMCkiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTAgMTRIMTFWMzVRMTEgNDIgMTcgNDJRMjQgNDIgMjQgMzNWMTRIMzVWNTBIMjRWNDZRMjAgNTEgMTMgNTFRMCA1MSAwIDM3WiIvPjxwYXRoIHRyYW5zZm9ybT0idHJhbnNsYXRlKDY5IDApIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik0wIDE0SDMzVjIyTDE1IDQxSDMzVjUwSDBWNDJMMTggMjNIMFoiLz48cGF0aCB0cmFuc2Zvcm09InRyYW5zbGF0ZSgxMDUgMCkiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTAgMTRIMzNWMjJMMTUgNDFIMzNWNTBIMFY0MkwxOCAyM0gwWiIvPjxwYXRoIHRyYW5zZm9ybT0idHJhbnNsYXRlKDE0MCAwKSIgZmlsbC1ydWxlPSJldmVub2RkIiBkPSJNNiA0SDE3VjE0SDI2VjIzSDE3VjM2UTE3IDQxIDIyIDQxSDI2VjUwSDE5UTYgNTAgNiAzOFYyM0gwVjE0SDZaIi8+PHBhdGggdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTY4IDApIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik0yIDI2UTMgMTMgMjAgMTNRMzYgMTMgMzYgMjhWNTBIMjVWNDZRMjEgNTEgMTMgNTFRMCA1MSAwIDQwUTAgMzAgMTMgMjlMMjUgMjhRMjUgMjEgMTkgMjFRMTMgMjEgMTMgMjZaTTI1IDM1TDE3IDM2UTExIDM2IDExIDQwUTExIDQzIDE2IDQzUTI1IDQzIDI1IDM1WiIvPjxwYXRoIHRyYW5zZm9ybT0idHJhbnNsYXRlKDIwOSAwKSIgZmlsbC1ydWxlPSJldmVub2RkIiBkPSJNMCAxNEgxMVYxOFExNSAxMyAyMiAxM0M0NCAxMyA0NCA1MSAyMyA1MVExNSA1MSAxMSA0NlY2M0gwWk0xOSAyMkM4IDIyIDggNDIgMTkgNDJDMzAgNDIgMzAgMjIgMTkgMjJaIi8+PHBhdGggdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMjUwIDApIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik0zNyAzNUgxMVExMiA0MyAyMCA0M1EyNCA0MyAyNiAzOUgzN1EzNCA1MSAxOSA1MUMtNiA1MSAtNyAxMyAxOSAxM1EzOCAxMyAzNyAzNVpNMTEgMjhIMjZDMjUgMTkgMTMgMTkgMTEgMjhaIi8+PC9nPjwvc3ZnPgo=");
+}
+
+.top-nav-title,
+.sidebar-header h1 {
+  display: block !important;
+  width: 160px !important;
+  height: 28px !important;
+  overflow: hidden;
+  color: transparent !important;
+  font-size: 0 !important;
+  background: var(--ft-signature) left center / contain no-repeat !important;
+}
+
+.sidebar-header h1 {
+  width: 174px !important;
+  height: 31px !important;
+  margin: 0 !important;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) body {
+    background-color: var(--ft-paper);
+    color: var(--ft-carbon);
+  }
+  .ft-brand-dark { display: none; }
+  .ft-brand-light { display: inline-block; }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --accent: var(--ft-periwinkle);
+    --accent-hover: #A9BCFF;
+    --accent-soft: rgba(138, 167, 255, 0.14);
+    --accent-line: rgba(138, 167, 255, 0.45);
+  }
+  .ft-brand-light { display: none; }
+  .ft-brand-dark { display: inline-block; }
+  :root:not([data-theme="light"]) .top-nav-title,
+  :root:not([data-theme="light"]) .sidebar-header h1 {
+    filter: brightness(1.85) saturate(0.75);
+  }
+}
+
+/* Explicit theme toggle support when md2html sets data-theme */
+html[data-theme="light"] body {
+  background-color: var(--ft-paper);
+  color: var(--ft-carbon);
+}
+html[data-theme="light"] .ft-brand-dark { display: none; }
+html[data-theme="light"] .ft-brand-light { display: inline-block; }
+
+html[data-theme="dark"] .ft-brand-light { display: none; }
+html[data-theme="dark"] .ft-brand-dark { display: inline-block; }
+html[data-theme="dark"] {
+  --accent: var(--ft-periwinkle);
+  --accent-hover: #A9BCFF;
+  --accent-soft: rgba(138, 167, 255, 0.14);
+  --accent-line: rgba(138, 167, 255, 0.45);
+}
+html[data-theme="dark"] .top-nav-title,
+html[data-theme="dark"] .sidebar-header h1 {
+  filter: brightness(1.85) saturate(0.75);
+}
+
+blockquote, .callout-warning, [data-callout="warning"] {
+  border-left-color: var(--ft-vermilion);
+}
+
+img[src*="signature-"] {
+  max-width: min(366px, 82vw);
+  height: auto;
+}
+
+img[src*="linux-beak.svg"] {
+  height: 1.15em;
+  width: auto;
+  vertical-align: -0.15em;
+  margin-right: 0.35em;
+}
+
+.ft-print-hero {
+  margin: 1rem 0 1.25rem;
+}
+.ft-print-hero img {
+  display: block;
+  width: 100%;
+  max-width: 720px;
+  height: auto;
+  border-radius: 10px;
+  border: 1px solid rgba(19, 22, 27, 0.12);
+}
+@media (prefers-color-scheme: dark) {
+  .ft-print-hero img {
+    border-color: rgba(250, 250, 247, 0.16);
+  }
+}
+html[data-theme="dark"] .ft-print-hero img {
+  border-color: rgba(250, 250, 247, 0.16);
+}
+
+/* Retain the README logo on GitHub. The docs header already displays it. */
+.main-content > h1 + p + p:has(> img[src$="/brand/signature-cobalt.svg"]:only-child) { display: none; }
+
     @media (prefers-color-scheme: dark) {
 /* Error */ :root:not([data-theme="light"]) .chroma .err { color: #f85149 }
 /* LineLink */ :root:not([data-theme="light"]) .chroma .lnlinks { outline: none; text-decoration: none; color: inherit }
@@ -1296,24 +1415,24 @@
 <style>
      
     :root {
-        --accent: #007D9C;
-        --accent-hover: #007D9C;
-        --accent-soft: color-mix(in srgb, #007D9C 10%, transparent);
-        --accent-line: color-mix(in srgb, #007D9C 40%, transparent);
+        --accent: #1845EB;
+        --accent-hover: #1845EB;
+        --accent-soft: color-mix(in srgb, #1845EB 10%, transparent);
+        --accent-line: color-mix(in srgb, #1845EB 40%, transparent);
     }
     @media (prefers-color-scheme: dark) {
         :root:not([data-theme="light"]) {
-            --accent: #007D9C;
-            --accent-hover: #007D9C;
-            --accent-soft: color-mix(in srgb, #007D9C 14%, transparent);
-            --accent-line: color-mix(in srgb, #007D9C 45%, transparent);
+            --accent: #8AA7FF;
+            --accent-hover: #8AA7FF;
+            --accent-soft: color-mix(in srgb, #8AA7FF 14%, transparent);
+            --accent-line: color-mix(in srgb, #8AA7FF 45%, transparent);
         }
     }
     :root[data-theme="dark"] {
-        --accent: #007D9C;
-        --accent-hover: #007D9C;
-        --accent-soft: color-mix(in srgb, #007D9C 14%, transparent);
-        --accent-line: color-mix(in srgb, #007D9C 45%, transparent);
+        --accent: #8AA7FF;
+        --accent-hover: #8AA7FF;
+        --accent-soft: color-mix(in srgb, #8AA7FF 14%, transparent);
+        --accent-line: color-mix(in srgb, #8AA7FF 45%, transparent);
     }
 </style>
 
@@ -1968,7 +2087,7 @@
             <span class="nav-toggle-bars" aria-hidden="true"></span>
         </button>
         
-        <a class="top-nav-title" href="../../">fuzztape-examples</a>
+        <a class="top-nav-title" href="../../">Fuzztape</a>
     </div>
     <div class="top-nav-center">
         
@@ -2001,7 +2120,7 @@
     <div class="docs-layout">
         <aside class="sidebar" id="site-sidebar">
             <div class="sidebar-header">
-                <h1>fuzztape-examples</h1>
+                <h1>Fuzztape</h1>
             </div>
             
 
@@ -2010,7 +2129,7 @@
 <ul class="nav-list">
 
   
-    <li class="nav-group">Start Here</li>
+    <li class="nav-group">Overview</li>
     
       
 <ul class="nav-list">
@@ -2019,7 +2138,7 @@
     <li class="nav-item level-1">
       <a href="../../index.html">
         
-        Stateful fuzzing in plain go test
+        Stateful testing in Go
       </a>
       
     </li>
@@ -2027,9 +2146,9 @@
 
   
     <li class="nav-item level-1">
-      <a href="../quickstart.html">
+      <a href="../how-it-works.html">
         
-        Quickstart
+        How Fuzztape works
       </a>
       
     </li>
@@ -2039,27 +2158,7 @@
     <li class="nav-item level-1">
       <a href="../compare.html">
         
-        Compare &amp; FAQ
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../api-reference.html">
-        
-        API &amp; Capability Tour
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../cheat-sheet.html">
-        
-        Cheat Sheet &amp; Agent Guide
+        Choose a testing tool
       </a>
       
     </li>
@@ -2071,16 +2170,16 @@
   
 
   
-    <li class="nav-group">Field Guide</li>
+    <li class="nav-group">Get started</li>
     
       
 <ul class="nav-list">
 
   
     <li class="nav-item level-1">
-      <a href="01-four-op-bug.html">
+      <a href="../quickstart.html">
         
-        01. Four-Op Sequence Bugs
+        Write your first test
       </a>
       
     </li>
@@ -2088,29 +2187,9 @@
 
   
     <li class="nav-item level-1">
-      <a href="02-tautological-models.html">
+      <a href="../replay.html">
         
-        02. Non-Tautological Oracles
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="03-negative-controls.html">
-        
-        03. Negative-Control Canaries
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="04-synctest-dpor.html" class="active" aria-current="page">
-        
-        04. Deterministic Concurrency
+        Replay a failure in CI
       </a>
       
     </li>
@@ -2122,26 +2201,26 @@
   
 
   
-    <li class="nav-group">Go Examples</li>
+    <li class="nav-group">Featured examples</li>
     
       
 <ul class="nav-list">
+
+  
+    <li class="nav-item level-1">
+      <a href="../../ttlcache/README.html">
+        
+        Shrink a stale timer bug
+      </a>
+      
+    </li>
+  
 
   
     <li class="nav-item level-1">
       <a href="../../framedstream/README.html">
         
-        framedstream — Partial I/O
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../../transferledger/README.html">
-        
-        transferledger — Conservation
+        Lose half an empty message
       </a>
       
     </li>
@@ -2151,58 +2230,17 @@
     <li class="nav-item level-1">
       <a href="../../walstore/README.html">
         
-        walstore — Crash-Safe WAL
+        Lose a write on reopen
       </a>
       
     </li>
   
-
-  
-    <li class="nav-item level-1">
-      <a href="../../leasepool/README.html">
-        
-        leasepool — Resource Leaks
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../../ttlcache/README.html">
-        
-        ttlcache — Stale Expiry
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../../boundedrecord/README.html">
-        
-        boundedrecord — Alloc Bounds
-      </a>
-      
-    </li>
-  
-
-</ul>
-
-    
-  
-
-  
-    <li class="nav-group">Concurrency</li>
-    
-      
-<ul class="nav-list">
 
   
     <li class="nav-item level-1">
       <a href="../../workqueue/README.html">
         
-        workqueue — FIFO Queue
+        Dequeue one item twice
       </a>
       
     </li>
@@ -2210,19 +2248,9 @@
 
   
     <li class="nav-item level-1">
-      <a href="../../walreset/README.html">
+      <a href="../native-coverage.html">
         
-        walreset — WAL-Reset Race
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../../cachedstore/README.html">
-        
-        cachedstore — Snapshot Cache
+        See inside a C parser
       </a>
       
     </li>
@@ -2234,16 +2262,16 @@
   
 
   
-    <li class="nav-group">C &amp; Native Fuzzing</li>
+    <li class="nav-group">Field guide</li>
     
       
 <ul class="nav-list">
 
   
     <li class="nav-item level-1">
-      <a href="../fuzzing-c-libraries.html">
+      <a href="01-four-op-bug.html">
         
-        Fuzzing C Libraries
+        1. Lose a write in four calls
       </a>
       
     </li>
@@ -2251,9 +2279,9 @@
 
   
     <li class="nav-item level-1">
-      <a href="../../c-libfuzzer/README.html">
+      <a href="02-tautological-models.html">
         
-        c-libfuzzer — C &#43; ASan
+        2. Decide what may survive
       </a>
       
     </li>
@@ -2261,9 +2289,19 @@
 
   
     <li class="nav-item level-1">
-      <a href="../../combined-libfuzzer/README.html">
+      <a href="03-negative-controls.html">
         
-        combined-libfuzzer — Go &#43; C
+        3. Test the test
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="04-synctest-dpor.html" class="active" aria-current="page">
+        
+        4. Control the schedule
       </a>
       
     </li>
@@ -2275,16 +2313,16 @@
   
 
   
-    <li class="nav-group">Research Labs &amp; Evidence</li>
+    <li class="nav-group">Reference</li>
     
       
 <ul class="nav-list">
 
   
     <li class="nav-item level-1">
-      <a href="../../ccoverexample/README.html">
+      <a href="../api-reference.html">
         
-        ccoverexample (Prototype)
+        API reference
       </a>
       
     </li>
@@ -2292,9 +2330,9 @@
 
   
     <li class="nav-item level-1">
-      <a href="../../swiftcoverexample/README.html">
+      <a href="../cheat-sheet.html">
         
-        swiftcoverexample (Prototype)
+        Agent cheat sheet
       </a>
       
     </li>
@@ -2302,49 +2340,9 @@
 
   
     <li class="nav-item level-1">
-      <a href="../../c-libfuzzer/EVIDENCE.html">
+      <a href="../more-examples.html">
         
-        Evidence: c-libfuzzer
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../../ccoverexample/EVIDENCE.html">
-        
-        Evidence: ccoverexample
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../../swiftcoverexample/EVIDENCE.html">
-        
-        Evidence: swiftcoverexample
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../../ccoverexample/design/EXTERNAL_C_COVERAGE.html">
-        
-        Design: External C Coverage
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../../ccoverexample/design/DYLIB_DSYM_ATTRIBUTION.html">
-        
-        Design: dSYM Attribution
+        More examples
       </a>
       
     </li>
@@ -2367,91 +2365,89 @@
 <nav class="breadcrumb" aria-label="Breadcrumb">
   <ol>
     
-    <li><a href="">Field Guide</a></li>
+    <li><a href="">Field guide</a></li>
     
     
-    <li aria-current="page">04. Deterministic Concurrency</li>
+    <li aria-current="page">4. Control the schedule</li>
     
   </ol>
 </nav>
 
 
             
-<h1 id="04-deterministic-concurrency">04. Deterministic Concurrency</h1>
-<p>How testing/synctest bubbles, sched.Scheduler, and linear.Assert make concurrent bugs deterministic in walreset, workqueue, and cachedstore — and where the boundary ends.</p>
-<p>The standard way to test a concurrency bug in Go is to spawn ten goroutines, loop a thousand times, and hope the Go scheduler hits the bad interleaving under <code>-race</code>. When it fails in CI, you cannot replay the schedule. When it passes, you learned nothing. And if the bug is a linearizability violation with no data race, <code>-race</code> stays silent.</p>
-<p>Go&rsquo;s <code>testing/synctest</code> combined with <code>fuzztape</code>&rsquo;s <code>sched.Scheduler</code> and <code>linear.Assert</code> replaces scheduler luck with a choice tape.</p>
-<h2 id="turning-goroutine-interleavings-into-tape-bytes">Turning goroutine interleavings into tape bytes</h2>
-<p>Inside a <code>synctest</code> bubble (<code>Bubble: true</code> on <code>fuzztape.Machine</code>), the runtime knows when every goroutine in the bubble is durably blocked. <code>sched.Scheduler</code> uses that to park every spawned goroutine at explicit <code>Yield()</code> points and release exactly one parked goroutine per <code>step</code> op, indexed in spawn order.</p>
-<p>Because the tape chooses which parked goroutine runs next, a concurrent schedule is just bytes. The same seed replays the exact same interleaving on every OS, CPU count, and <code>-race</code> configuration.</p>
-<p>In <a href="https://github.com/tmc/fuzztape-examples/blob/main/walreset/walreset.go"><code>walreset/walreset.go</code></a>, a model of SQLite&rsquo;s WAL-reset bug yields once in <code>checkpoint</code> and once in <code>write</code>:</p>
-<div class="md-code" data-language="Go">
-<span class="md-code-lang" aria-hidden="true">Go</span>
-<pre class="chroma"><code><span class="line"><span class="cl"><span class="kd">func</span><span class="w"> </span><span class="p">(</span><span class="nx">s</span><span class="w"> </span><span class="o">*</span><span class="nx">store</span><span class="p">)</span><span class="w"> </span><span class="nf">checkpoint</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nx">gen</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">s</span><span class="p">.</span><span class="nx">generation</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nx">frames</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">slices</span><span class="p">.</span><span class="nf">Clone</span><span class="p">(</span><span class="nx">s</span><span class="p">.</span><span class="nx">wal</span><span class="p">)</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nx">s</span><span class="p">.</span><span class="nf">yield</span><span class="p">()</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="k">if</span><span class="w"> </span><span class="p">!</span><span class="nx">s</span><span class="p">.</span><span class="nx">buggy</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">gen</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="nx">s</span><span class="p">.</span><span class="nx">generation</span><span class="w"> </span><span class="p">{</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">		</span><span class="k">return</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="p">}</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="c1">// ... copy frames and advance backfill ...</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nx">s</span><span class="p">.</span><span class="nx">backfill</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="nb">len</span><span class="p">(</span><span class="nx">frames</span><span class="p">)</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="p">}</span><span class="w">
-</span></span></span></code></pre></div>
-<p>In <a href="https://github.com/tmc/fuzztape-examples/blob/main/walreset/machine_test.go"><code>walreset/machine_test.go</code></a>, a 5-byte seed (<code>reset-race</code>) reproduces the stale-checkpoint race deterministically in 3 ops (<code>write(0)</code>, <code>checkpoint</code>, <code>step</code>) and prints the exact schedule: <code>checkpoint write write checkpoint final-checkpoint final-checkpoint</code>.</p>
-<h2 id="checking-concurrent-histories-with-linear-assert">Checking concurrent histories with <code>linear.Assert</code></h2>
-<p>Even with deterministic scheduling, a concurrent test needs an oracle that allows valid overlaps. Two concurrent <code>put</code> calls may take effect in either order; a <code>get</code> that starts strictly after <code>put(b, &quot;x&quot;)</code> returns may not miss <code>&quot;x&quot;</code>.</p>
-<p><a href="../../cachedstore/README.html"><code>cachedstore</code></a> wraps <code>walstore.Store</code> with a mutex for writes and an <code>atomic.Pointer</code> snapshot for lock-free reads. The planted bug (<code>racy: true</code> in <a href="https://github.com/tmc/fuzztape-examples/blob/main/cachedstore/cachedstore.go"><code>cachedstore/cachedstore.go</code></a>) publishes the snapshot <em>after</em> unlocking:</p>
-<div class="md-code" data-language="Go">
-<span class="md-code-lang" aria-hidden="true">Go</span>
-<pre class="chroma"><code><span class="line"><span class="cl"><span class="nx">snap</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">s</span><span class="p">.</span><span class="nx">log</span><span class="p">.</span><span class="nf">Snapshot</span><span class="p">()</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="k">if</span><span class="w"> </span><span class="p">!</span><span class="nx">s</span><span class="p">.</span><span class="nx">racy</span><span class="w"> </span><span class="p">{</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nx">s</span><span class="p">.</span><span class="nx">cache</span><span class="p">.</span><span class="nf">Store</span><span class="p">(</span><span class="o">&amp;</span><span class="nx">snap</span><span class="p">)</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nx">s</span><span class="p">.</span><span class="nx">mu</span><span class="p">.</span><span class="nf">Unlock</span><span class="p">()</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nx">s</span><span class="p">.</span><span class="nf">yield</span><span class="p">()</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="k">return</span><span class="w"> </span><span class="kc">nil</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="p">}</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="nx">s</span><span class="p">.</span><span class="nx">mu</span><span class="p">.</span><span class="nf">Unlock</span><span class="p">()</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="nx">s</span><span class="p">.</span><span class="nf">yield</span><span class="p">()</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="nx">s</span><span class="p">.</span><span class="nx">cache</span><span class="p">.</span><span class="nf">Store</span><span class="p">(</span><span class="o">&amp;</span><span class="nx">snap</span><span class="p">)</span><span class="w">
-</span></span></span></code></pre></div>
-<p>This passes <code>-race</code> and every single-threaded test (<code>TestCachedStoreSingleThreadedRacy</code>). Under concurrency, a slower writer can overwrite <code>cache</code> with an older snapshot. In <a href="https://github.com/tmc/fuzztape-examples/blob/main/cachedstore/machine_test.go"><code>cachedstore/machine_test.go</code></a>, each call records its <code>[start, end)</code> interval in <code>linear.History</code>, and cleanup asserts linearizability against a comparable <code>[4]cell</code> sequential specification:</p>
-<div class="md-code" data-language="Go">
-<span class="md-code-lang" aria-hidden="true">Go</span>
-<pre class="chroma"><code><span class="line"><span class="cl"><span class="nx">t</span><span class="p">.</span><span class="nf">Cleanup</span><span class="p">(</span><span class="kd">func</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">linear</span><span class="p">.</span><span class="nf">Assert</span><span class="p">(</span><span class="nx">t</span><span class="p">,</span><span class="w"> </span><span class="nx">s</span><span class="p">.</span><span class="nx">history</span><span class="p">,</span><span class="w"> </span><span class="p">[</span><span class="nx">numKeys</span><span class="p">]</span><span class="nx">cell</span><span class="p">{},</span><span class="w"> </span><span class="nx">step</span><span class="p">)</span><span class="w"> </span><span class="p">})</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="nx">s</span><span class="p">.</span><span class="nx">sched</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="nx">sched</span><span class="p">.</span><span class="nf">New</span><span class="p">(</span><span class="nx">t</span><span class="p">)</span><span class="w">
-</span></span></span></code></pre></div>
-<p>LIFO cleanup order matters: <code>sched.New</code> registers <code>Settle()</code> <em>after</em> <code>linear.Assert</code>, so every parked goroutine drains before <code>linear.Assert</code> inspects the history. The 17-byte seed <code>stale-publish</code> produces a 3-call non-linearizable history every time:</p>
+<h1 id="4-control-the-schedule">4. Control the schedule</h1>
+<p>Separate virtual time, worker selection and legal histories in a concurrent queue and snapshot cache.</p>
+<p>Two writers update a store under a mutex. Each publishes a snapshot
+after unlocking. All pointer stores are atomic. Can a reader still see
+old data?</p>
+<h2 id="read-the-history">Read the history</h2>
 <div class="md-code">
-<pre class="chroma"><code><span class="line"><span class="cl">[0, 3) put({Kind:1 Key:0 Value:x}) = {Value: OK:false}
-</span></span><span class="line"><span class="cl">[1, 2) put({Kind:1 Key:1 Value:x}) = {Value: OK:false}
-</span></span><span class="line"><span class="cl">[4, 5) get({Kind:0 Key:1 Value:}) = {Value: OK:false}
+<pre class="chroma"><code><span class="line"><span class="cl">writer A   write a   copy {a}   unlock                 publish {a}
+</span></span><span class="line"><span class="cl">writer B                               write b
+</span></span><span class="line"><span class="cl">                                       publish {a,b}
+</span></span><span class="line"><span class="cl">reader                                                             get b
 </span></span></code></pre></div>
-<p><a href="https://github.com/tmc/fuzztape-examples/blob/main/workqueue/machine_test.go"><code>workqueue/machine_test.go</code></a> uses the same pattern on a bounded FIFO ring buffer, catching a split-lock dequeue (<code>mutantSplitDequeue</code> in <a href="https://github.com/tmc/fuzztape-examples/blob/main/workqueue/queue.go"><code>workqueue/queue.go</code></a>) that is also data-race-free under <code>-race</code>.</p>
-<h2 id="honest-boundaries-what-this-does-and-does-not-cover">Honest boundaries: what this does and does not cover</h2>
-<p>Deterministic scheduling is not magic, and pretending otherwise creates a false sense of security:</p>
-<ul>
-<li><strong>Explicit yield seams only.</strong> <code>sched.Scheduler</code> can only interleave at <code>Yield()</code> calls you place in the code or in a test seam (like <code>queue.yield</code>). A race hidden between two instructions with no yield point will not be explored.</li>
-<li><strong>Never yield while holding a mutex.</strong> Parking a goroutine that holds <code>mu</code> blocks the next scheduled goroutine on a lock the scheduler cannot release, causing a harness deadlock rather than a SUT bug. Both <code>cachedstore</code> and <code>workqueue</code> yield only outside <code>mu</code>.</li>
-<li><strong>In-bubble synchronization only.</strong> <code>testing/synctest</code> tracks goroutines blocked on Go channels, mutexes, timers, and <code>sync</code> primitives inside the bubble. Arbitrary OS sockets, real filesystem I/O, and cgo threads sit outside the bubble and cannot be deterministically scheduled this way.</li>
-<li><strong>Small concurrency caps.</strong> Wing-and-Gong linearizability search is exponential in concurrent operations. Cap in-flight goroutines (<code>maxParked = 6</code> in <code>cachedstore</code>, <code>maxCalls = 12</code> in <code>workqueue</code>) and keep the reference state comparable (fixed-size arrays, not maps) so memoization stays fast.</li>
-</ul>
-<div class="admonition adm-warning">
-<p><code>Machine.Exec</code> does not create a <code>synctest</code> bubble on its own. When replaying a <code>Bubble: true</code> machine directly through <code>Exec</code> (for example in seed or canary tests), wrap the call in <code>synctest.Test</code> — or use <code>canarytest.Exec</code>, which handles it for you.</p>
-</div>
-<h2 id="further-reading">Further reading</h2>
-<ul>
-<li>WAL-reset model and seeds: <a href="../../walreset/README.html">walreset README</a></li>
-<li>Linearizability over <code>walstore</code>: <a href="../../cachedstore/README.html">cachedstore README</a></li>
-<li>Bounded FIFO oracle tests: <a href="../../workqueue/README.html">workqueue README</a></li>
-<li>Previous: <a href="03-negative-controls.html">03. Proving Your Oracle Actually Bites</a></li>
-</ul>
+<p>The reader starts after both writers finish. Both writes must be visible,
+yet A replaced B&rsquo;s snapshot. Publishing while holding the write lock
+keeps publication in write order.</p>
+<div class="md-code" data-language="Shell">
+<span class="md-code-lang" aria-hidden="true">Shell</span>
+<pre class="chroma"><code><span class="line"><span class="cl">go <span class="nb">test</span> -count<span class="o">=</span><span class="m">1</span> -v ./cachedstore -run <span class="s1">&#39;^TestCachedStoreStalePublish$&#39;</span>
+</span></span><span class="line"><span class="cl">go <span class="nb">test</span> -count<span class="o">=</span><span class="m">1</span> -v ./workqueue -run <span class="s1">&#39;^TestWorkqueueSeeds$&#39;</span>
+</span></span></code></pre></div>
+<p>The <a href="../../cachedstore/README.html">cache</a> checks the final snapshot too.
+The <a href="../../workqueue/README.html">queue</a> checks whether two dequeues can
+both claim one item.</p>
+<h2 id="choose-what-to-control">Choose what to control</h2>
+<table>
+<thead>
+<tr>
+<th>Question</th>
+<th>Tool</th>
+<th>Boundary</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>When can time advance?</td>
+<td><code>Machine.Bubble</code> runs the case in <code>testing/synctest</code>.</td>
+<td>A virtual clock leaves runnable goroutine order open.</td>
+</tr>
+<tr>
+<td>Who runs next?</td>
+<td><code>sched.New</code> starts workers via <code>Scheduler.Go</code>. <code>Step</code> releases a parked worker.</td>
+<td>Workers must yield or finish. No arbitrary preemption.</td>
+</tr>
+<tr>
+<td>Could the replies be legal?</td>
+<td><code>History.Start</code> and <code>Op.Done</code> record intervals. <code>linear.Assert</code> tries a sequential model.</td>
+<td>The step function defines legality.</td>
+</tr>
+</tbody>
+</table>
+<p>Overlapping calls can take effect in either order. A completed call must
+precede one that starts later. This is the real-time constraint in
+linearizability. For a pending call, <code>Op.Expect</code> describes the result
+if it took effect while still allowing it to have had no effect.</p>
+<h2 id="when-to-enumerate-schedules">When to enumerate schedules</h2>
+<p>For a fixed, finite workload, call <code>sched.Explore</code> outside a bubble.
+It creates fresh state in a bubble per schedule. Start with a nil
+dependency function to enumerate all schedules at the chosen yields.
+Let <code>Explore</code> drive the workers.</p>
+<p>For larger workloads, label segments with <code>YieldAt</code>. Dynamic partial-order
+reduction (DPOR) skips equivalent orderings of independent operations.
+The dependency function must be symmetric and deterministic. Mark a pair
+dependent if swapping it could change a result, a failure or whether a
+worker can run. When uncertain, keep both orders.</p>
+<p>Also run ordinary concurrent tests under <code>-race</code>. Scheduler handoffs
+synchronize the instrumented code and can hide a data race.</p>
+<p><a href="03-negative-controls.html">Previous, test the test</a> · <a href="../../walreset/README.html">Try a log reset</a></p>
 
 
             
 
 <footer class="page-footer">
-    <div class="last-updated">Last updated: 2026-12-11</div>
+    <div class="last-updated">Last updated: 2026-12-13</div>
     
 </footer>
 
@@ -2462,13 +2458,13 @@
   
   <a href="03-negative-controls.html" class="nav-prev" rel="prev">
     <span class="nav-label">Previous</span>
-    <span class="nav-title">03. Negative-Control Canaries</span>
+    <span class="nav-title">3. Test the test</span>
   </a>
   
   
-  <a href="../../framedstream/README.html" class="nav-next" rel="next">
+  <a href="../api-reference.html" class="nav-next" rel="next">
     <span class="nav-label">Next</span>
-    <span class="nav-title">framedstream — Partial I/O</span>
+    <span class="nav-title">API reference</span>
   </a>
   
 </nav>

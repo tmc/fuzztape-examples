@@ -1,115 +1,72 @@
 ---
-title: "Stateful fuzzing in plain go test"
-description: "Drive your Go system with random operation sequences, shrink failures to minimal reproducers, and share one corpus between go test and go test -fuzz."
+title: Stateful testing in Go
+description: Find the sequence of calls that breaks your code and keep it as a Go regression test.
 ---
 
-Drive your Go system with random operation sequences, shrink failures to minimal reproducers, and share one corpus between `go test` and `go test -fuzz`.
+![Fuzztape](docs/assets/brand/signature-cobalt.svg)
 
-0 deps · Go 1.26+ · v0.4.0 · [GitHub](https://github.com/tmc/fuzztape) · [pkg.go.dev](https://pkg.go.dev/github.com/tmc/fuzztape) · [Agent Guide](docs/cheat-sheet.md)
+Fuzztape is a Go library for testing what happens **between calls**.
+You write the operations and a rule they must preserve. Fuzztape tries
+different sequences and reduces a failure to a short example.
 
-Suppose a TTL cache schedules each key's expiration on a future tick, and forgets to cancel the old timer when a key is overwritten:
+**[Write your first test](docs/quickstart.md)** · [How it works](docs/how-it-works.md) · [Compare tools](docs/compare.md)
 
-```go
-// state holds the cache under test alongside a tiny reference model.
-type state struct {
-	now      int              // logical clock, advanced by tick
-	live     map[string]int   // cache under test: key -> expiry tick
-	want     map[string]int   // reference model: key -> latest expiry tick
-	expireAt map[int][]string // timing wheel: tick -> keys scheduled to expire
-}
+## Why did the cache delete a fresh entry?
 
-// A Machine turns a flat []byte input ("choice tape") into a sequence of
-// typed operations, shrinking any failing sequence automatically.
-var cacheMachine = fuzztape.Machine[*state]{
-	Name: "FuzzCache", // shares testdata/fuzz/FuzzCache/ between Test and Fuzz
-
-	// Init creates a fresh system and reference model for each fuzz case.
-	Init: func(*fuzztape.T) *state {
-		return &state{
-			live:     map[string]int{},
-			want:     map[string]int{},
-			expireAt: map[int][]string{},
-		}
-	},
-
-	// Ops are selected and parameterized from t.Tape until the tape runs out.
-	Ops: []fuzztape.Op[*state]{
-		{Name: "put", Apply: func(t *fuzztape.T, s *state) {
-			// Draw a small key space and short TTL so collisions happen quickly.
-			key := fuzztape.Pick(t.Tape, []string{"a", "b"})
-			ttl := fuzztape.IntRange(1, 4)(t.Tape)
-			exp := s.now + ttl
-
-			s.live[key] = exp // update cache under test
-			s.want[key] = exp // record expected expiry in reference model
-			// BUG: overwriting a key leaves its earlier timer entry queued.
-			s.expireAt[exp] = append(s.expireAt[exp], key)
-		}},
-		{Name: "tick", Apply: func(_ *fuzztape.T, s *state) {
-			// Advance the clock and evict every key scheduled for this tick.
-			s.now++
-			for _, key := range s.expireAt[s.now] {
-				delete(s.live, key)
-			}
-		}},
-	},
-
-	// Check runs after every op: any key whose latest expiry is in the future
-	// must still be present in the cache with that expiry.
-	Check: func(t *fuzztape.T, s *state) {
-		for key, exp := range s.want {
-			if exp > s.now && s.live[key] != exp {
-				t.Fatalf("key %q evicted early at t=%d", key, s.now)
-			}
-		}
-	},
-}
-
-// FuzzCache uses Go's coverage-guided fuzzer; TestCache replays saved seeds
-// from testdata/fuzz/FuzzCache/ and runs 500 fresh cases under plain `go test`.
-func FuzzCache(f *testing.F) { cacheMachine.Fuzz(f) }
-func TestCache(t *testing.T) { cacheMachine.Run(t, 500) }
-```
-
-`go test` collapses random bytes into a 3-op minimal reproducer and saves it to `testdata/fuzz/FuzzCache/`:
+A key expires at tick 1. Refresh it until tick 2. At tick 1, the old
+timer fires and deletes the replacement. Here's the entire failure
+after Fuzztape shrinks a 94-byte input.
 
 ```text
-fuzztape: shrunk failing input to 7 bytes: 00000000000101
-fuzztape: saved failing input to testdata/fuzz/FuzzCache/fuzztape-d4ce9aa2142381c
-fuzztape: draws (3 ops, 7 choices, 7 bytes):
-    op 0 put   ("a", ttl=1)
-    op 1 put   ("a", ttl=2)
-    op 2 tick  (t=1)
-    failure: check: key "a" evicted early at t=1
+94 → 26 bytes: put("a", "", 1), put("a", "", 2), advance(1)
 ```
 
-Overwriting `"a"` at `t=0` with `ttl=2` left the `ttl=1` timer queued, so `tick` at `t=1` evicted the refreshed key.
-
-**[Follow the 5-minute Quickstart →](docs/quickstart.md)**
-
-## Try it and climb the 3-rung progression
+Try it from the [configured examples checkout](docs/quickstart.md#use-the-examples-checkout).
 
 ```sh
-go get github.com/tmc/fuzztape@v0.4.0
-go test -race ./...
+go test -count=1 -v ./ttlcache -run '^(TestShrinkRefresh|TestCache|FuzzCache)$' -fuzztape.seed=1
 ```
 
-<CardGroup cols={3}>
-<Card title="1. framedstream" href="framedstream/README.md">
-Typed `Gen` draws and partial I/O fault injection verifying exact byte conservation on retry.
-</Card>
-<Card title="2. transferledger" href="transferledger/README.md">
-Differential models with `model.Pair`, preconditions (`When` vs. `OpOver` vs. `T.Rejectf`), and conservation invariants.
-</Card>
-<Card title="3. walstore" href="walstore/README.md">
-Crash-recovery WAL with a prefix oracle, TLA+ spec checking, allocation budgets, `repro` regression generation, and the `introduce -> reproduce -> fix` git history.
-</Card>
-</CardGroup>
+Look for these lines among the results.
 
-## Where to go next
+```text
+=== RUN   TestCache/seed/refresh
+--- PASS: TestShrinkRefresh
+=== RUN   FuzzCache/refresh
+```
 
-- **[Quickstart](docs/quickstart.md)** — Run, fix, and upgrade the TTL cache hero to `model.Pair` + `OpOver`.
-- **[Field Guide](docs/field-guide/01-four-op-bug.md)** — Sequence bugs, non-tautological models, negative-control canaries, concurrency (`sched`/`linear`), and C/Swift harnesses.
-- **[API Reference](docs/api-reference.md)** — Package-by-package catalog of `fuzztape v0.4.0`.
-- **[API Cheat Sheet & Agent Guide](docs/cheat-sheet.md)** — Exact `v0.4.0` signatures, copyable `model.Pair` + `OpOver` skeleton, and Wrong-vs-Right traps.
-- **[Compare & FAQ](docs/compare.md)** — Zero lock-in (`repro.WriteFile`) and architectural comparison with `go test -fuzz`, `rapid`, and `hegel-go`.
+The shrink test passes when the three calls break the faulty cache and
+the repaired cache keeps the key. Both `refresh` lines refer to the
+original file in `testdata/fuzz/FuzzCache/`. To run just the shorter
+case against the repair, [replay the printed token](docs/replay.md).
+
+## One test, two ways to search
+
+The [quickstart](docs/quickstart.md) builds a smaller version from scratch.
+These two functions share its operations, checks and saved inputs.
+
+```go
+func TestCache(t *testing.T) { cacheMachine.Run(t, 500) }
+func FuzzCache(f *testing.F) { cacheMachine.Fuzz(f) }
+```
+
+Run `go test` for saved inputs and 500 generated cases. Run
+`go test -fuzz '^FuzzCache$'` to let Go use coverage to guide the search.
+Keep a failing input with the fix so the next ordinary test run checks it.
+
+## Examples by problem
+
+| What can go wrong? | What to look for |
+| --- | --- |
+| [A timer deletes a fresh entry](ttlcache/README.md) | Three calls explain a stale deadline. |
+| [Half an empty message goes missing](framedstream/README.md) | A write returns both progress and an error. |
+| [A write disappears on reopen](walstore/README.md) | A torn record hides a write made after the crash. |
+| [Two callers take the same item](workqueue/README.md) | A saved schedule exposes a mistake even with a mutex. |
+| [A C parser accepts a bad checksum](docs/native-coverage.md) | A Go reference checks the answer while C coverage guides the search. |
+
+[More examples](docs/more-examples.md) · [Field guide](docs/field-guide/01-four-op-bug.md) · [API reference](docs/api-reference.md)
+
+## Contributing
+
+See the [writing guide](docs/style.md) and
+[Fuzztape source](https://github.com/tmc/fuzztape).

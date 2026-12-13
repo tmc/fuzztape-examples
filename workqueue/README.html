@@ -5,15 +5,15 @@
     <!-- Font Awesome Free 7.2.0 by Fonticons, Inc. (https://fontawesome.com), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/) -->
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>workqueue — FIFO Queue</title>
+    <title>Dequeue one item twice</title>
     
+<link rel="icon" href="../favicon.svg">
+<meta name="description" content="Replay two overlapping calls and use their return values to catch a bug that leaves the queue empty.">
 
-<meta name="description" content="Three-item concurrent FIFO queue checked for linearizability with fuzztape/sched and fuzztape/linear.">
-
-<meta property="og:title" content="workqueue — FIFO Queue">
-<meta property="og:description" content="Three-item concurrent FIFO queue checked for linearizability with fuzztape/sched and fuzztape/linear.">
+<meta property="og:title" content="Dequeue one item twice">
+<meta property="og:description" content="Replay two overlapping calls and use their return values to catch a bug that leaves the queue empty.">
 <meta property="og:type" content="article">
-<meta property="og:site_name" content="fuzztape-examples">
+<meta property="og:site_name" content="Fuzztape">
 
 
 <meta name="twitter:card" content="summary">
@@ -984,7 +984,126 @@
         color: var(--accent, #0969da);
     }
 
-    
+    /* Fuzztape Punch + Print brand layer for md2html.
+ * Palette: warm paper #FAFAF7, cobalt #1845EB, carbon #13161B,
+ * sparse vermilion #C03818; dark mode uses periwinkle #8AA7FF and chalk #FAFAF7. */
+
+:root {
+  --ft-paper: #FAFAF7;
+  --ft-carbon: #13161B;
+  --ft-cobalt: #1845EB;
+  --ft-periwinkle: #8AA7FF;
+  --ft-vermilion: #C03818;
+  --bg: var(--ft-paper);
+  --text-1: var(--ft-carbon);
+  --accent: var(--ft-cobalt);
+  --accent-hover: #1238C4;
+  --accent-soft: rgba(24, 69, 235, 0.09);
+  --accent-line: rgba(24, 69, 235, 0.35);
+  --ft-signature: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzNjYiIGhlaWdodD0iNjQiIHZpZXdCb3g9IjAgMCAzNjYgNjQiIGZpbGw9IiMxODQ1RUIiIGFyaWEtaGlkZGVuPSJ0cnVlIj48cGF0aCBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik00IDYwTDEyIDM0SDRMOCAyMkgxNkwxNyAxOFEyMSA0IDM2IDRINjRMNTkgMThIMzhRMzQgMTggMzMgMjJINTNMNDkgMzRIMjlMMjEgNjBaTTMyIDExYTMuNSAzLjUgMCAxIDAgNyAwYTMuNSAzLjUgMCAxIDAtNyAwTTQ0IDExYTMuNSAzLjUgMCAxIDAgNyAwYTMuNSAzLjUgMCAxIDAtNyAwIi8+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNzggNCkgc2NhbGUoMSAuOTQpIj48cGF0aCB0cmFuc2Zvcm09InRyYW5zbGF0ZSgwIDApIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik01IDUwVjIzSDBWMTRINVYxM1E1IDAgMjAgMEgyOFY5SDIyUTE2IDkgMTYgMTRIMjdWMjNIMTZWNTBaIi8+PHBhdGggdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMzAgMCkiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTAgMTRIMTFWMzVRMTEgNDIgMTcgNDJRMjQgNDIgMjQgMzNWMTRIMzVWNTBIMjRWNDZRMjAgNTEgMTMgNTFRMCA1MSAwIDM3WiIvPjxwYXRoIHRyYW5zZm9ybT0idHJhbnNsYXRlKDY5IDApIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik0wIDE0SDMzVjIyTDE1IDQxSDMzVjUwSDBWNDJMMTggMjNIMFoiLz48cGF0aCB0cmFuc2Zvcm09InRyYW5zbGF0ZSgxMDUgMCkiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTAgMTRIMzNWMjJMMTUgNDFIMzNWNTBIMFY0MkwxOCAyM0gwWiIvPjxwYXRoIHRyYW5zZm9ybT0idHJhbnNsYXRlKDE0MCAwKSIgZmlsbC1ydWxlPSJldmVub2RkIiBkPSJNNiA0SDE3VjE0SDI2VjIzSDE3VjM2UTE3IDQxIDIyIDQxSDI2VjUwSDE5UTYgNTAgNiAzOFYyM0gwVjE0SDZaIi8+PHBhdGggdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTY4IDApIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik0yIDI2UTMgMTMgMjAgMTNRMzYgMTMgMzYgMjhWNTBIMjVWNDZRMjEgNTEgMTMgNTFRMCA1MSAwIDQwUTAgMzAgMTMgMjlMMjUgMjhRMjUgMjEgMTkgMjFRMTMgMjEgMTMgMjZaTTI1IDM1TDE3IDM2UTExIDM2IDExIDQwUTExIDQzIDE2IDQzUTI1IDQzIDI1IDM1WiIvPjxwYXRoIHRyYW5zZm9ybT0idHJhbnNsYXRlKDIwOSAwKSIgZmlsbC1ydWxlPSJldmVub2RkIiBkPSJNMCAxNEgxMVYxOFExNSAxMyAyMiAxM0M0NCAxMyA0NCA1MSAyMyA1MVExNSA1MSAxMSA0NlY2M0gwWk0xOSAyMkM4IDIyIDggNDIgMTkgNDJDMzAgNDIgMzAgMjIgMTkgMjJaIi8+PHBhdGggdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMjUwIDApIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik0zNyAzNUgxMVExMiA0MyAyMCA0M1EyNCA0MyAyNiAzOUgzN1EzNCA1MSAxOSA1MUMtNiA1MSAtNyAxMyAxOSAxM1EzOCAxMyAzNyAzNVpNMTEgMjhIMjZDMjUgMTkgMTMgMTkgMTEgMjhaIi8+PC9nPjwvc3ZnPgo=");
+}
+
+.top-nav-title,
+.sidebar-header h1 {
+  display: block !important;
+  width: 160px !important;
+  height: 28px !important;
+  overflow: hidden;
+  color: transparent !important;
+  font-size: 0 !important;
+  background: var(--ft-signature) left center / contain no-repeat !important;
+}
+
+.sidebar-header h1 {
+  width: 174px !important;
+  height: 31px !important;
+  margin: 0 !important;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) body {
+    background-color: var(--ft-paper);
+    color: var(--ft-carbon);
+  }
+  .ft-brand-dark { display: none; }
+  .ft-brand-light { display: inline-block; }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --accent: var(--ft-periwinkle);
+    --accent-hover: #A9BCFF;
+    --accent-soft: rgba(138, 167, 255, 0.14);
+    --accent-line: rgba(138, 167, 255, 0.45);
+  }
+  .ft-brand-light { display: none; }
+  .ft-brand-dark { display: inline-block; }
+  :root:not([data-theme="light"]) .top-nav-title,
+  :root:not([data-theme="light"]) .sidebar-header h1 {
+    filter: brightness(1.85) saturate(0.75);
+  }
+}
+
+/* Explicit theme toggle support when md2html sets data-theme */
+html[data-theme="light"] body {
+  background-color: var(--ft-paper);
+  color: var(--ft-carbon);
+}
+html[data-theme="light"] .ft-brand-dark { display: none; }
+html[data-theme="light"] .ft-brand-light { display: inline-block; }
+
+html[data-theme="dark"] .ft-brand-light { display: none; }
+html[data-theme="dark"] .ft-brand-dark { display: inline-block; }
+html[data-theme="dark"] {
+  --accent: var(--ft-periwinkle);
+  --accent-hover: #A9BCFF;
+  --accent-soft: rgba(138, 167, 255, 0.14);
+  --accent-line: rgba(138, 167, 255, 0.45);
+}
+html[data-theme="dark"] .top-nav-title,
+html[data-theme="dark"] .sidebar-header h1 {
+  filter: brightness(1.85) saturate(0.75);
+}
+
+blockquote, .callout-warning, [data-callout="warning"] {
+  border-left-color: var(--ft-vermilion);
+}
+
+img[src*="signature-"] {
+  max-width: min(366px, 82vw);
+  height: auto;
+}
+
+img[src*="linux-beak.svg"] {
+  height: 1.15em;
+  width: auto;
+  vertical-align: -0.15em;
+  margin-right: 0.35em;
+}
+
+.ft-print-hero {
+  margin: 1rem 0 1.25rem;
+}
+.ft-print-hero img {
+  display: block;
+  width: 100%;
+  max-width: 720px;
+  height: auto;
+  border-radius: 10px;
+  border: 1px solid rgba(19, 22, 27, 0.12);
+}
+@media (prefers-color-scheme: dark) {
+  .ft-print-hero img {
+    border-color: rgba(250, 250, 247, 0.16);
+  }
+}
+html[data-theme="dark"] .ft-print-hero img {
+  border-color: rgba(250, 250, 247, 0.16);
+}
+
+/* Retain the README logo on GitHub. The docs header already displays it. */
+.main-content > h1 + p + p:has(> img[src$="/brand/signature-cobalt.svg"]:only-child) { display: none; }
+
     @media (prefers-color-scheme: dark) {
 /* Error */ :root:not([data-theme="light"]) .chroma .err { color: #f85149 }
 /* LineLink */ :root:not([data-theme="light"]) .chroma .lnlinks { outline: none; text-decoration: none; color: inherit }
@@ -1296,24 +1415,24 @@
 <style>
      
     :root {
-        --accent: #007D9C;
-        --accent-hover: #007D9C;
-        --accent-soft: color-mix(in srgb, #007D9C 10%, transparent);
-        --accent-line: color-mix(in srgb, #007D9C 40%, transparent);
+        --accent: #1845EB;
+        --accent-hover: #1845EB;
+        --accent-soft: color-mix(in srgb, #1845EB 10%, transparent);
+        --accent-line: color-mix(in srgb, #1845EB 40%, transparent);
     }
     @media (prefers-color-scheme: dark) {
         :root:not([data-theme="light"]) {
-            --accent: #007D9C;
-            --accent-hover: #007D9C;
-            --accent-soft: color-mix(in srgb, #007D9C 14%, transparent);
-            --accent-line: color-mix(in srgb, #007D9C 45%, transparent);
+            --accent: #8AA7FF;
+            --accent-hover: #8AA7FF;
+            --accent-soft: color-mix(in srgb, #8AA7FF 14%, transparent);
+            --accent-line: color-mix(in srgb, #8AA7FF 45%, transparent);
         }
     }
     :root[data-theme="dark"] {
-        --accent: #007D9C;
-        --accent-hover: #007D9C;
-        --accent-soft: color-mix(in srgb, #007D9C 14%, transparent);
-        --accent-line: color-mix(in srgb, #007D9C 45%, transparent);
+        --accent: #8AA7FF;
+        --accent-hover: #8AA7FF;
+        --accent-soft: color-mix(in srgb, #8AA7FF 14%, transparent);
+        --accent-line: color-mix(in srgb, #8AA7FF 45%, transparent);
     }
 </style>
 
@@ -1968,7 +2087,7 @@
             <span class="nav-toggle-bars" aria-hidden="true"></span>
         </button>
         
-        <a class="top-nav-title" href="../">fuzztape-examples</a>
+        <a class="top-nav-title" href="../">Fuzztape</a>
     </div>
     <div class="top-nav-center">
         
@@ -2001,7 +2120,7 @@
     <div class="docs-layout">
         <aside class="sidebar" id="site-sidebar">
             <div class="sidebar-header">
-                <h1>fuzztape-examples</h1>
+                <h1>Fuzztape</h1>
             </div>
             
 
@@ -2010,7 +2129,7 @@
 <ul class="nav-list">
 
   
-    <li class="nav-group">Start Here</li>
+    <li class="nav-group">Overview</li>
     
       
 <ul class="nav-list">
@@ -2019,7 +2138,7 @@
     <li class="nav-item level-1">
       <a href="../index.html">
         
-        Stateful fuzzing in plain go test
+        Stateful testing in Go
       </a>
       
     </li>
@@ -2027,9 +2146,9 @@
 
   
     <li class="nav-item level-1">
-      <a href="../docs/quickstart.html">
+      <a href="../docs/how-it-works.html">
         
-        Quickstart
+        How Fuzztape works
       </a>
       
     </li>
@@ -2039,27 +2158,7 @@
     <li class="nav-item level-1">
       <a href="../docs/compare.html">
         
-        Compare &amp; FAQ
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../docs/api-reference.html">
-        
-        API &amp; Capability Tour
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../docs/cheat-sheet.html">
-        
-        Cheat Sheet &amp; Agent Guide
+        Choose a testing tool
       </a>
       
     </li>
@@ -2071,16 +2170,16 @@
   
 
   
-    <li class="nav-group">Field Guide</li>
+    <li class="nav-group">Get started</li>
     
       
 <ul class="nav-list">
 
   
     <li class="nav-item level-1">
-      <a href="../docs/field-guide/01-four-op-bug.html">
+      <a href="../docs/quickstart.html">
         
-        01. Four-Op Sequence Bugs
+        Write your first test
       </a>
       
     </li>
@@ -2088,29 +2187,9 @@
 
   
     <li class="nav-item level-1">
-      <a href="../docs/field-guide/02-tautological-models.html">
+      <a href="../docs/replay.html">
         
-        02. Non-Tautological Oracles
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../docs/field-guide/03-negative-controls.html">
-        
-        03. Negative-Control Canaries
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../docs/field-guide/04-synctest-dpor.html">
-        
-        04. Deterministic Concurrency
+        Replay a failure in CI
       </a>
       
     </li>
@@ -2122,26 +2201,26 @@
   
 
   
-    <li class="nav-group">Go Examples</li>
+    <li class="nav-group">Featured examples</li>
     
       
 <ul class="nav-list">
+
+  
+    <li class="nav-item level-1">
+      <a href="../ttlcache/README.html">
+        
+        Shrink a stale timer bug
+      </a>
+      
+    </li>
+  
 
   
     <li class="nav-item level-1">
       <a href="../framedstream/README.html">
         
-        framedstream — Partial I/O
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../transferledger/README.html">
-        
-        transferledger — Conservation
+        Lose half an empty message
       </a>
       
     </li>
@@ -2151,58 +2230,17 @@
     <li class="nav-item level-1">
       <a href="../walstore/README.html">
         
-        walstore — Crash-Safe WAL
+        Lose a write on reopen
       </a>
       
     </li>
   
-
-  
-    <li class="nav-item level-1">
-      <a href="../leasepool/README.html">
-        
-        leasepool — Resource Leaks
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../ttlcache/README.html">
-        
-        ttlcache — Stale Expiry
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../boundedrecord/README.html">
-        
-        boundedrecord — Alloc Bounds
-      </a>
-      
-    </li>
-  
-
-</ul>
-
-    
-  
-
-  
-    <li class="nav-group">Concurrency</li>
-    
-      
-<ul class="nav-list">
 
   
     <li class="nav-item level-1">
       <a href="README.html" class="active" aria-current="page">
         
-        workqueue — FIFO Queue
+        Dequeue one item twice
       </a>
       
     </li>
@@ -2210,19 +2248,9 @@
 
   
     <li class="nav-item level-1">
-      <a href="../walreset/README.html">
+      <a href="../docs/native-coverage.html">
         
-        walreset — WAL-Reset Race
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../cachedstore/README.html">
-        
-        cachedstore — Snapshot Cache
+        See inside a C parser
       </a>
       
     </li>
@@ -2234,16 +2262,16 @@
   
 
   
-    <li class="nav-group">C &amp; Native Fuzzing</li>
+    <li class="nav-group">Field guide</li>
     
       
 <ul class="nav-list">
 
   
     <li class="nav-item level-1">
-      <a href="../docs/fuzzing-c-libraries.html">
+      <a href="../docs/field-guide/01-four-op-bug.html">
         
-        Fuzzing C Libraries
+        1. Lose a write in four calls
       </a>
       
     </li>
@@ -2251,9 +2279,9 @@
 
   
     <li class="nav-item level-1">
-      <a href="../c-libfuzzer/README.html">
+      <a href="../docs/field-guide/02-tautological-models.html">
         
-        c-libfuzzer — C &#43; ASan
+        2. Decide what may survive
       </a>
       
     </li>
@@ -2261,9 +2289,19 @@
 
   
     <li class="nav-item level-1">
-      <a href="../combined-libfuzzer/README.html">
+      <a href="../docs/field-guide/03-negative-controls.html">
         
-        combined-libfuzzer — Go &#43; C
+        3. Test the test
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="../docs/field-guide/04-synctest-dpor.html">
+        
+        4. Control the schedule
       </a>
       
     </li>
@@ -2275,16 +2313,16 @@
   
 
   
-    <li class="nav-group">Research Labs &amp; Evidence</li>
+    <li class="nav-group">Reference</li>
     
       
 <ul class="nav-list">
 
   
     <li class="nav-item level-1">
-      <a href="../ccoverexample/README.html">
+      <a href="../docs/api-reference.html">
         
-        ccoverexample (Prototype)
+        API reference
       </a>
       
     </li>
@@ -2292,9 +2330,9 @@
 
   
     <li class="nav-item level-1">
-      <a href="../swiftcoverexample/README.html">
+      <a href="../docs/cheat-sheet.html">
         
-        swiftcoverexample (Prototype)
+        Agent cheat sheet
       </a>
       
     </li>
@@ -2302,49 +2340,9 @@
 
   
     <li class="nav-item level-1">
-      <a href="../c-libfuzzer/EVIDENCE.html">
+      <a href="../docs/more-examples.html">
         
-        Evidence: c-libfuzzer
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../ccoverexample/EVIDENCE.html">
-        
-        Evidence: ccoverexample
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../swiftcoverexample/EVIDENCE.html">
-        
-        Evidence: swiftcoverexample
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../ccoverexample/design/EXTERNAL_C_COVERAGE.html">
-        
-        Design: External C Coverage
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../ccoverexample/design/DYLIB_DSYM_ATTRIBUTION.html">
-        
-        Design: dSYM Attribution
+        More examples
       </a>
       
     </li>
@@ -2367,342 +2365,107 @@
 <nav class="breadcrumb" aria-label="Breadcrumb">
   <ol>
     
-    <li><a href="">Concurrency</a></li>
+    <li><a href="">Featured examples</a></li>
     
     
-    <li aria-current="page">workqueue — FIFO Queue</li>
+    <li aria-current="page">Dequeue one item twice</li>
     
   </ol>
 </nav>
 
 
             
-<h1 id="workqueue-—-fifo-queue">workqueue — FIFO Queue</h1>
-<p>Three-item concurrent FIFO queue checked for linearizability with fuzztape/sched and fuzztape/linear.</p>
-<p><code>workqueue</code> checks a three-item concurrent FIFO for linearizability with
-fuzztape&rsquo;s <code>sched</code> and <code>linear</code> packages (originally written on fuzztape
-v0.3.0, upgraded to v0.4.0). It is the minimal concurrency stepping stone
-in this repository: read <code>workqueue</code> first, then <a href="../walreset/README.html"><code>walreset</code></a>
-(SQLite WAL-reset race under <code>testing/synctest</code>), then
-<a href="../cachedstore/README.html"><code>cachedstore</code></a> (WAL-backed concurrent snapshot cache).</p>
-<h2 id="contract">Contract</h2>
-<p>The queue is a mutex-protected ring of three integers. <code>enqueue(v)</code>
-appends <code>v</code> and returns true, or returns false when the queue is full.
-<code>dequeue()</code> removes and returns the oldest item, or returns <code>(0, false)</code>
-when the queue is empty. Zero and duplicate values are ordinary items.
-The types are private because the package exists to be tested.</p>
-<p>Under concurrency the contract is linearizability: every completed
-history must be explained by some sequential order of its calls that
-respects real time. A call that returned before another began must come
-first in that order.</p>
-<h2 id="model-and-oracle">Model and oracle</h2>
-<p><code>reference</code> holds the items in logical FIFO order in a three-element
-array plus a length. It shifts on dequeue and never looks at the ring&rsquo;s
-head index, so it shares no bookkeeping with the implementation. <code>step</code>
-is the sequential specification: it checks both the value and the
-success flag of each result. <code>linear.Assert</code> searches for a legal order
-once the sequence has settled.</p>
-<p>After every op, <code>Check</code> also asserts the ring&rsquo;s structural invariants:
-<code>0 &lt;= n &lt;= capacity</code>, <code>0 &lt;= head &lt; capacity</code>, and every unused slot is 0.</p>
-<h2 id="ops">Ops</h2>
-<table>
-<thead>
-<tr>
-<th>op</th>
-<th>weight</th>
-<th>effect</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>enqueue(v)</code></td>
-<td>1</td>
-<td>start an enqueue of <code>v</code> in <code>0..7</code> on a scheduled goroutine</td>
-</tr>
-<tr>
-<td><code>dequeue</code></td>
-<td>1</td>
-<td>start a dequeue on a scheduled goroutine</td>
-</tr>
-<tr>
-<td><code>step</code></td>
-<td>4</td>
-<td>release one parked goroutine, chosen by the tape</td>
-</tr>
-<tr>
-<td><code>settle</code></td>
-<td>1</td>
-<td>release goroutines until none is parked</td>
-</tr>
-</tbody>
-</table>
-<p><code>enqueue</code> is a <code>fuzztape.NewRecordedOp</code>, so a failing sequence shows the
-value it drew. A goroutine started with <code>sched.Go</code> begins parked. When
-the scheduler first releases it, it records the call&rsquo;s start in the
-history and runs the queue method. Every call yields before taking
-<code>mu</code> and again after releasing it, before returning; the split mutant
-also yields between its two critical sections. So a call can overlap
-others both before and after it takes effect.</p>
-<p>When the sequence ends, <code>sched.New</code>&rsquo;s cleanup releases the remaining
-goroutines in spawn order (<code>Step</code> indexes parked goroutines by spawn
-order as of v0.3.0). The cleanup then requires every started call to
-have completed before it checks the history. At most 12 calls start per
-sequence, and at most 64 ops are decoded.</p>
-<h2 id="planted-bugs">Planted bugs</h2>
-<p>Both mutants hold <code>mu</code> for every access, so neither is a data race:</p>
-<ol>
-<li><strong><code>mutantLIFO</code></strong> removes the newest item instead of the oldest. It
-breaks the contract even single-threaded.</li>
-<li><strong><code>mutantSplitDequeue</code></strong> reads the head under <code>mu</code>, unlocks, yields,
-and removes the head in a second critical section. Single-threaded it
-behaves exactly like the fixed queue: <code>TestQueueSplitDequeueSequential</code>
-runs every sequential case against it. Under interleaving, two
-dequeues can read the same head.</li>
-</ol>
-<h2 id="retained-seeds">Retained seeds</h2>
-<p>Both seeds are exact schedules: built by hand, byte by byte. Because
-<code>Step</code> indexes parked goroutines in spawn order, they mean the same thing
-on every run. <code>TestWorkqueueSeeds</code> pins each one&rsquo;s op sequence,
-schedule, and history against the fixed queue. It also checks the
-history that makes the seed&rsquo;s mutant fail.</p>
-<p>The tables below use v0.3.0&rsquo;s <code>Tape.IntN(n)</code> decoding. Byte 0 means 0,
-byte 1 means 1, byte 2 means n-1, and byte 3 means the largest power of
-two below n. Any other byte reads 8 more bytes. The op choice is drawn
-over the weights in op order. With a goroutine parked the total is 7:
-0 is enqueue, 1 is dequeue, 2 through 5 are step, and 6 is settle. With
-none parked, only enqueue (0) and dequeue (1) are enabled.</p>
-<h3 id="fifo-order-29-bytes-10-ops"><code>fifo-order</code> (29 bytes, 10 ops)</h3>
-<table>
-<thead>
-<tr>
-<th>bytes</th>
-<th>decision</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>00 01</code></td>
-<td>enqueue(1)</td>
-</tr>
-<tr>
-<td><code>02 00 00 00</code></td>
-<td>settle: run enqueue(1) to completion</td>
-</tr>
-<tr>
-<td><code>00 04 02 00 00 00 00 00 00 00</code></td>
-<td>enqueue(2); value 2 needs the 9-byte form</td>
-</tr>
-<tr>
-<td><code>03 00</code></td>
-<td>step: enqueue(2) starts, yields before <code>mu</code></td>
-</tr>
-<tr>
-<td><code>01</code></td>
-<td>dequeue</td>
-</tr>
-<tr>
-<td><code>03 01</code></td>
-<td>step: dequeue starts, yields before <code>mu</code></td>
-</tr>
-<tr>
-<td><code>03 00</code></td>
-<td>step: enqueue(2) appends 2, yields after <code>mu</code></td>
-</tr>
-<tr>
-<td><code>03 01</code></td>
-<td>step: dequeue removes an item, yields after <code>mu</code></td>
-</tr>
-<tr>
-<td><code>03 00</code></td>
-<td>step: enqueue(2) returns</td>
-</tr>
-<tr>
-<td><code>03 00</code></td>
-<td>step: dequeue returns</td>
-</tr>
-</tbody>
-</table>
-<p>Fixed queue:</p>
-<div class="md-code">
-<pre class="chroma"><code><span class="line"><span class="cl">[0, 1) enqueue({Kind:0 Value:1}) = {Value:0 OK:true}
-</span></span><span class="line"><span class="cl">[2, 4) enqueue({Kind:0 Value:2}) = {Value:0 OK:true}
-</span></span><span class="line"><span class="cl">[3, 5) dequeue({Kind:1 Value:0}) = {Value:1 OK:true}
-</span></span></code></pre></div>
-<p>Here enqueue(2) and the dequeue overlap, so either may come first in a
-legal order. But enqueue(1) returned before either began, so 1 is at the
-head in every legal order, and the dequeue must return 1. <code>mutantLIFO</code>
-returns 2 for the same schedule, and <code>linear</code> rejects that history.</p>
-<h3 id="duplicate-dequeue-12-bytes-6-ops"><code>duplicate-dequeue</code> (12 bytes, 6 ops)</h3>
-<table>
-<thead>
-<tr>
-<th>bytes</th>
-<th>decision</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>00 01</code></td>
-<td>enqueue(1)</td>
-</tr>
-<tr>
-<td><code>02 00 00 00</code></td>
-<td>settle: run enqueue(1) to completion</td>
-</tr>
-<tr>
-<td><code>01</code></td>
-<td>dequeue A (none parked: 1 is dequeue)</td>
-</tr>
-<tr>
-<td><code>01</code></td>
-<td>dequeue B</td>
-</tr>
-<tr>
-<td><code>03 01</code></td>
-<td>step: B starts, yields before <code>mu</code></td>
-</tr>
-<tr>
-<td><code>03 01</code></td>
-<td>step: B takes the head (the mutant only reads it), yields</td>
-</tr>
-</tbody>
-</table>
-<p>The tape ends there. The cleanup releases A and then B in spawn order.
-The fixed queue gives B the 1 and A an empty result. Under
-<code>mutantSplitDequeue</code>, A runs while B is parked between reading the head
-and removing it:</p>
-<div class="md-code">
-<pre class="chroma"><code><span class="line"><span class="cl">[0, 1) enqueue({Kind:0 Value:1}) = {Value:0 OK:true}
-</span></span><span class="line"><span class="cl">[2, 5) dequeue({Kind:1 Value:0}) = {Value:1 OK:true}
-</span></span><span class="line"><span class="cl">[3, 4) dequeue({Kind:1 Value:0}) = {Value:1 OK:true}
-</span></span></code></pre></div>
-<p>Only one 1 was ever enqueued, and both dequeues returned it. No order
-explains two successful removals of one item.</p>
-<h2 id="canaries-organic-discovery-and-shrinking">Canaries: organic discovery and shrinking</h2>
-<p><code>TestWorkqueueCanary</code> runs each mutant under <code>Machine.Run</code> in a child
-process. The child uses <code>-fuzztape.seed=1</code> and runs in a <code>t.TempDir()</code>,
-so the shrunk input that Run saves lands there. The parent requires that
-this file is the only one the child wrote. It decodes the file with
-<code>Machine.Exec</code> inside a <code>synctest</code> bubble and checks the structured
-result: the exact op sequence (<code>Result.Records</code> with recorded
-arguments), a <code>Cleanup</code>-phase failure, <code>linear.Check</code> reporting false,
-and the exact history. No log text is matched.</p>
-<p><code>mutantLIFO</code> shrinks to 4 ops (38 bytes):</p>
-<div class="md-code">
-<pre class="chroma"><code><span class="line"><span class="cl">enqueue(1) enqueue(0) dequeue enqueue(0)
-</span></span><span class="line"><span class="cl">
-</span></span><span class="line"><span class="cl">[0, 1) enqueue({Kind:0 Value:1}) = {Value:0 OK:true}
-</span></span><span class="line"><span class="cl">[2, 3) enqueue({Kind:0 Value:0}) = {Value:0 OK:true}
-</span></span><span class="line"><span class="cl">[4, 5) dequeue({Kind:1 Value:0}) = {Value:0 OK:true}
-</span></span><span class="line"><span class="cl">[6, 7) enqueue({Kind:0 Value:0}) = {Value:0 OK:true}
-</span></span></code></pre></div>
-<p>The spawn-order drain ran the calls one after another. The queue held
-1 then 0, and the dequeue returned the newer 0. The trailing enqueue is
-left over: the shrinker did not remove it.</p>
-<p><code>mutantSplitDequeue</code> shrinks to 13 ops (236 bytes):</p>
-<div class="md-code">
-<pre class="chroma"><code><span class="line"><span class="cl">enqueue(0) step settle enqueue(2) step step enqueue(5) step step
-</span></span><span class="line"><span class="cl">dequeue step dequeue settle
-</span></span><span class="line"><span class="cl">
-</span></span><span class="line"><span class="cl">[0, 1) enqueue({Kind:0 Value:0}) = {Value:0 OK:true}
-</span></span><span class="line"><span class="cl">[2, 4) enqueue({Kind:0 Value:2}) = {Value:0 OK:true}
-</span></span><span class="line"><span class="cl">[3, 6) enqueue({Kind:0 Value:5}) = {Value:0 OK:true}
-</span></span><span class="line"><span class="cl">[5, 9) dequeue({Kind:1 Value:0}) = {Value:0 OK:true}
-</span></span><span class="line"><span class="cl">[7, 8) dequeue({Kind:1 Value:0}) = {Value:0 OK:true}
-</span></span></code></pre></div>
-<p>Only one 0 was enqueued, and it was at the head before either dequeue
-began. Both dequeues returned it. In any legal order the second dequeue
-must return 2 or 5.</p>
-<details class="md-accordion"><summary class="md-accordion-summary"><span class="md-accordion-title">Historical v0.3.0 notes</span></summary><div class="md-accordion-body"><p>Measured with <code>-fuzztape.seed=1</code>, the same seed the canary pins:</p>
-<table>
-<thead>
-<tr>
-<th>mutant</th>
-<th>v0.3.0 first failing case</th>
-<th>v0.2.0 shrunk</th>
-<th>v0.3.0 shrunk</th>
-<th>smallest known</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>mutantLIFO</code></td>
-<td>353 bytes, 19 ops</td>
-<td>not recorded</td>
-<td>38 bytes, 4 ops</td>
-<td>3 ops</td>
-</tr>
-<tr>
-<td><code>mutantSplitDequeue</code></td>
-<td>363 bytes, 18 ops</td>
-<td>208 bytes, 15 ops</td>
-<td>236 bytes, 13 ops</td>
-<td>6 ops (<code>duplicate-dequeue</code>)</td>
-</tr>
-</tbody>
-</table>
-<p>v0.3.0 decodes seed 1&rsquo;s random inputs differently, so its first failing
-case is not the one v0.2.0 shrank. Over seeds 1 to 10, v0.3.0 shrinks
-<code>mutantSplitDequeue</code> to between 4 and 13 ops (median 8.5).</p>
-<p>Two limits remain, and both are in fuzztape&rsquo;s shrinker rather than this
-harness:</p>
-<ul>
-<li><strong>Op count.</strong> Each <code>step</code> draws an index into the parked goroutines.
-Deleting an earlier spawn shifts every later index, so deleting one
-op usually changes the schedule and the failure goes away. fuzztape
-deletes one op at a time. A budget-free shrinker written to measure
-this removed only one op from the 13-op input that way. When it could
-also delete runs of up to four consecutive ops, it reached 6 ops and
-13 bytes, the size of <code>duplicate-dequeue</code>.</li>
-<li><strong>Bytes.</strong> A random byte of 4 or more makes <code>IntN</code> read 8 more bytes,
-so almost every decision in a random input takes 9 bytes. The
-shrinker never tries replacing those 9 bytes with the equivalent
-1-byte form. The budget-free shrinker, given that pass, took the
-236-byte input to 28 bytes.</li>
-</ul>
-<p>Three harness changes were measured over seeds 1 to 10 and rejected,
-because none improved the results:</p>
-<ul>
-<li>dropping the yields before <code>mu</code>;</li>
-<li>additionally recording a call&rsquo;s start when it is spawned, not when
-first released (no change for <code>mutantSplitDequeue</code>, somewhat worse for
-<code>mutantLIFO</code>);</li>
-<li>replacing <code>When</code> gates with <code>Reject</code>, so the op choice stops depending
-on scheduler state.</li>
-</ul>
-</div></details><h2 id="not-tested">Not tested</h2>
-<p>The controlled schedules exercise only the queue&rsquo;s explicit yield
-points. A clean <code>-race</code> run under <code>sched</code> proves nothing, because
-<code>sched</code> synchronizes every step. <code>TestQueueConcurrent</code> therefore runs
-unscheduled goroutines, and checks that every accepted item is consumed
-exactly once. Run it under <code>-race</code>. Nothing here covers other queue
-designs, larger capacities, blocking calls, cancellation, fairness, or
-throughput.</p>
-<h2 id="run">Run</h2>
-<p>From the module root (<code>fuzztape v0.4.0</code>):</p>
+<h1 id="dequeue-one-item-twice">Dequeue one item twice</h1>
+<p>Replay two overlapping calls and use their return values to catch a bug that leaves the queue empty.</p>
+<p>One worker puts <code>1</code> in a queue. Two workers each take out <code>1</code>. The queue
+ends up empty, exactly as expected. Every access held the mutex. How did
+both workers get the same item?</p>
+<h2 id="replay-the-two-calls">Replay the two calls</h2>
+<p>From the <a href="../docs/quickstart.html#use-the-examples-checkout">examples root</a>,
+run the saved schedule against both versions of the queue.</p>
 <div class="md-code" data-language="Shell">
 <span class="md-code-lang" aria-hidden="true">Shell</span>
-<pre class="chroma"><code><span class="line"><span class="cl">go <span class="nb">test</span> -race -count<span class="o">=</span><span class="m">1</span> ./workqueue
-</span></span><span class="line"><span class="cl">go <span class="nb">test</span> -count<span class="o">=</span><span class="m">5</span> ./workqueue -run <span class="s1">&#39;^TestWorkqueue(Seeds|Canary)$&#39;</span> -v
-</span></span><span class="line"><span class="cl">go <span class="nb">test</span> ./workqueue -run <span class="s1">&#39;^$&#39;</span> -fuzz <span class="s1">&#39;^FuzzWorkqueue$&#39;</span> -fuzztime<span class="o">=</span>5s -parallel<span class="o">=</span><span class="m">1</span>
+<pre class="chroma"><code><span class="line"><span class="cl">go <span class="nb">test</span> -count<span class="o">=</span><span class="m">1</span> -v ./workqueue -run <span class="s1">&#39;^TestWorkqueueSeeds$/^duplicate-dequeue$&#39;</span>
 </span></span></code></pre></div>
-<p>On <code>fuzztape v0.4.0</code>, <code>linear.Op.Done(out)</code> no longer takes <code>*History</code>,
-<code>TestWorkqueue</code> uses <code>stats.Report.Check</code>, and <code>canary_test.go</code> uses
-<code>internal/canarytest</code> (<code>Discover</code>, <code>HasShape</code>, and dual-<code>Exec</code> so every
-shrunk mutant failure is also proven to pass the fixed queue):</p>
+<p>Output excerpt</p>
 <div class="md-code">
-<pre class="chroma"><code><span class="line"><span class="cl">canary_test.go:174: shrunk to 38 bytes, 4 ops: [&#34;enqueue(1)&#34; &#34;enqueue(0)&#34; &#34;dequeue&#34; &#34;enqueue(0)&#34;]
-</span></span><span class="line"><span class="cl">canary_test.go:174: shrunk to 236 bytes, 13 ops: [&#34;enqueue(0)&#34; &#34;step&#34; &#34;settle&#34; &#34;enqueue(2)&#34; &#34;step&#34; &#34;step&#34; &#34;enqueue(5)&#34; &#34;step&#34; &#34;step&#34; &#34;dequeue&#34; &#34;step&#34; &#34;dequeue&#34; &#34;settle&#34;]
+<pre class="chroma"><code><span class="line"><span class="cl">--- PASS: TestWorkqueueSeeds (0.00s)
+</span></span><span class="line"><span class="cl">    --- PASS: TestWorkqueueSeeds/duplicate-dequeue (0.00s)
 </span></span></code></pre></div>
-<p><code>TestWorkqueue</code> replays the seeds, runs 300 random cases, and uses
-<code>stats.Report.Check</code> to fail if any op never ran. <code>TestWorkqueueCorpusAudit</code>
-runs <code>corpus.Audit</code> on <code>testdata/fuzz/FuzzWorkqueue</code>.</p>
+<p>The test passes when the fixed queue gives the item to one worker and
+the checker rejects the planted bug. The faulty method takes the lock
+twice, once to read the head and once to remove it. The gap between those
+steps is enough.</p>
+<table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Worker B</th>
+<th>Worker A</th>
+<th>Queue</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Reads <code>1</code>, unlocks and pauses</td>
+<td>Waiting to start</td>
+<td><code>[1]</code></td>
+</tr>
+<tr>
+<td>2</td>
+<td>Paused</td>
+<td>Reads and removes <code>1</code>, returns <code>(1, true)</code></td>
+<td>Empty</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Finds nothing to remove, returns the saved <code>(1, true)</code></td>
+<td>Done</td>
+<td>Empty</td>
+</tr>
+</tbody>
+</table>
+<p>The fix keeps the lock across the read and removal. Now B removes the
+item before pausing and A returns <code>(0, false)</code>.</p>
+<h2 id="put-the-schedule-on-the-tape">Put the schedule on the tape</h2>
+<p>The 12-byte seed in <code>testdata/fuzz/FuzzWorkqueue/duplicate-dequeue</code>
+makes six choices.</p>
+<div class="md-code">
+<pre class="chroma"><code><span class="line"><span class="cl">enqueue(1)  settle  dequeue  dequeue  step  step
+</span></span></code></pre></div>
+<p>The <code>settle</code> operation finishes the enqueue. Each <code>dequeue</code> parks a new
+goroutine, A first and then B. Both <code>step</code> operations select B. The first
+starts the call and the second runs it to the next yield. The tape ends
+there. Scheduler cleanup runs A to completion before resuming B.</p>
+<h2 id="check-the-replies">Check the replies</h2>
+<p>After all calls finish, <code>linear.Assert</code> tries to explain the history
+using a simple first-in, first-out queue. If one call finished before
+another began, it must come first. Overlapping calls can go in either
+order. A history that admits such an order is <strong>linearizable</strong>.</p>
+<p>Here the enqueue finished first. Try A before B, then B before A.
+Either way, the second worker must find an empty queue. Checking the
+return values catches the duplicate even though the queue length and
+ring buffer look right.</p>
+<h2 id="find-a-schedule-from-scratch">Find a schedule from scratch</h2>
+<div class="md-code" data-language="Shell">
+<span class="md-code-lang" aria-hidden="true">Shell</span>
+<pre class="chroma"><code><span class="line"><span class="cl">go <span class="nb">test</span> -count<span class="o">=</span><span class="m">1</span> -v ./workqueue -run <span class="s1">&#39;^TestWorkqueueCanary$/^split-dequeue$&#39;</span>
+</span></span></code></pre></div>
+<p>The canary searches with a fixed seed, shrinks a failing tape and checks
+it against both queues. One run shrank to seven operations, including
+four scheduling steps. The hand-written replay above takes a different
+route to the same bug.</p>
+<p>The scheduler controls only explicit yield points. Run
+<code>go test -race ./workqueue -run '^TestQueueConcurrent$'</code> to exercise the
+queue with ordinary goroutines too.</p>
+<p><a href="../docs/field-guide/04-synctest-dpor.html">Learn where to place yield points</a>.</p>
 
 
             
 
 <footer class="page-footer">
-    <div class="last-updated">Last updated: 2026-12-11</div>
+    <div class="last-updated">Last updated: 2026-12-13</div>
     
 </footer>
 
@@ -2711,15 +2474,15 @@ runs <code>corpus.Audit</code> on <code>testdata/fuzz/FuzzWorkqueue</code>.</p>
 
 <nav class="page-nav" aria-label="Page navigation">
   
-  <a href="../boundedrecord/README.html" class="nav-prev" rel="prev">
+  <a href="../walstore/README.html" class="nav-prev" rel="prev">
     <span class="nav-label">Previous</span>
-    <span class="nav-title">boundedrecord — Alloc Bounds</span>
+    <span class="nav-title">Lose a write on reopen</span>
   </a>
   
   
-  <a href="../walreset/README.html" class="nav-next" rel="next">
+  <a href="../docs/native-coverage.html" class="nav-next" rel="next">
     <span class="nav-label">Next</span>
-    <span class="nav-title">walreset — WAL-Reset Race</span>
+    <span class="nav-title">See inside a C parser</span>
   </a>
   
 </nav>

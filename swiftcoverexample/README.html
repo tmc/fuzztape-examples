@@ -5,15 +5,15 @@
     <!-- Font Awesome Free 7.2.0 by Fonticons, Inc. (https://fontawesome.com), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/) -->
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>swiftcoverexample (Prototype)</title>
+    <title>Measure Swift coverage</title>
     
+<link rel="icon" href="../favicon.svg">
+<meta name="description" content="Build a Swift state machine called from Go and separate live edge feedback from offline source coverage.">
 
-<meta name="description" content="macOS/Xcode research prototype collecting live sanitizer edge feedback and offline llvm-cov source regions from a Swift state machine called through cgo.">
-
-<meta property="og:title" content="swiftcoverexample (Prototype)">
-<meta property="og:description" content="macOS/Xcode research prototype collecting live sanitizer edge feedback and offline llvm-cov source regions from a Swift state machine called through cgo.">
+<meta property="og:title" content="Measure Swift coverage">
+<meta property="og:description" content="Build a Swift state machine called from Go and separate live edge feedback from offline source coverage.">
 <meta property="og:type" content="article">
-<meta property="og:site_name" content="fuzztape-examples">
+<meta property="og:site_name" content="Fuzztape">
 
 
 <meta name="twitter:card" content="summary">
@@ -984,7 +984,126 @@
         color: var(--accent, #0969da);
     }
 
-    
+    /* Fuzztape Punch + Print brand layer for md2html.
+ * Palette: warm paper #FAFAF7, cobalt #1845EB, carbon #13161B,
+ * sparse vermilion #C03818; dark mode uses periwinkle #8AA7FF and chalk #FAFAF7. */
+
+:root {
+  --ft-paper: #FAFAF7;
+  --ft-carbon: #13161B;
+  --ft-cobalt: #1845EB;
+  --ft-periwinkle: #8AA7FF;
+  --ft-vermilion: #C03818;
+  --bg: var(--ft-paper);
+  --text-1: var(--ft-carbon);
+  --accent: var(--ft-cobalt);
+  --accent-hover: #1238C4;
+  --accent-soft: rgba(24, 69, 235, 0.09);
+  --accent-line: rgba(24, 69, 235, 0.35);
+  --ft-signature: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzNjYiIGhlaWdodD0iNjQiIHZpZXdCb3g9IjAgMCAzNjYgNjQiIGZpbGw9IiMxODQ1RUIiIGFyaWEtaGlkZGVuPSJ0cnVlIj48cGF0aCBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik00IDYwTDEyIDM0SDRMOCAyMkgxNkwxNyAxOFEyMSA0IDM2IDRINjRMNTkgMThIMzhRMzQgMTggMzMgMjJINTNMNDkgMzRIMjlMMjEgNjBaTTMyIDExYTMuNSAzLjUgMCAxIDAgNyAwYTMuNSAzLjUgMCAxIDAtNyAwTTQ0IDExYTMuNSAzLjUgMCAxIDAgNyAwYTMuNSAzLjUgMCAxIDAtNyAwIi8+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNzggNCkgc2NhbGUoMSAuOTQpIj48cGF0aCB0cmFuc2Zvcm09InRyYW5zbGF0ZSgwIDApIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik01IDUwVjIzSDBWMTRINVYxM1E1IDAgMjAgMEgyOFY5SDIyUTE2IDkgMTYgMTRIMjdWMjNIMTZWNTBaIi8+PHBhdGggdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMzAgMCkiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTAgMTRIMTFWMzVRMTEgNDIgMTcgNDJRMjQgNDIgMjQgMzNWMTRIMzVWNTBIMjRWNDZRMjAgNTEgMTMgNTFRMCA1MSAwIDM3WiIvPjxwYXRoIHRyYW5zZm9ybT0idHJhbnNsYXRlKDY5IDApIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik0wIDE0SDMzVjIyTDE1IDQxSDMzVjUwSDBWNDJMMTggMjNIMFoiLz48cGF0aCB0cmFuc2Zvcm09InRyYW5zbGF0ZSgxMDUgMCkiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTAgMTRIMzNWMjJMMTUgNDFIMzNWNTBIMFY0MkwxOCAyM0gwWiIvPjxwYXRoIHRyYW5zZm9ybT0idHJhbnNsYXRlKDE0MCAwKSIgZmlsbC1ydWxlPSJldmVub2RkIiBkPSJNNiA0SDE3VjE0SDI2VjIzSDE3VjM2UTE3IDQxIDIyIDQxSDI2VjUwSDE5UTYgNTAgNiAzOFYyM0gwVjE0SDZaIi8+PHBhdGggdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTY4IDApIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik0yIDI2UTMgMTMgMjAgMTNRMzYgMTMgMzYgMjhWNTBIMjVWNDZRMjEgNTEgMTMgNTFRMCA1MSAwIDQwUTAgMzAgMTMgMjlMMjUgMjhRMjUgMjEgMTkgMjFRMTMgMjEgMTMgMjZaTTI1IDM1TDE3IDM2UTExIDM2IDExIDQwUTExIDQzIDE2IDQzUTI1IDQzIDI1IDM1WiIvPjxwYXRoIHRyYW5zZm9ybT0idHJhbnNsYXRlKDIwOSAwKSIgZmlsbC1ydWxlPSJldmVub2RkIiBkPSJNMCAxNEgxMVYxOFExNSAxMyAyMiAxM0M0NCAxMyA0NCA1MSAyMyA1MVExNSA1MSAxMSA0NlY2M0gwWk0xOSAyMkM4IDIyIDggNDIgMTkgNDJDMzAgNDIgMzAgMjIgMTkgMjJaIi8+PHBhdGggdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMjUwIDApIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik0zNyAzNUgxMVExMiA0MyAyMCA0M1EyNCA0MyAyNiAzOUgzN1EzNCA1MSAxOSA1MUMtNiA1MSAtNyAxMyAxOSAxM1EzOCAxMyAzNyAzNVpNMTEgMjhIMjZDMjUgMTkgMTMgMTkgMTEgMjhaIi8+PC9nPjwvc3ZnPgo=");
+}
+
+.top-nav-title,
+.sidebar-header h1 {
+  display: block !important;
+  width: 160px !important;
+  height: 28px !important;
+  overflow: hidden;
+  color: transparent !important;
+  font-size: 0 !important;
+  background: var(--ft-signature) left center / contain no-repeat !important;
+}
+
+.sidebar-header h1 {
+  width: 174px !important;
+  height: 31px !important;
+  margin: 0 !important;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) body {
+    background-color: var(--ft-paper);
+    color: var(--ft-carbon);
+  }
+  .ft-brand-dark { display: none; }
+  .ft-brand-light { display: inline-block; }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --accent: var(--ft-periwinkle);
+    --accent-hover: #A9BCFF;
+    --accent-soft: rgba(138, 167, 255, 0.14);
+    --accent-line: rgba(138, 167, 255, 0.45);
+  }
+  .ft-brand-light { display: none; }
+  .ft-brand-dark { display: inline-block; }
+  :root:not([data-theme="light"]) .top-nav-title,
+  :root:not([data-theme="light"]) .sidebar-header h1 {
+    filter: brightness(1.85) saturate(0.75);
+  }
+}
+
+/* Explicit theme toggle support when md2html sets data-theme */
+html[data-theme="light"] body {
+  background-color: var(--ft-paper);
+  color: var(--ft-carbon);
+}
+html[data-theme="light"] .ft-brand-dark { display: none; }
+html[data-theme="light"] .ft-brand-light { display: inline-block; }
+
+html[data-theme="dark"] .ft-brand-light { display: none; }
+html[data-theme="dark"] .ft-brand-dark { display: inline-block; }
+html[data-theme="dark"] {
+  --accent: var(--ft-periwinkle);
+  --accent-hover: #A9BCFF;
+  --accent-soft: rgba(138, 167, 255, 0.14);
+  --accent-line: rgba(138, 167, 255, 0.45);
+}
+html[data-theme="dark"] .top-nav-title,
+html[data-theme="dark"] .sidebar-header h1 {
+  filter: brightness(1.85) saturate(0.75);
+}
+
+blockquote, .callout-warning, [data-callout="warning"] {
+  border-left-color: var(--ft-vermilion);
+}
+
+img[src*="signature-"] {
+  max-width: min(366px, 82vw);
+  height: auto;
+}
+
+img[src*="linux-beak.svg"] {
+  height: 1.15em;
+  width: auto;
+  vertical-align: -0.15em;
+  margin-right: 0.35em;
+}
+
+.ft-print-hero {
+  margin: 1rem 0 1.25rem;
+}
+.ft-print-hero img {
+  display: block;
+  width: 100%;
+  max-width: 720px;
+  height: auto;
+  border-radius: 10px;
+  border: 1px solid rgba(19, 22, 27, 0.12);
+}
+@media (prefers-color-scheme: dark) {
+  .ft-print-hero img {
+    border-color: rgba(250, 250, 247, 0.16);
+  }
+}
+html[data-theme="dark"] .ft-print-hero img {
+  border-color: rgba(250, 250, 247, 0.16);
+}
+
+/* Retain the README logo on GitHub. The docs header already displays it. */
+.main-content > h1 + p + p:has(> img[src$="/brand/signature-cobalt.svg"]:only-child) { display: none; }
+
     @media (prefers-color-scheme: dark) {
 /* Error */ :root:not([data-theme="light"]) .chroma .err { color: #f85149 }
 /* LineLink */ :root:not([data-theme="light"]) .chroma .lnlinks { outline: none; text-decoration: none; color: inherit }
@@ -1296,24 +1415,24 @@
 <style>
      
     :root {
-        --accent: #007D9C;
-        --accent-hover: #007D9C;
-        --accent-soft: color-mix(in srgb, #007D9C 10%, transparent);
-        --accent-line: color-mix(in srgb, #007D9C 40%, transparent);
+        --accent: #1845EB;
+        --accent-hover: #1845EB;
+        --accent-soft: color-mix(in srgb, #1845EB 10%, transparent);
+        --accent-line: color-mix(in srgb, #1845EB 40%, transparent);
     }
     @media (prefers-color-scheme: dark) {
         :root:not([data-theme="light"]) {
-            --accent: #007D9C;
-            --accent-hover: #007D9C;
-            --accent-soft: color-mix(in srgb, #007D9C 14%, transparent);
-            --accent-line: color-mix(in srgb, #007D9C 45%, transparent);
+            --accent: #8AA7FF;
+            --accent-hover: #8AA7FF;
+            --accent-soft: color-mix(in srgb, #8AA7FF 14%, transparent);
+            --accent-line: color-mix(in srgb, #8AA7FF 45%, transparent);
         }
     }
     :root[data-theme="dark"] {
-        --accent: #007D9C;
-        --accent-hover: #007D9C;
-        --accent-soft: color-mix(in srgb, #007D9C 14%, transparent);
-        --accent-line: color-mix(in srgb, #007D9C 45%, transparent);
+        --accent: #8AA7FF;
+        --accent-hover: #8AA7FF;
+        --accent-soft: color-mix(in srgb, #8AA7FF 14%, transparent);
+        --accent-line: color-mix(in srgb, #8AA7FF 45%, transparent);
     }
 </style>
 
@@ -1968,7 +2087,7 @@
             <span class="nav-toggle-bars" aria-hidden="true"></span>
         </button>
         
-        <a class="top-nav-title" href="../">fuzztape-examples</a>
+        <a class="top-nav-title" href="../">Fuzztape</a>
     </div>
     <div class="top-nav-center">
         
@@ -2001,7 +2120,7 @@
     <div class="docs-layout">
         <aside class="sidebar" id="site-sidebar">
             <div class="sidebar-header">
-                <h1>fuzztape-examples</h1>
+                <h1>Fuzztape</h1>
             </div>
             
 
@@ -2010,7 +2129,7 @@
 <ul class="nav-list">
 
   
-    <li class="nav-group">Start Here</li>
+    <li class="nav-group">Overview</li>
     
       
 <ul class="nav-list">
@@ -2019,7 +2138,7 @@
     <li class="nav-item level-1">
       <a href="../index.html">
         
-        Stateful fuzzing in plain go test
+        Stateful testing in Go
       </a>
       
     </li>
@@ -2027,9 +2146,9 @@
 
   
     <li class="nav-item level-1">
-      <a href="../docs/quickstart.html">
+      <a href="../docs/how-it-works.html">
         
-        Quickstart
+        How Fuzztape works
       </a>
       
     </li>
@@ -2039,27 +2158,7 @@
     <li class="nav-item level-1">
       <a href="../docs/compare.html">
         
-        Compare &amp; FAQ
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../docs/api-reference.html">
-        
-        API &amp; Capability Tour
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../docs/cheat-sheet.html">
-        
-        Cheat Sheet &amp; Agent Guide
+        Choose a testing tool
       </a>
       
     </li>
@@ -2071,16 +2170,16 @@
   
 
   
-    <li class="nav-group">Field Guide</li>
+    <li class="nav-group">Get started</li>
     
       
 <ul class="nav-list">
 
   
     <li class="nav-item level-1">
-      <a href="../docs/field-guide/01-four-op-bug.html">
+      <a href="../docs/quickstart.html">
         
-        01. Four-Op Sequence Bugs
+        Write your first test
       </a>
       
     </li>
@@ -2088,29 +2187,9 @@
 
   
     <li class="nav-item level-1">
-      <a href="../docs/field-guide/02-tautological-models.html">
+      <a href="../docs/replay.html">
         
-        02. Non-Tautological Oracles
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../docs/field-guide/03-negative-controls.html">
-        
-        03. Negative-Control Canaries
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../docs/field-guide/04-synctest-dpor.html">
-        
-        04. Deterministic Concurrency
+        Replay a failure in CI
       </a>
       
     </li>
@@ -2122,26 +2201,26 @@
   
 
   
-    <li class="nav-group">Go Examples</li>
+    <li class="nav-group">Featured examples</li>
     
       
 <ul class="nav-list">
+
+  
+    <li class="nav-item level-1">
+      <a href="../ttlcache/README.html">
+        
+        Shrink a stale timer bug
+      </a>
+      
+    </li>
+  
 
   
     <li class="nav-item level-1">
       <a href="../framedstream/README.html">
         
-        framedstream — Partial I/O
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../transferledger/README.html">
-        
-        transferledger — Conservation
+        Lose half an empty message
       </a>
       
     </li>
@@ -2151,58 +2230,17 @@
     <li class="nav-item level-1">
       <a href="../walstore/README.html">
         
-        walstore — Crash-Safe WAL
+        Lose a write on reopen
       </a>
       
     </li>
   
-
-  
-    <li class="nav-item level-1">
-      <a href="../leasepool/README.html">
-        
-        leasepool — Resource Leaks
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../ttlcache/README.html">
-        
-        ttlcache — Stale Expiry
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../boundedrecord/README.html">
-        
-        boundedrecord — Alloc Bounds
-      </a>
-      
-    </li>
-  
-
-</ul>
-
-    
-  
-
-  
-    <li class="nav-group">Concurrency</li>
-    
-      
-<ul class="nav-list">
 
   
     <li class="nav-item level-1">
       <a href="../workqueue/README.html">
         
-        workqueue — FIFO Queue
+        Dequeue one item twice
       </a>
       
     </li>
@@ -2210,19 +2248,9 @@
 
   
     <li class="nav-item level-1">
-      <a href="../walreset/README.html">
+      <a href="../docs/native-coverage.html">
         
-        walreset — WAL-Reset Race
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../cachedstore/README.html">
-        
-        cachedstore — Snapshot Cache
+        See inside a C parser
       </a>
       
     </li>
@@ -2234,16 +2262,16 @@
   
 
   
-    <li class="nav-group">C &amp; Native Fuzzing</li>
+    <li class="nav-group">Field guide</li>
     
       
 <ul class="nav-list">
 
   
     <li class="nav-item level-1">
-      <a href="../docs/fuzzing-c-libraries.html">
+      <a href="../docs/field-guide/01-four-op-bug.html">
         
-        Fuzzing C Libraries
+        1. Lose a write in four calls
       </a>
       
     </li>
@@ -2251,9 +2279,9 @@
 
   
     <li class="nav-item level-1">
-      <a href="../c-libfuzzer/README.html">
+      <a href="../docs/field-guide/02-tautological-models.html">
         
-        c-libfuzzer — C &#43; ASan
+        2. Decide what may survive
       </a>
       
     </li>
@@ -2261,9 +2289,19 @@
 
   
     <li class="nav-item level-1">
-      <a href="../combined-libfuzzer/README.html">
+      <a href="../docs/field-guide/03-negative-controls.html">
         
-        combined-libfuzzer — Go &#43; C
+        3. Test the test
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="../docs/field-guide/04-synctest-dpor.html">
+        
+        4. Control the schedule
       </a>
       
     </li>
@@ -2275,16 +2313,16 @@
   
 
   
-    <li class="nav-group">Research Labs &amp; Evidence</li>
+    <li class="nav-group">Reference</li>
     
       
 <ul class="nav-list">
 
   
     <li class="nav-item level-1">
-      <a href="../ccoverexample/README.html">
+      <a href="../docs/api-reference.html">
         
-        ccoverexample (Prototype)
+        API reference
       </a>
       
     </li>
@@ -2292,9 +2330,9 @@
 
   
     <li class="nav-item level-1">
-      <a href="README.html" class="active" aria-current="page">
+      <a href="../docs/cheat-sheet.html">
         
-        swiftcoverexample (Prototype)
+        Agent cheat sheet
       </a>
       
     </li>
@@ -2302,49 +2340,9 @@
 
   
     <li class="nav-item level-1">
-      <a href="../c-libfuzzer/EVIDENCE.html">
+      <a href="../docs/more-examples.html">
         
-        Evidence: c-libfuzzer
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../ccoverexample/EVIDENCE.html">
-        
-        Evidence: ccoverexample
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="EVIDENCE.html">
-        
-        Evidence: swiftcoverexample
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../ccoverexample/design/EXTERNAL_C_COVERAGE.html">
-        
-        Design: External C Coverage
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../ccoverexample/design/DYLIB_DSYM_ATTRIBUTION.html">
-        
-        Design: dSYM Attribution
+        More examples
       </a>
       
     </li>
@@ -2364,221 +2362,83 @@
         <main class="main-content" id="main-content">
             
 
-<nav class="breadcrumb" aria-label="Breadcrumb">
-  <ol>
-    
-    <li><a href="">Research Labs &amp; Evidence</a></li>
-    
-    
-    <li aria-current="page">swiftcoverexample (Prototype)</li>
-    
-  </ol>
-</nav>
-
 
             
-<h1 id="swiftcoverexample-prototype">swiftcoverexample (Prototype)</h1>
-<p>macOS/Xcode research prototype collecting live sanitizer edge feedback and offline llvm-cov source regions from a Swift state machine called through cgo.</p>
+<h1 id="measure-swift-coverage">Measure Swift coverage</h1>
+<p>Build a Swift state machine called from Go and separate live edge feedback from offline source coverage.</p>
 <div class="admonition adm-warning">
-<p>This module is a <strong>macOS/Xcode research prototype</strong>, not a supported fuzztape or Go API. Live Swift edge feedback into <code>go test -fuzz</code> requires a version-pinned Go <code>internal/fuzz</code> overlay (<code>SWIFTCOVER_GO</code>), and bare <code>go test</code> fails because <code>libswiftcover.dylib</code> is built externally — run <code>./scripts/test-local.sh</code> or <code>./scripts/check-controls.sh</code>.</p>
+<p>This is a macOS and Xcode research prototype. The live <code>go test -fuzz</code>
+feedback path uses the C example&rsquo;s pinned Go overlay. Ordinary deterministic
+tests need the build script because the Swift dylib is compiled separately.</p>
 </div>
+<p>The fixture advances through four Swift-only branches for bytes
+<code>81 a6 50 c3</code>. Fuzztape consumes an operation selector before each byte, so
+the corresponding tape is <code>00 81 00 a6 00 50 00 c3</code>.</p>
+<h2 id="run-the-deterministic-tests">Run the deterministic tests</h2>
+<p>From the examples root on macOS with Xcode command-line tools installed, run:</p>
+<div class="md-code" data-language="Shell">
+<span class="md-code-lang" aria-hidden="true">Shell</span>
+<pre class="chroma"><code><span class="line"><span class="cl">swiftcoverexample/scripts/test-local.sh
+</span></span></code></pre></div>
+<p>Verified on Go 1.26.3 and macOS arm64.</p>
+<div class="md-code">
+<pre class="chroma"><code><span class="line"><span class="cl">ok  github.com/tmc/fuzztape-examples/swiftcoverexample
+</span></span><span class="line"><span class="cl">ok  github.com/tmc/fuzztape-examples/swiftcoverexample/internal/swiftcover
+</span></span></code></pre></div>
+<p>The <code>TestMachine</code> test applies every byte to Swift and to a Go reference model.
+<code>TestSwiftBugCanary</code> enables a phase-4 defect, discovers it in a child process,
+and requires the shrunk sequence to end at <code>step(0xc3)</code> with an apply failure.
+The repaired build must pass the same tape.</p>
+<h2 id="choose-a-coverage-path">Choose a coverage path</h2>
 <table>
 <thead>
 <tr>
-<th>Tier</th>
-<th>OS</th>
-<th>Toolchain</th>
-<th>ASan/UBSan</th>
-<th>Bare <code>go test</code>?</th>
+<th>Path</th>
+<th>Build</th>
+<th>What it establishes</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Research / Upstream Prototype (Arrangement D)</td>
-<td>macOS (Darwin)</td>
-<td>Xcode Swift/Clang/LLVM, cgo, Python 3, Go 1.26.3+ (hash-pinned Go overlay for live fuzzing)</td>
-<td>Not qualified</td>
-<td>No — use <code>./scripts/test-local.sh</code> to build <code>libswiftcover.dylib</code> and set <code>CGO_LDFLAGS</code></td>
+<td>Live edges</td>
+<td>Swift IR through Clang <code>trace-pc-guard</code></td>
+<td>The Swift branch counters can guide a pinned Go fuzzing engine.</td>
+</tr>
+<tr>
+<td>Source regions</td>
+<td>Swift profile instrumentation and <code>llvm-cov</code></td>
+<td>A deep replay reaches regions that a shallow replay does not.</td>
 </tr>
 </tbody>
 </table>
-<p>This sibling of <code>ccoverexample</code> is a macOS/Xcode-coupled research prototype that
-gathers coverage from a Swift state machine called through cgo. See
-<a href="../docs/fuzzing-c-libraries.html">Testing C libraries from Go with fuzztape</a>
-for the broader design context and how this relates to the practical stock-toolchain
-C arrangements.</p>
-<p>It demonstrates two separate paths on macOS:</p>
-<ul>
-<li><strong>Live edge feedback:</strong> Swift LLVM IR → Clang sanitizer coverage → the shared
-C recorder → the existing pinned Go <code>internal/fuzz</code> overlay.</li>
-<li><strong>Offline source coverage:</strong> Swift profile instrumentation → explicit flush
-from Go → <code>llvm-profdata</code> → <code>llvm-cov</code> JSON and annotated Swift source.</li>
-</ul>
-<p>The C recorder implementation (<code>recorder.c</code>) and Go overlay are reused from
-<code>../ccoverexample</code>; the Go bridge declares only the <code>fuzztape_cov_*</code> recorder
-interface in its own local header (<code>internal/swiftcover/recorder.h</code>). Keep both
-directories together. This nested module does not change the parent module or
-require a Go overlay for ordinary deterministic tests.</p>
-<h2 id="run">Run</h2>
-<p>Requires macOS, Xcode&rsquo;s Swift/Clang/LLVM tools, cgo, Python 3 for the
-source-report check, and Go 1.26.3 or later for ordinary runs. The overlay
-experiment also needs the exact Go toolchain accepted by the C example&rsquo;s
-source hash gate; <code>SWIFTCOVER_GO</code> selects it. The first Go build downloads
-Fuzztape.
-From the repository root:</p>
+<p>Profile mode keeps its <code>.profraw</code>, <code>.profdata</code>, JSON and annotated text in the
+temporary artifact directory printed by the script.</p>
 <div class="md-code" data-language="Shell">
 <span class="md-code-lang" aria-hidden="true">Shell</span>
-<pre class="chroma"><code><span class="line"><span class="cl">swiftcoverexample/scripts/test-local.sh
-</span></span><span class="line"><span class="cl"><span class="nv">SWIFTCOVER_MODE</span><span class="o">=</span>profile swiftcoverexample/scripts/test-local.sh
-</span></span><span class="line"><span class="cl">swiftcoverexample/scripts/check-controls.sh
+<pre class="chroma"><code><span class="line"><span class="cl"><span class="nv">SWIFTCOVER_MODE</span><span class="o">=</span>profile swiftcoverexample/scripts/test-local.sh
 </span></span></code></pre></div>
-<p>Each invocation prints its unique artifact directory under
-<code>${TMPDIR:-/tmp}</code> (<code>swiftcover.XXXXXX</code> or <code>swiftcover-controls.XXXXXX</code>). It
-retains the dylib, source and binary hashes, tool
-versions, and intermediate files. Profile mode also retains shallow/deep
-<code>.profraw</code>, <code>.profdata</code>, <code>.json</code>, and annotated <code>.txt</code> reports. A bare <code>go test</code>
-does not build the Swift library; use the script to supply its linker flags.</p>
-<p>The fixture advances through four Swift-only branches for bytes
-<code>81 a6 50 c3</code>; zero resets it. Fuzztape consumes one operation selector before
-each byte, so the equivalent tape is <code>00 81 00 a6 00 50 00 c3</code>.</p>
-<p><code>FuzzMachine</code> drives Swift without inspecting <code>Phase()</code>, so branch feedback in
-fuzz mode must come from Swift sanitizer counters. Separately, <code>TestMachine</code>
-runs a <code>fuzztape/model.Pair</code> differential test (2,000 <code>Machine.Run</code> cases)
-comparing the phase Swift reports after each step with a Go reference model.
-Its steps are built with <code>fuzztape.NewRecordedOp</code>, so <code>Machine.Exec</code> reports
-the byte each step fed to Swift.</p>
-<p><code>TestSwiftBugCanary</code> enables the gated phase-4 Swift bug with
-<code>swiftcover.SetBug(true)</code> and runs that differential test from random inputs
-in a child process whose working directory is a <code>t.TempDir</code>, so the shrunk
-input <code>Run</code> saves lands there. The child replays it with <code>Exec</code> and returns
-the result as JSON. The test requires that the shrunk sequence ends in the
-<code>step(0xc3)</code> where Swift resets to phase 0 and the model reaches phase 4,
-and that the failure is in <code>PhaseApply</code> at that op. Shrinking keeps the
-original failure but does not always reach the shortest sequence, so the test
-does not require it.</p>
-<details class="md-accordion"><summary class="md-accordion-summary"><span class="md-accordion-title">Historical v0.3.0 notes</span></summary><div class="md-accordion-body"><p>In <code>fuzztape v0.3.0</code>, <code>PhaseApply</code> was named <code>Apply</code>. Over 200 unseeded runs
-with <code>fuzztape v0.3.0</code>, 197 shrank to exactly
-<code>step(0x81) step(0xa6) step(0x50) step(0xc3)</code> and 3 kept a leading
-<code>step(0x0)</code>.</p>
-</div></details><h3 id="verified-output-fuzztape-v0-4-0">Verified output (<code>fuzztape v0.4.0</code>)</h3>
-<p>From <code>swiftcoverexample/</code>:</p>
+<p>Swift and Clang must come from the same Xcode toolchain. LLVM IR is a compiler
+interface, not a portable artifact. The target and recorder are process-global
+and synchronous. These tests make no claim about Swift tasks, frameworks or
+optimized production binaries.</p>
+<h2 id="run-the-controls">Run the controls</h2>
 <div class="md-code" data-language="Shell">
 <span class="md-code-lang" aria-hidden="true">Shell</span>
-<pre class="chroma"><code><span class="line"><span class="cl"><span class="nv">GOWORK</span><span class="o">=</span>off go vet ./...
-</span></span><span class="line"><span class="cl">./scripts/check-controls.sh
+<pre class="chroma"><code><span class="line"><span class="cl">swiftcoverexample/scripts/check-controls.sh
 </span></span></code></pre></div>
-<p>Observed output (macOS arm64, <code>SWIFTCOVER_GO</code> unset):</p>
-<div class="md-code">
-<pre class="chroma"><code><span class="line"><span class="cl">control logs: /var/folders/.../T/swiftcover-controls.XXXXXX
-</span></span><span class="line"><span class="cl">PASS (partial; overlay controls skipped because SWIFTCOVER_GO is unset): positive runs and expected control failures; logs in /var/folders/.../T/swiftcover-controls.XXXXXX
-</span></span></code></pre></div>
-<p>Key lines from <code>edges.log</code> and <code>profile.log</code>:</p>
-<div class="md-code">
-<pre class="chroma"><code><span class="line"><span class="cl">=== RUN   TestSwiftBugCanary
-</span></span><span class="line"><span class="cl">    machine_test.go:161: shrunk records: [&#34;step(0x81)&#34; &#34;step(0xa6)&#34; &#34;step(0x50)&#34; &#34;step(0xc3)&#34;]
-</span></span><span class="line"><span class="cl">--- PASS: TestSwiftBugCanary (0.02s)
-</span></span><span class="line"><span class="cl">ok  	github.com/tmc/fuzztape-examples/swiftcoverexample	0.417s
-</span></span><span class="line"><span class="cl">=== RUN   TestCoverage
-</span></span><span class="line"><span class="cl">    bridge_test.go:23: Swift guards: 24
-</span></span><span class="line"><span class="cl">--- PASS: TestCoverage (0.00s)
-</span></span><span class="line"><span class="cl">ok  	github.com/tmc/fuzztape-examples/swiftcoverexample/internal/swiftcover	0.368s
-</span></span><span class="line"><span class="cl">shallow: phase=0
-</span></span><span class="line"><span class="cl">deep: phase=4
-</span></span><span class="line"><span class="cl">UNMEASURED: shallow Swift branches: no coverage obligations reported
-</span></span><span class="line"><span class="cl">UNMEASURED: shallow Swift mcdc: no coverage obligations reported
-</span></span><span class="line"><span class="cl">UNMEASURED: deep Swift branches: no coverage obligations reported
-</span></span><span class="line"><span class="cl">UNMEASURED: deep Swift mcdc: no coverage obligations reported
-</span></span><span class="line"><span class="cl">PASS: 6 Swift code regions reached only by deep replay
-</span></span></code></pre></div>
-<h2 id="live-feedback-design">Live feedback design</h2>
-<p>Apple Swift 6.3.3 on arm64 rejects standalone <code>-sanitize-coverage</code> and does not
-support <code>-sanitize=fuzzer</code>. Enabling AddressSanitizer is another possible route,
-but introduces a separate runtime integration question. This example instead
-uses two explicit compilation stages:</p>
-<div class="md-code" data-language="Shell">
-<span class="md-code-lang" aria-hidden="true">Shell</span>
-<pre class="chroma"><code><span class="line"><span class="cl">swiftc -parse-as-library -emit-ir -Onone target.swift -o target.ll
-</span></span><span class="line"><span class="cl">clang -c -O0 -fsanitize-coverage<span class="o">=</span>trace-pc-guard target.ll -o target.o
-</span></span></code></pre></div>
-<p>Use Swift and Clang from the same Xcode toolchain: LLVM IR is a compiler
-interface, not a portable distribution format. The local tests establish
-whether the actual generated target registers guards and produces branch
-coverage. See LLVM&rsquo;s <a href="https://clang.llvm.org/docs/SanitizerCoverage.html">SanitizerCoverage documentation</a>
-for the callback contract.</p>
-<p>Only the Swift IR receives instrumentation. The shared C recorder is compiled
-separately without it and linked into the same dylib. Reset clears Swift state
-first, then clears counters so the reset function contributes no feedback.
-Snapshot calls only the recorder; it does not call the instrumented Swift state
-observer. The fixed 256-byte vector uses the C example&rsquo;s never-zero counters.
-The coverage test rejects zero guards and counts above the collision-free limit,
-tracks cumulative seen edges across phases, and verifies the <code>0x00</code> reset edge.</p>
-<p>The target and recorder are process-global and synchronous. Do not run parallel
-tests or Swift tasks against them in one process. Go fuzz workers have separate
-processes. This does not qualify arbitrary Swift concurrency, framework loading,
-or optimized production binaries.</p>
-<p>To give native <code>go test -fuzz</code> the Swift counters, use a Go command whose
-<code>internal/fuzz</code> sources pass the C example&rsquo;s exact hash gate:</p>
-<div class="md-code" data-language="Shell">
-<span class="md-code-lang" aria-hidden="true">Shell</span>
-<pre class="chroma"><code><span class="line"><span class="cl"><span class="nv">SWIFTCOVER_GO</span><span class="o">=</span>/path/to/pinned-go/bin/go <span class="se">\
-</span></span></span><span class="line"><span class="cl"><span class="nv">SWIFTCOVER_OVERLAY</span><span class="o">=</span><span class="m">1</span> <span class="se">\
-</span></span></span><span class="line"><span class="cl">  swiftcoverexample/scripts/test-local.sh <span class="se">\
-</span></span></span><span class="line"><span class="cl">  -run<span class="o">=</span><span class="s1">&#39;^$&#39;</span> -fuzz<span class="o">=</span>FuzzMachine -fuzztime<span class="o">=</span>1000x -parallel<span class="o">=</span><span class="m">1</span> .
-</span></span></code></pre></div>
-<p>The overlay appends and bucketizes the Swift counters after Go&rsquo;s counters.
-Standard <code>testing.F</code> has no external-coverage registration API. A tagged build
-without the overlay must fail to link. <code>SWIFTCOVER_ZERO=1</code> with the overlay
-registers an equally sized all-zero provider for a feedback control
-(<code>SWIFTCOVER_ZERO=0</code> keeps real Swift coverage enabled). Set <code>SWIFTCOVER_GO</code>
-when running <code>check-controls.sh</code> to run the full control suite (including both
-providers and the missing-overlay link failure); when <code>SWIFTCOVER_GO</code> is unset,
-<code>check-controls.sh</code> reports a partial pass. See the C example&rsquo;s hash-gated
-<a href="https://github.com/tmc/fuzztape-examples/blob/main/ccoverexample/scripts/make-overlay.sh">overlay setup</a>; Go&rsquo;s version string
-alone does not establish compatibility.</p>
-<h2 id="offline-source-coverage-design">Offline source coverage design</h2>
-<p>Profile mode compiles Swift directly with
-<code>-profile-generate -profile-coverage-mapping</code>. A small Go executable replays
-one byte sequence, flushes coverage through a C wrapper for
-<code>__llvm_profile_write_file</code>, and reports the resulting <code>phase</code> so the runner
-can verify shallow (<code>phase=0</code>) vs deep (<code>phase=4</code>) execution. It does not rely
-on Go process exit invoking C exit handlers. The wrapper returns an error in
-edge builds, which have no profile runtime.</p>
-<p>Each input runs in a fresh process with its own <code>LLVM_PROFILE_FILE</code>. Both
-profiles are exported against the exact same freshly built dylib. The checker
-matches <code>target.swift</code> code regions (<code>kind == 0</code>), requires matching Swift
-region identities, and requires at least four previously unhit code regions in
-the deep run. Identical reports, mismatched region identities, and missing
-Swift regions must all fail this check. A missing, empty, failed, or
-unparseable profile is a failed measurement, never zero coverage. The script
-retains the dylib SHA-256 alongside the profiles; it does not assert that raw
-profiles carry a matching Mach-O UUID.</p>
-<p>The measured Swift reports contain source regions but zero branch and MC/DC
-obligations. LLVM&rsquo;s JSON nevertheless supplies <code>percent: 0</code> for both empty
-metrics. The checker labels empty populations <code>UNMEASURED</code>, not 0% coverage.
-On the tested Apple toolchain this is a known Swift frontend boundary: Swift
-emits code and skipped regions, but no branch regions, so source-level branch
-coverage and MC/DC are unavailable upstream. A same-clang C control emits both
-populations. The passing region-novelty check establishes neither source
-branch coverage nor MC/DC; sanitizer edge feedback is a separate measurement.
-A consumer requiring branch coverage or MC/DC must reject these reports as
-insufficient evidence.</p>
-<p>The upstream discussion is tracked in
-<a href="https://github.com/swiftlang/swift/issues/81730">swiftlang/swift#81730</a>.</p>
-<p>This demonstrates collecting and comparing native source coverage. It does not
-implement a corpus feeder. A future feeder should stage retained inputs and
-explicitly restart ordinary Go fuzzing; a running fuzzer should not be assumed
-to discover new corpus files. Source region identities apply to this one build
-and must not be reused across rebuilt dylibs without validation.</p>
-<p>Combined libFuzzer is another possible consumer of native instrumentation; this
-example does not qualify it for Swift. The existing
-<a href="../combined-libfuzzer/README.html">combined C/Go example</a> is a separate experiment.</p>
-<p>See <a href="EVIDENCE.html">EVIDENCE.md</a> for the measured checks and their limits.</p>
+<p>Without <code>SWIFTCOVER_GO</code>, the script reports a partial pass and skips the
+pinned-overlay controls. With a compatible binary, it also checks real and
+all-zero providers plus the expected missing-overlay link failure. This docs
+run verified the deterministic script and left the full overlay campaign
+unmeasured.</p>
+<p>See <a href="EVIDENCE.html">EVIDENCE.md</a> for the retained evidence contract and the
+<a href="../ccoverexample/README.html">C prototype</a> for the overlay design.</p>
 
 
             
 
 <footer class="page-footer">
-    <div class="last-updated">Last updated: 2026-12-11</div>
+    <div class="last-updated">Last updated: 2026-12-13</div>
     
 </footer>
 
@@ -2587,16 +2447,8 @@ example does not qualify it for Swift. The existing
 
 <nav class="page-nav" aria-label="Page navigation">
   
-  <a href="../ccoverexample/README.html" class="nav-prev" rel="prev">
-    <span class="nav-label">Previous</span>
-    <span class="nav-title">ccoverexample (Prototype)</span>
-  </a>
+  <span class="nav-prev-empty"></span>
   
-  
-  <a href="../c-libfuzzer/EVIDENCE.html" class="nav-next" rel="next">
-    <span class="nav-label">Next</span>
-    <span class="nav-title">Evidence: c-libfuzzer</span>
-  </a>
   
 </nav>
 

@@ -5,15 +5,15 @@
     <!-- Font Awesome Free 7.2.0 by Fonticons, Inc. (https://fontawesome.com), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/) -->
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>03. Negative-Control Canaries</title>
+    <title>3. Test the test</title>
     
+<link rel="icon" href="../../favicon.svg">
+<meta name="description" content="Distinguish replay, fresh discovery and operation counts by checking a known defect against a clean implementation.">
 
-<meta name="description" content="Why a green fuzz run and a saved seed are not proof of coverage, and how canarytest.CheckDual, canarytest.HasShape, stats.Report.Check, and corpus.Audit verify your test suite.">
-
-<meta property="og:title" content="03. Negative-Control Canaries">
-<meta property="og:description" content="Why a green fuzz run and a saved seed are not proof of coverage, and how canarytest.CheckDual, canarytest.HasShape, stats.Report.Check, and corpus.Audit verify your test suite.">
+<meta property="og:title" content="3. Test the test">
+<meta property="og:description" content="Distinguish replay, fresh discovery and operation counts by checking a known defect against a clean implementation.">
 <meta property="og:type" content="article">
-<meta property="og:site_name" content="fuzztape-examples">
+<meta property="og:site_name" content="Fuzztape">
 
 
 <meta name="twitter:card" content="summary">
@@ -984,7 +984,126 @@
         color: var(--accent, #0969da);
     }
 
-    
+    /* Fuzztape Punch + Print brand layer for md2html.
+ * Palette: warm paper #FAFAF7, cobalt #1845EB, carbon #13161B,
+ * sparse vermilion #C03818; dark mode uses periwinkle #8AA7FF and chalk #FAFAF7. */
+
+:root {
+  --ft-paper: #FAFAF7;
+  --ft-carbon: #13161B;
+  --ft-cobalt: #1845EB;
+  --ft-periwinkle: #8AA7FF;
+  --ft-vermilion: #C03818;
+  --bg: var(--ft-paper);
+  --text-1: var(--ft-carbon);
+  --accent: var(--ft-cobalt);
+  --accent-hover: #1238C4;
+  --accent-soft: rgba(24, 69, 235, 0.09);
+  --accent-line: rgba(24, 69, 235, 0.35);
+  --ft-signature: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzNjYiIGhlaWdodD0iNjQiIHZpZXdCb3g9IjAgMCAzNjYgNjQiIGZpbGw9IiMxODQ1RUIiIGFyaWEtaGlkZGVuPSJ0cnVlIj48cGF0aCBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik00IDYwTDEyIDM0SDRMOCAyMkgxNkwxNyAxOFEyMSA0IDM2IDRINjRMNTkgMThIMzhRMzQgMTggMzMgMjJINTNMNDkgMzRIMjlMMjEgNjBaTTMyIDExYTMuNSAzLjUgMCAxIDAgNyAwYTMuNSAzLjUgMCAxIDAtNyAwTTQ0IDExYTMuNSAzLjUgMCAxIDAgNyAwYTMuNSAzLjUgMCAxIDAtNyAwIi8+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNzggNCkgc2NhbGUoMSAuOTQpIj48cGF0aCB0cmFuc2Zvcm09InRyYW5zbGF0ZSgwIDApIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik01IDUwVjIzSDBWMTRINVYxM1E1IDAgMjAgMEgyOFY5SDIyUTE2IDkgMTYgMTRIMjdWMjNIMTZWNTBaIi8+PHBhdGggdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMzAgMCkiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTAgMTRIMTFWMzVRMTEgNDIgMTcgNDJRMjQgNDIgMjQgMzNWMTRIMzVWNTBIMjRWNDZRMjAgNTEgMTMgNTFRMCA1MSAwIDM3WiIvPjxwYXRoIHRyYW5zZm9ybT0idHJhbnNsYXRlKDY5IDApIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik0wIDE0SDMzVjIyTDE1IDQxSDMzVjUwSDBWNDJMMTggMjNIMFoiLz48cGF0aCB0cmFuc2Zvcm09InRyYW5zbGF0ZSgxMDUgMCkiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTAgMTRIMzNWMjJMMTUgNDFIMzNWNTBIMFY0MkwxOCAyM0gwWiIvPjxwYXRoIHRyYW5zZm9ybT0idHJhbnNsYXRlKDE0MCAwKSIgZmlsbC1ydWxlPSJldmVub2RkIiBkPSJNNiA0SDE3VjE0SDI2VjIzSDE3VjM2UTE3IDQxIDIyIDQxSDI2VjUwSDE5UTYgNTAgNiAzOFYyM0gwVjE0SDZaIi8+PHBhdGggdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTY4IDApIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik0yIDI2UTMgMTMgMjAgMTNRMzYgMTMgMzYgMjhWNTBIMjVWNDZRMjEgNTEgMTMgNTFRMCA1MSAwIDQwUTAgMzAgMTMgMjlMMjUgMjhRMjUgMjEgMTkgMjFRMTMgMjEgMTMgMjZaTTI1IDM1TDE3IDM2UTExIDM2IDExIDQwUTExIDQzIDE2IDQzUTI1IDQzIDI1IDM1WiIvPjxwYXRoIHRyYW5zZm9ybT0idHJhbnNsYXRlKDIwOSAwKSIgZmlsbC1ydWxlPSJldmVub2RkIiBkPSJNMCAxNEgxMVYxOFExNSAxMyAyMiAxM0M0NCAxMyA0NCA1MSAyMyA1MVExNSA1MSAxMSA0NlY2M0gwWk0xOSAyMkM4IDIyIDggNDIgMTkgNDJDMzAgNDIgMzAgMjIgMTkgMjJaIi8+PHBhdGggdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMjUwIDApIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik0zNyAzNUgxMVExMiA0MyAyMCA0M1EyNCA0MyAyNiAzOUgzN1EzNCA1MSAxOSA1MUMtNiA1MSAtNyAxMyAxOSAxM1EzOCAxMyAzNyAzNVpNMTEgMjhIMjZDMjUgMTkgMTMgMTkgMTEgMjhaIi8+PC9nPjwvc3ZnPgo=");
+}
+
+.top-nav-title,
+.sidebar-header h1 {
+  display: block !important;
+  width: 160px !important;
+  height: 28px !important;
+  overflow: hidden;
+  color: transparent !important;
+  font-size: 0 !important;
+  background: var(--ft-signature) left center / contain no-repeat !important;
+}
+
+.sidebar-header h1 {
+  width: 174px !important;
+  height: 31px !important;
+  margin: 0 !important;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) body {
+    background-color: var(--ft-paper);
+    color: var(--ft-carbon);
+  }
+  .ft-brand-dark { display: none; }
+  .ft-brand-light { display: inline-block; }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --accent: var(--ft-periwinkle);
+    --accent-hover: #A9BCFF;
+    --accent-soft: rgba(138, 167, 255, 0.14);
+    --accent-line: rgba(138, 167, 255, 0.45);
+  }
+  .ft-brand-light { display: none; }
+  .ft-brand-dark { display: inline-block; }
+  :root:not([data-theme="light"]) .top-nav-title,
+  :root:not([data-theme="light"]) .sidebar-header h1 {
+    filter: brightness(1.85) saturate(0.75);
+  }
+}
+
+/* Explicit theme toggle support when md2html sets data-theme */
+html[data-theme="light"] body {
+  background-color: var(--ft-paper);
+  color: var(--ft-carbon);
+}
+html[data-theme="light"] .ft-brand-dark { display: none; }
+html[data-theme="light"] .ft-brand-light { display: inline-block; }
+
+html[data-theme="dark"] .ft-brand-light { display: none; }
+html[data-theme="dark"] .ft-brand-dark { display: inline-block; }
+html[data-theme="dark"] {
+  --accent: var(--ft-periwinkle);
+  --accent-hover: #A9BCFF;
+  --accent-soft: rgba(138, 167, 255, 0.14);
+  --accent-line: rgba(138, 167, 255, 0.45);
+}
+html[data-theme="dark"] .top-nav-title,
+html[data-theme="dark"] .sidebar-header h1 {
+  filter: brightness(1.85) saturate(0.75);
+}
+
+blockquote, .callout-warning, [data-callout="warning"] {
+  border-left-color: var(--ft-vermilion);
+}
+
+img[src*="signature-"] {
+  max-width: min(366px, 82vw);
+  height: auto;
+}
+
+img[src*="linux-beak.svg"] {
+  height: 1.15em;
+  width: auto;
+  vertical-align: -0.15em;
+  margin-right: 0.35em;
+}
+
+.ft-print-hero {
+  margin: 1rem 0 1.25rem;
+}
+.ft-print-hero img {
+  display: block;
+  width: 100%;
+  max-width: 720px;
+  height: auto;
+  border-radius: 10px;
+  border: 1px solid rgba(19, 22, 27, 0.12);
+}
+@media (prefers-color-scheme: dark) {
+  .ft-print-hero img {
+    border-color: rgba(250, 250, 247, 0.16);
+  }
+}
+html[data-theme="dark"] .ft-print-hero img {
+  border-color: rgba(250, 250, 247, 0.16);
+}
+
+/* Retain the README logo on GitHub. The docs header already displays it. */
+.main-content > h1 + p + p:has(> img[src$="/brand/signature-cobalt.svg"]:only-child) { display: none; }
+
     @media (prefers-color-scheme: dark) {
 /* Error */ :root:not([data-theme="light"]) .chroma .err { color: #f85149 }
 /* LineLink */ :root:not([data-theme="light"]) .chroma .lnlinks { outline: none; text-decoration: none; color: inherit }
@@ -1296,24 +1415,24 @@
 <style>
      
     :root {
-        --accent: #007D9C;
-        --accent-hover: #007D9C;
-        --accent-soft: color-mix(in srgb, #007D9C 10%, transparent);
-        --accent-line: color-mix(in srgb, #007D9C 40%, transparent);
+        --accent: #1845EB;
+        --accent-hover: #1845EB;
+        --accent-soft: color-mix(in srgb, #1845EB 10%, transparent);
+        --accent-line: color-mix(in srgb, #1845EB 40%, transparent);
     }
     @media (prefers-color-scheme: dark) {
         :root:not([data-theme="light"]) {
-            --accent: #007D9C;
-            --accent-hover: #007D9C;
-            --accent-soft: color-mix(in srgb, #007D9C 14%, transparent);
-            --accent-line: color-mix(in srgb, #007D9C 45%, transparent);
+            --accent: #8AA7FF;
+            --accent-hover: #8AA7FF;
+            --accent-soft: color-mix(in srgb, #8AA7FF 14%, transparent);
+            --accent-line: color-mix(in srgb, #8AA7FF 45%, transparent);
         }
     }
     :root[data-theme="dark"] {
-        --accent: #007D9C;
-        --accent-hover: #007D9C;
-        --accent-soft: color-mix(in srgb, #007D9C 14%, transparent);
-        --accent-line: color-mix(in srgb, #007D9C 45%, transparent);
+        --accent: #8AA7FF;
+        --accent-hover: #8AA7FF;
+        --accent-soft: color-mix(in srgb, #8AA7FF 14%, transparent);
+        --accent-line: color-mix(in srgb, #8AA7FF 45%, transparent);
     }
 </style>
 
@@ -1968,7 +2087,7 @@
             <span class="nav-toggle-bars" aria-hidden="true"></span>
         </button>
         
-        <a class="top-nav-title" href="../../">fuzztape-examples</a>
+        <a class="top-nav-title" href="../../">Fuzztape</a>
     </div>
     <div class="top-nav-center">
         
@@ -2001,7 +2120,7 @@
     <div class="docs-layout">
         <aside class="sidebar" id="site-sidebar">
             <div class="sidebar-header">
-                <h1>fuzztape-examples</h1>
+                <h1>Fuzztape</h1>
             </div>
             
 
@@ -2010,7 +2129,7 @@
 <ul class="nav-list">
 
   
-    <li class="nav-group">Start Here</li>
+    <li class="nav-group">Overview</li>
     
       
 <ul class="nav-list">
@@ -2019,7 +2138,7 @@
     <li class="nav-item level-1">
       <a href="../../index.html">
         
-        Stateful fuzzing in plain go test
+        Stateful testing in Go
       </a>
       
     </li>
@@ -2027,9 +2146,9 @@
 
   
     <li class="nav-item level-1">
-      <a href="../quickstart.html">
+      <a href="../how-it-works.html">
         
-        Quickstart
+        How Fuzztape works
       </a>
       
     </li>
@@ -2039,27 +2158,7 @@
     <li class="nav-item level-1">
       <a href="../compare.html">
         
-        Compare &amp; FAQ
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../api-reference.html">
-        
-        API &amp; Capability Tour
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../cheat-sheet.html">
-        
-        Cheat Sheet &amp; Agent Guide
+        Choose a testing tool
       </a>
       
     </li>
@@ -2071,16 +2170,16 @@
   
 
   
-    <li class="nav-group">Field Guide</li>
+    <li class="nav-group">Get started</li>
     
       
 <ul class="nav-list">
 
   
     <li class="nav-item level-1">
-      <a href="01-four-op-bug.html">
+      <a href="../quickstart.html">
         
-        01. Four-Op Sequence Bugs
+        Write your first test
       </a>
       
     </li>
@@ -2088,29 +2187,9 @@
 
   
     <li class="nav-item level-1">
-      <a href="02-tautological-models.html">
+      <a href="../replay.html">
         
-        02. Non-Tautological Oracles
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="03-negative-controls.html" class="active" aria-current="page">
-        
-        03. Negative-Control Canaries
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="04-synctest-dpor.html">
-        
-        04. Deterministic Concurrency
+        Replay a failure in CI
       </a>
       
     </li>
@@ -2122,26 +2201,26 @@
   
 
   
-    <li class="nav-group">Go Examples</li>
+    <li class="nav-group">Featured examples</li>
     
       
 <ul class="nav-list">
+
+  
+    <li class="nav-item level-1">
+      <a href="../../ttlcache/README.html">
+        
+        Shrink a stale timer bug
+      </a>
+      
+    </li>
+  
 
   
     <li class="nav-item level-1">
       <a href="../../framedstream/README.html">
         
-        framedstream — Partial I/O
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../../transferledger/README.html">
-        
-        transferledger — Conservation
+        Lose half an empty message
       </a>
       
     </li>
@@ -2151,58 +2230,17 @@
     <li class="nav-item level-1">
       <a href="../../walstore/README.html">
         
-        walstore — Crash-Safe WAL
+        Lose a write on reopen
       </a>
       
     </li>
   
-
-  
-    <li class="nav-item level-1">
-      <a href="../../leasepool/README.html">
-        
-        leasepool — Resource Leaks
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../../ttlcache/README.html">
-        
-        ttlcache — Stale Expiry
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../../boundedrecord/README.html">
-        
-        boundedrecord — Alloc Bounds
-      </a>
-      
-    </li>
-  
-
-</ul>
-
-    
-  
-
-  
-    <li class="nav-group">Concurrency</li>
-    
-      
-<ul class="nav-list">
 
   
     <li class="nav-item level-1">
       <a href="../../workqueue/README.html">
         
-        workqueue — FIFO Queue
+        Dequeue one item twice
       </a>
       
     </li>
@@ -2210,19 +2248,9 @@
 
   
     <li class="nav-item level-1">
-      <a href="../../walreset/README.html">
+      <a href="../native-coverage.html">
         
-        walreset — WAL-Reset Race
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../../cachedstore/README.html">
-        
-        cachedstore — Snapshot Cache
+        See inside a C parser
       </a>
       
     </li>
@@ -2234,16 +2262,16 @@
   
 
   
-    <li class="nav-group">C &amp; Native Fuzzing</li>
+    <li class="nav-group">Field guide</li>
     
       
 <ul class="nav-list">
 
   
     <li class="nav-item level-1">
-      <a href="../fuzzing-c-libraries.html">
+      <a href="01-four-op-bug.html">
         
-        Fuzzing C Libraries
+        1. Lose a write in four calls
       </a>
       
     </li>
@@ -2251,9 +2279,9 @@
 
   
     <li class="nav-item level-1">
-      <a href="../../c-libfuzzer/README.html">
+      <a href="02-tautological-models.html">
         
-        c-libfuzzer — C &#43; ASan
+        2. Decide what may survive
       </a>
       
     </li>
@@ -2261,9 +2289,19 @@
 
   
     <li class="nav-item level-1">
-      <a href="../../combined-libfuzzer/README.html">
+      <a href="03-negative-controls.html" class="active" aria-current="page">
         
-        combined-libfuzzer — Go &#43; C
+        3. Test the test
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="04-synctest-dpor.html">
+        
+        4. Control the schedule
       </a>
       
     </li>
@@ -2275,16 +2313,16 @@
   
 
   
-    <li class="nav-group">Research Labs &amp; Evidence</li>
+    <li class="nav-group">Reference</li>
     
       
 <ul class="nav-list">
 
   
     <li class="nav-item level-1">
-      <a href="../../ccoverexample/README.html">
+      <a href="../api-reference.html">
         
-        ccoverexample (Prototype)
+        API reference
       </a>
       
     </li>
@@ -2292,9 +2330,9 @@
 
   
     <li class="nav-item level-1">
-      <a href="../../swiftcoverexample/README.html">
+      <a href="../cheat-sheet.html">
         
-        swiftcoverexample (Prototype)
+        Agent cheat sheet
       </a>
       
     </li>
@@ -2302,49 +2340,9 @@
 
   
     <li class="nav-item level-1">
-      <a href="../../c-libfuzzer/EVIDENCE.html">
+      <a href="../more-examples.html">
         
-        Evidence: c-libfuzzer
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../../ccoverexample/EVIDENCE.html">
-        
-        Evidence: ccoverexample
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../../swiftcoverexample/EVIDENCE.html">
-        
-        Evidence: swiftcoverexample
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../../ccoverexample/design/EXTERNAL_C_COVERAGE.html">
-        
-        Design: External C Coverage
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../../ccoverexample/design/DYLIB_DSYM_ATTRIBUTION.html">
-        
-        Design: dSYM Attribution
+        More examples
       </a>
       
     </li>
@@ -2367,97 +2365,86 @@
 <nav class="breadcrumb" aria-label="Breadcrumb">
   <ol>
     
-    <li><a href="">Field Guide</a></li>
+    <li><a href="">Field guide</a></li>
     
     
-    <li aria-current="page">03. Negative-Control Canaries</li>
+    <li aria-current="page">3. Test the test</li>
     
   </ol>
 </nav>
 
 
             
-<h1 id="03-negative-control-canaries">03. Negative-Control Canaries</h1>
-<p>Why a green fuzz run and a saved seed are not proof of coverage, and how canarytest.CheckDual, canarytest.HasShape, stats.Report.Check, and corpus.Audit verify your test suite.</p>
-<p>A green fuzz run proves only that your test did not fail. It does not prove that your oracle can detect a bug, that your generators reach the interesting states, or that your committed regression seeds still decode to the sequence they did last month.</p>
-<p>This repository treats test-suite validity as code under test, using three gates: negative-control canaries, op-frequency stats, and corpus audits.</p>
-<h2 id="why-a-saved-seed-alone-is-theater">Why a saved seed alone is theater</h2>
-<p>A <code>fuzztape</code> corpus file is raw bytes. Whenever you add an op, change a weight, or upgrade a decoder (for example, <code>fuzztape v0.3.0</code> changed <code>Tape.IntN</code>), the same bytes can silently decode to a harmless sequence. The test keeps passing, and the regression check is dead.</p>
-<p>In <a href="../../walstore/README.html"><code>walstore/README.md</code></a>, moving <code>short_write</code> to <code>faults.ShortWriteOp</code> changed how prefix lengths were drawn. The old seed <code>corpus-a7b3dcae2a408420</code> still decoded to <code>short_write delete put reopen</code> — and stopped failing when <code>skip-short-repair</code> was planted. Only a negative control catches that.</p>
-<h2 id="dual-gate-negative-controls-with-canarytest">Dual-gate negative controls with <code>canarytest</code></h2>
-<p>A negative control plants a known bug back into the SUT and proves two things: the machine can <em>discover</em> the bug organically from random inputs, and the same shrunk input fails on the mutant while passing on the fixed code.</p>
-<p><a href="https://github.com/tmc/fuzztape-examples/blob/main/internal/canarytest/canarytest.go"><code>internal/canarytest/canarytest.go</code></a> packages this without scraping log text. It re-executes the test binary in a fresh <code>t.TempDir()</code> (<code>canarytest.Discover</code>), verifies the child exited with status 1 and saved exactly one seed, and replays that seed in-process through <code>Machine.Exec</code>:</p>
-<div class="md-code" data-language="Go">
-<span class="md-code-lang" aria-hidden="true">Go</span>
-<pre class="chroma"><code><span class="line"><span class="cl"><span class="kd">func</span><span class="w"> </span><span class="nx">CheckDual</span><span class="p">[</span><span class="nx">S</span><span class="w"> </span><span class="kt">any</span><span class="p">](</span><span class="nx">t</span><span class="w"> </span><span class="o">*</span><span class="nx">testing</span><span class="p">.</span><span class="nx">T</span><span class="p">,</span><span class="w"> </span><span class="nx">fixed</span><span class="p">,</span><span class="w"> </span><span class="nx">mutant</span><span class="w"> </span><span class="nx">fuzztape</span><span class="p">.</span><span class="nx">Machine</span><span class="p">[</span><span class="nx">S</span><span class="p">],</span><span class="w"> </span><span class="nx">data</span><span class="w"> </span><span class="p">[]</span><span class="kt">byte</span><span class="p">,</span><span class="w"> </span><span class="nx">phases</span><span class="w"> </span><span class="o">...</span><span class="nx">fuzztape</span><span class="p">.</span><span class="nx">Phase</span><span class="p">)</span><span class="w"> </span><span class="nx">fuzztape</span><span class="p">.</span><span class="nx">Result</span><span class="w"> </span><span class="p">{</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nx">t</span><span class="p">.</span><span class="nf">Helper</span><span class="p">()</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="k">if</span><span class="w"> </span><span class="nx">r</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nf">Exec</span><span class="p">(</span><span class="nx">t</span><span class="p">,</span><span class="w"> </span><span class="nx">fixed</span><span class="p">,</span><span class="w"> </span><span class="nx">data</span><span class="p">);</span><span class="w"> </span><span class="nx">r</span><span class="p">.</span><span class="nx">Failure</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="kc">nil</span><span class="w"> </span><span class="p">{</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">		</span><span class="nx">t</span><span class="p">.</span><span class="nf">Fatalf</span><span class="p">(</span><span class="s">&#34;fixed machine failed %v in %s: %s&#34;</span><span class="p">,</span><span class="w"> </span><span class="nf">OpNames</span><span class="p">(</span><span class="nx">r</span><span class="p">),</span><span class="w"> </span><span class="nx">r</span><span class="p">.</span><span class="nx">Failure</span><span class="p">.</span><span class="nx">Phase</span><span class="p">,</span><span class="w"> </span><span class="nx">r</span><span class="p">.</span><span class="nx">Failure</span><span class="p">.</span><span class="nx">Message</span><span class="p">)</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="p">}</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nx">r</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nf">Exec</span><span class="p">(</span><span class="nx">t</span><span class="p">,</span><span class="w"> </span><span class="nx">mutant</span><span class="p">,</span><span class="w"> </span><span class="nx">data</span><span class="p">)</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="k">if</span><span class="w"> </span><span class="nx">r</span><span class="p">.</span><span class="nx">Failure</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="kc">nil</span><span class="w"> </span><span class="p">{</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">		</span><span class="nx">t</span><span class="p">.</span><span class="nf">Fatalf</span><span class="p">(</span><span class="s">&#34;mutant passed %v&#34;</span><span class="p">,</span><span class="w"> </span><span class="nf">OpNames</span><span class="p">(</span><span class="nx">r</span><span class="p">))</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="p">}</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="k">if</span><span class="w"> </span><span class="nb">len</span><span class="p">(</span><span class="nx">phases</span><span class="p">)</span><span class="w"> </span><span class="p">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="p">!</span><span class="nx">slices</span><span class="p">.</span><span class="nf">Contains</span><span class="p">(</span><span class="nx">phases</span><span class="p">,</span><span class="w"> </span><span class="nx">r</span><span class="p">.</span><span class="nx">Failure</span><span class="p">.</span><span class="nx">Phase</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">		</span><span class="nx">t</span><span class="p">.</span><span class="nf">Fatalf</span><span class="p">(</span><span class="s">&#34;mutant failure phase = %s, want one of %v: %s&#34;</span><span class="p">,</span><span class="w"> </span><span class="nx">r</span><span class="p">.</span><span class="nx">Failure</span><span class="p">.</span><span class="nx">Phase</span><span class="p">,</span><span class="w"> </span><span class="nx">phases</span><span class="p">,</span><span class="w"> </span><span class="nx">r</span><span class="p">.</span><span class="nx">Failure</span><span class="p">.</span><span class="nx">Message</span><span class="p">)</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="p">}</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="k">return</span><span class="w"> </span><span class="nx">r</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="p">}</span><span class="w">
-</span></span></span></code></pre></div>
-<p>In <a href="https://github.com/tmc/fuzztape-examples/blob/main/transferledger/canary_test.go"><code>transferledger/canary_test.go</code></a>, <code>TestTransferCanary</code> pairs <code>CheckDual</code> with <code>HasShape</code> to assert that the discovered sequence has the shape the bug requires without pinning the shrinker&rsquo;s exact bytes:</p>
-<div class="md-code" data-language="Go">
-<span class="md-code-lang" aria-hidden="true">Go</span>
-<pre class="chroma"><code><span class="line"><span class="cl"><span class="nx">data</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">canarytest</span><span class="p">.</span><span class="nf">Discover</span><span class="p">(</span><span class="nx">t</span><span class="p">,</span><span class="w"> </span><span class="nx">canaryEnv</span><span class="p">,</span><span class="w"> </span><span class="s">&#34;discover&#34;</span><span class="p">,</span><span class="w"> </span><span class="s">&#34;TestTransferCanary&#34;</span><span class="p">,</span><span class="w"> </span><span class="s">&#34;FuzzTransfers&#34;</span><span class="p">,</span><span class="w"> </span><span class="s">&#34;-fuzztape.seed=1&#34;</span><span class="p">)</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="nx">r</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">canarytest</span><span class="p">.</span><span class="nf">CheckDual</span><span class="p">(</span><span class="nx">t</span><span class="p">,</span><span class="w"> </span><span class="nf">machine</span><span class="p">(</span><span class="kc">false</span><span class="p">),</span><span class="w"> </span><span class="nf">machine</span><span class="p">(</span><span class="kc">true</span><span class="p">),</span><span class="w"> </span><span class="nx">data</span><span class="p">,</span><span class="w"> </span><span class="nx">fuzztape</span><span class="p">.</span><span class="nx">PhaseCheck</span><span class="p">)</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="k">if</span><span class="w"> </span><span class="p">!</span><span class="nx">canarytest</span><span class="p">.</span><span class="nf">HasShape</span><span class="p">(</span><span class="nx">canarytest</span><span class="p">.</span><span class="nf">OpNames</span><span class="p">(</span><span class="nx">r</span><span class="p">),</span><span class="w"> </span><span class="p">[]</span><span class="kt">string</span><span class="p">{</span><span class="s">&#34;create&#34;</span><span class="p">,</span><span class="w"> </span><span class="s">&#34;transfer&#34;</span><span class="p">},</span><span class="w"> </span><span class="kc">true</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nx">t</span><span class="p">.</span><span class="nf">Errorf</span><span class="p">(</span><span class="s">&#34;shrunk ops %v lack shape [create, transfer]&#34;</span><span class="p">,</span><span class="w"> </span><span class="nx">canarytest</span><span class="p">.</span><span class="nf">OpNames</span><span class="p">(</span><span class="nx">r</span><span class="p">))</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="p">}</span><span class="w">
-</span></span></span></code></pre></div>
-<p><a href="https://github.com/tmc/fuzztape-examples/blob/main/walstore/canary_test.go"><code>walstore/canary_test.go</code></a> runs six such canaries in 0.29s on every <code>go test ./walstore</code>, covering <code>skip-tail-truncate</code>, <code>skip-roll-sync</code>, <code>skip-short-repair</code>, <code>skip-record-len-check</code>, and the TLA+ spec machine.</p>
-<div class="admonition adm-note">
-<p><code>canarytest.GuardChildDir</code> fails immediately if <code>testdata/fuzz/&lt;corpus&gt;</code> exists in the working directory. Always isolate canary children in <code>t.TempDir()</code> so a planted bug never pollutes your committed corpus.</p>
-</div>
-<h2 id="proving-ops-actually-fire-stats-report-check">Proving ops actually fire: <code>stats.Report.Check</code></h2>
-<p>An op whose <code>When</code> predicate is always false, or a fault injector that never fires, leaves zero-coverage dead weight in a machine. <code>stats.Wrap</code> counts every applied op and <code>report.Check(t)</code> fails the test if any op never ran.</p>
-<p>In <a href="https://github.com/tmc/fuzztape-examples/blob/main/walstore/stats_test.go"><code>walstore/stats_test.go</code></a>, <code>TestStatsOpFrequency</code> goes one step further and checks domain-specific milestones alongside <code>report.Check(t)</code>:</p>
-<div class="md-code" data-language="Go">
-<span class="md-code-lang" aria-hidden="true">Go</span>
-<pre class="chroma"><code><span class="line"><span class="cl"><span class="nx">wrapped</span><span class="p">,</span><span class="w"> </span><span class="nx">report</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">stats</span><span class="p">.</span><span class="nf">Wrap</span><span class="p">(</span><span class="nx">ops</span><span class="p">)</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="nx">m</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">storeMachine</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="nx">m</span><span class="p">.</span><span class="nx">Ops</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="nx">wrapped</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="nx">m</span><span class="p">.</span><span class="nx">Name</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s">&#34;&#34;</span><span class="w"> </span><span class="c1">// count only the random cases, not the saved corpus</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="nx">m</span><span class="p">.</span><span class="nf">Run</span><span class="p">(</span><span class="nx">t</span><span class="p">,</span><span class="w"> </span><span class="mi">2000</span><span class="p">)</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="nx">report</span><span class="p">.</span><span class="nf">Check</span><span class="p">(</span><span class="nx">t</span><span class="p">)</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="k">if</span><span class="w"> </span><span class="nx">rollovers</span><span class="w"> </span><span class="p">&lt;</span><span class="w"> </span><span class="mi">10</span><span class="w"> </span><span class="p">{</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nx">t</span><span class="p">.</span><span class="nf">Errorf</span><span class="p">(</span><span class="s">&#34;multi-segment rollovers = %d in 2000 cases, want &gt;= 10&#34;</span><span class="p">,</span><span class="w"> </span><span class="nx">rollovers</span><span class="p">)</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="p">}</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="k">if</span><span class="w"> </span><span class="nx">nonEmptyCuts</span><span class="w"> </span><span class="p">&lt;</span><span class="w"> </span><span class="mi">10</span><span class="w"> </span><span class="p">{</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nx">t</span><span class="p">.</span><span class="nf">Errorf</span><span class="p">(</span><span class="s">&#34;non-empty crash truncations = %d in 2000 cases, want &gt;= 10&#34;</span><span class="p">,</span><span class="w"> </span><span class="nx">nonEmptyCuts</span><span class="p">)</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="p">}</span><span class="w">
-</span></span></span></code></pre></div>
-<p>Setting <code>m.Name = &quot;&quot;</code> ensures the counters measure random exploration rather than replayed corpus seeds.</p>
-<h2 id="auditing-committed-seeds-corpus-audit">Auditing committed seeds: <code>corpus.Audit</code></h2>
-<p><code>corpus.Audit(t, machine, dir)</code> decodes every seed in <code>dir</code> and flags empty sequences, duplicate decoded sequences, or unreadable files. In <a href="https://github.com/tmc/fuzztape-examples/blob/main/walstore/corpus_test.go"><code>walstore/corpus_test.go</code></a>, <code>TestCorpusAudit</code> combines <code>corpus.Audit</code> with per-seed pins: each seed must decode to its expected op list, pass on the fixed store, and fail in the expected phase and op index when its bug is planted.</p>
-<div class="md-code" data-language="Go">
-<span class="md-code-lang" aria-hidden="true">Go</span>
-<pre class="chroma"><code><span class="line"><span class="cl"><span class="k">if</span><span class="w"> </span><span class="nx">findings</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">corpus</span><span class="p">.</span><span class="nf">Audit</span><span class="p">(</span><span class="nx">t</span><span class="p">,</span><span class="w"> </span><span class="nx">storeMachine</span><span class="p">,</span><span class="w"> </span><span class="s">&#34;testdata/fuzz/FuzzStore&#34;</span><span class="p">);</span><span class="w"> </span><span class="nb">len</span><span class="p">(</span><span class="nx">findings</span><span class="p">)</span><span class="w"> </span><span class="p">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="p">{</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nx">t</span><span class="p">.</span><span class="nf">Errorf</span><span class="p">(</span><span class="s">&#34;FuzzStore corpus audit findings: %v&#34;</span><span class="p">,</span><span class="w"> </span><span class="nx">findings</span><span class="p">)</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="p">}</span><span class="w">
-</span></span></span></code></pre></div>
-<p>Together, the three checks close the loop: <code>stats.Report.Check</code> proves the generator reaches every path, <code>canarytest</code> proves the oracle fires when the path is broken, and <code>corpus.Audit</code> proves saved seeds stay alive over time.</p>
-<h2 id="further-reading">Further reading</h2>
-<ul>
-<li>Canary harness implementation: <a href="https://github.com/tmc/fuzztape-examples/blob/main/internal/canarytest/canarytest.go"><code>internal/canarytest/canarytest.go</code></a></li>
-<li>Previous: <a href="02-tautological-models.html">02. Why Your Reference Model Is Tautological</a> | Next: <a href="04-synctest-dpor.html">04. Killing Flaky Concurrency with synctest</a></li>
-</ul>
+<h1 id="3-test-the-test">3. Test the test</h1>
+<p>Distinguish replay, fresh discovery and operation counts by checking a known defect against a clean implementation.</p>
+<p>A passing cache test has two explanations. Refresh works, or the test
+never exercised an old timer. A <em>negative control</em> runs the same check
+against code with a known defect.</p>
+<h2 id="ask-two-questions">Ask two questions</h2>
+<div class="md-code" data-language="Shell">
+<span class="md-code-lang" aria-hidden="true">Shell</span>
+<pre class="chroma"><code><span class="line"><span class="cl">go <span class="nb">test</span> -count<span class="o">=</span><span class="m">1</span> -v ./ttlcache -run <span class="s1">&#39;^TestCache(RefreshReplay|Canary)$&#39;</span>
+</span></span></code></pre></div>
+<p><strong>Can the check detect the defect?</strong> Replay the saved input on both
+implementations. Check that the refreshed key disappears in the faulty
+cache at the expected step. Verify the repaired cache keeps it.</p>
+<p><strong>Can the generator reach it?</strong> Run the faulty machine in a fresh
+directory with no saved seeds. <code>internal/canarytest.Discover</code> expects
+a child test to exit with status 1 and leave exactly one corpus file.
+Decode that file and run it against both implementations.</p>
+<table>
+<thead>
+<tr>
+<th>Clean</th>
+<th>Faulty</th>
+<th>Interpretation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Pass</td>
+<td>Expected failure</td>
+<td>The tape distinguishes the two.</td>
+</tr>
+<tr>
+<td>Pass</td>
+<td>Pass</td>
+<td>Check whether the fault ran and the oracle observed it.</td>
+</tr>
+<tr>
+<td>Fail</td>
+<td>Fail</td>
+<td>Investigate the shared setup and the oracle.</td>
+</tr>
+<tr>
+<td>Fail</td>
+<td>Pass</td>
+<td>Check which implementation has the switch enabled.</td>
+</tr>
+</tbody>
+</table>
+<p>A panic in setup does not establish an eviction. Check the failure phase
+and message as well as the exit status.</p>
+<h2 id="count-what-ran">Count what ran</h2>
+<div class="md-code" data-language="Shell">
+<span class="md-code-lang" aria-hidden="true">Shell</span>
+<pre class="chroma"><code><span class="line"><span class="cl">go <span class="nb">test</span> -count<span class="o">=</span><span class="m">1</span> -v ./walstore -run <span class="s1">&#39;^Test(StatsOpFrequency|CorpusAudit)$&#39;</span>
+</span></span></code></pre></div>
+<p>Use <code>stats.Wrap</code> to count applied and rejected operations. After the run,
+<code>Report.Check</code> fails if any operation never applied. A frequency floor
+needs a separate assertion. Even a thousand puts cannot establish that
+two targeted the same key before a timer fired.</p>
+<p>Use <code>corpus.Audit</code> to find empty or duplicate decoded sequences. It
+leaves the files in place. Before deleting a duplicate, compare the
+arguments and failure it preserves. Two calls named <code>put</code> can set
+different deadlines.</p>
+<p><a href="02-tautological-models.html">Previous, design an oracle</a> · <a href="04-synctest-dpor.html">Next, control the schedule</a></p>
 
 
             
 
 <footer class="page-footer">
-    <div class="last-updated">Last updated: 2026-12-11</div>
+    <div class="last-updated">Last updated: 2026-12-13</div>
     
 </footer>
 
@@ -2468,13 +2455,13 @@
   
   <a href="02-tautological-models.html" class="nav-prev" rel="prev">
     <span class="nav-label">Previous</span>
-    <span class="nav-title">02. Non-Tautological Oracles</span>
+    <span class="nav-title">2. Decide what may survive</span>
   </a>
   
   
   <a href="04-synctest-dpor.html" class="nav-next" rel="next">
     <span class="nav-label">Next</span>
-    <span class="nav-title">04. Deterministic Concurrency</span>
+    <span class="nav-title">4. Control the schedule</span>
   </a>
   
 </nav>

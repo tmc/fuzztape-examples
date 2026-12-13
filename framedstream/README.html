@@ -5,15 +5,15 @@
     <!-- Font Awesome Free 7.2.0 by Fonticons, Inc. (https://fontawesome.com), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/) -->
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>framedstream — Partial I/O</title>
+    <title>Lose half an empty message</title>
     
+<link rel="icon" href="../favicon.svg">
+<meta name="description" content="Inject a short write in a two-byte header and check exactly which bytes the writer must retry.">
 
-<meta name="description" content="Length-prefixed stream framing tested with fuzztape/faults short-write injection, scripted I/O errors, and typed packet generators.">
-
-<meta property="og:title" content="framedstream — Partial I/O">
-<meta property="og:description" content="Length-prefixed stream framing tested with fuzztape/faults short-write injection, scripted I/O errors, and typed packet generators.">
+<meta property="og:title" content="Lose half an empty message">
+<meta property="og:description" content="Inject a short write in a two-byte header and check exactly which bytes the writer must retry.">
 <meta property="og:type" content="article">
-<meta property="og:site_name" content="fuzztape-examples">
+<meta property="og:site_name" content="Fuzztape">
 
 
 <meta name="twitter:card" content="summary">
@@ -984,7 +984,126 @@
         color: var(--accent, #0969da);
     }
 
-    
+    /* Fuzztape Punch + Print brand layer for md2html.
+ * Palette: warm paper #FAFAF7, cobalt #1845EB, carbon #13161B,
+ * sparse vermilion #C03818; dark mode uses periwinkle #8AA7FF and chalk #FAFAF7. */
+
+:root {
+  --ft-paper: #FAFAF7;
+  --ft-carbon: #13161B;
+  --ft-cobalt: #1845EB;
+  --ft-periwinkle: #8AA7FF;
+  --ft-vermilion: #C03818;
+  --bg: var(--ft-paper);
+  --text-1: var(--ft-carbon);
+  --accent: var(--ft-cobalt);
+  --accent-hover: #1238C4;
+  --accent-soft: rgba(24, 69, 235, 0.09);
+  --accent-line: rgba(24, 69, 235, 0.35);
+  --ft-signature: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzNjYiIGhlaWdodD0iNjQiIHZpZXdCb3g9IjAgMCAzNjYgNjQiIGZpbGw9IiMxODQ1RUIiIGFyaWEtaGlkZGVuPSJ0cnVlIj48cGF0aCBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik00IDYwTDEyIDM0SDRMOCAyMkgxNkwxNyAxOFEyMSA0IDM2IDRINjRMNTkgMThIMzhRMzQgMTggMzMgMjJINTNMNDkgMzRIMjlMMjEgNjBaTTMyIDExYTMuNSAzLjUgMCAxIDAgNyAwYTMuNSAzLjUgMCAxIDAtNyAwTTQ0IDExYTMuNSAzLjUgMCAxIDAgNyAwYTMuNSAzLjUgMCAxIDAtNyAwIi8+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNzggNCkgc2NhbGUoMSAuOTQpIj48cGF0aCB0cmFuc2Zvcm09InRyYW5zbGF0ZSgwIDApIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik01IDUwVjIzSDBWMTRINVYxM1E1IDAgMjAgMEgyOFY5SDIyUTE2IDkgMTYgMTRIMjdWMjNIMTZWNTBaIi8+PHBhdGggdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMzAgMCkiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTAgMTRIMTFWMzVRMTEgNDIgMTcgNDJRMjQgNDIgMjQgMzNWMTRIMzVWNTBIMjRWNDZRMjAgNTEgMTMgNTFRMCA1MSAwIDM3WiIvPjxwYXRoIHRyYW5zZm9ybT0idHJhbnNsYXRlKDY5IDApIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik0wIDE0SDMzVjIyTDE1IDQxSDMzVjUwSDBWNDJMMTggMjNIMFoiLz48cGF0aCB0cmFuc2Zvcm09InRyYW5zbGF0ZSgxMDUgMCkiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTAgMTRIMzNWMjJMMTUgNDFIMzNWNTBIMFY0MkwxOCAyM0gwWiIvPjxwYXRoIHRyYW5zZm9ybT0idHJhbnNsYXRlKDE0MCAwKSIgZmlsbC1ydWxlPSJldmVub2RkIiBkPSJNNiA0SDE3VjE0SDI2VjIzSDE3VjM2UTE3IDQxIDIyIDQxSDI2VjUwSDE5UTYgNTAgNiAzOFYyM0gwVjE0SDZaIi8+PHBhdGggdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTY4IDApIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik0yIDI2UTMgMTMgMjAgMTNRMzYgMTMgMzYgMjhWNTBIMjVWNDZRMjEgNTEgMTMgNTFRMCA1MSAwIDQwUTAgMzAgMTMgMjlMMjUgMjhRMjUgMjEgMTkgMjFRMTMgMjEgMTMgMjZaTTI1IDM1TDE3IDM2UTExIDM2IDExIDQwUTExIDQzIDE2IDQzUTI1IDQzIDI1IDM1WiIvPjxwYXRoIHRyYW5zZm9ybT0idHJhbnNsYXRlKDIwOSAwKSIgZmlsbC1ydWxlPSJldmVub2RkIiBkPSJNMCAxNEgxMVYxOFExNSAxMyAyMiAxM0M0NCAxMyA0NCA1MSAyMyA1MVExNSA1MSAxMSA0NlY2M0gwWk0xOSAyMkM4IDIyIDggNDIgMTkgNDJDMzAgNDIgMzAgMjIgMTkgMjJaIi8+PHBhdGggdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMjUwIDApIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik0zNyAzNUgxMVExMiA0MyAyMCA0M1EyNCA0MyAyNiAzOUgzN1EzNCA1MSAxOSA1MUMtNiA1MSAtNyAxMyAxOSAxM1EzOCAxMyAzNyAzNVpNMTEgMjhIMjZDMjUgMTkgMTMgMTkgMTEgMjhaIi8+PC9nPjwvc3ZnPgo=");
+}
+
+.top-nav-title,
+.sidebar-header h1 {
+  display: block !important;
+  width: 160px !important;
+  height: 28px !important;
+  overflow: hidden;
+  color: transparent !important;
+  font-size: 0 !important;
+  background: var(--ft-signature) left center / contain no-repeat !important;
+}
+
+.sidebar-header h1 {
+  width: 174px !important;
+  height: 31px !important;
+  margin: 0 !important;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) body {
+    background-color: var(--ft-paper);
+    color: var(--ft-carbon);
+  }
+  .ft-brand-dark { display: none; }
+  .ft-brand-light { display: inline-block; }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --accent: var(--ft-periwinkle);
+    --accent-hover: #A9BCFF;
+    --accent-soft: rgba(138, 167, 255, 0.14);
+    --accent-line: rgba(138, 167, 255, 0.45);
+  }
+  .ft-brand-light { display: none; }
+  .ft-brand-dark { display: inline-block; }
+  :root:not([data-theme="light"]) .top-nav-title,
+  :root:not([data-theme="light"]) .sidebar-header h1 {
+    filter: brightness(1.85) saturate(0.75);
+  }
+}
+
+/* Explicit theme toggle support when md2html sets data-theme */
+html[data-theme="light"] body {
+  background-color: var(--ft-paper);
+  color: var(--ft-carbon);
+}
+html[data-theme="light"] .ft-brand-dark { display: none; }
+html[data-theme="light"] .ft-brand-light { display: inline-block; }
+
+html[data-theme="dark"] .ft-brand-light { display: none; }
+html[data-theme="dark"] .ft-brand-dark { display: inline-block; }
+html[data-theme="dark"] {
+  --accent: var(--ft-periwinkle);
+  --accent-hover: #A9BCFF;
+  --accent-soft: rgba(138, 167, 255, 0.14);
+  --accent-line: rgba(138, 167, 255, 0.45);
+}
+html[data-theme="dark"] .top-nav-title,
+html[data-theme="dark"] .sidebar-header h1 {
+  filter: brightness(1.85) saturate(0.75);
+}
+
+blockquote, .callout-warning, [data-callout="warning"] {
+  border-left-color: var(--ft-vermilion);
+}
+
+img[src*="signature-"] {
+  max-width: min(366px, 82vw);
+  height: auto;
+}
+
+img[src*="linux-beak.svg"] {
+  height: 1.15em;
+  width: auto;
+  vertical-align: -0.15em;
+  margin-right: 0.35em;
+}
+
+.ft-print-hero {
+  margin: 1rem 0 1.25rem;
+}
+.ft-print-hero img {
+  display: block;
+  width: 100%;
+  max-width: 720px;
+  height: auto;
+  border-radius: 10px;
+  border: 1px solid rgba(19, 22, 27, 0.12);
+}
+@media (prefers-color-scheme: dark) {
+  .ft-print-hero img {
+    border-color: rgba(250, 250, 247, 0.16);
+  }
+}
+html[data-theme="dark"] .ft-print-hero img {
+  border-color: rgba(250, 250, 247, 0.16);
+}
+
+/* Retain the README logo on GitHub. The docs header already displays it. */
+.main-content > h1 + p + p:has(> img[src$="/brand/signature-cobalt.svg"]:only-child) { display: none; }
+
     @media (prefers-color-scheme: dark) {
 /* Error */ :root:not([data-theme="light"]) .chroma .err { color: #f85149 }
 /* LineLink */ :root:not([data-theme="light"]) .chroma .lnlinks { outline: none; text-decoration: none; color: inherit }
@@ -1296,24 +1415,24 @@
 <style>
      
     :root {
-        --accent: #007D9C;
-        --accent-hover: #007D9C;
-        --accent-soft: color-mix(in srgb, #007D9C 10%, transparent);
-        --accent-line: color-mix(in srgb, #007D9C 40%, transparent);
+        --accent: #1845EB;
+        --accent-hover: #1845EB;
+        --accent-soft: color-mix(in srgb, #1845EB 10%, transparent);
+        --accent-line: color-mix(in srgb, #1845EB 40%, transparent);
     }
     @media (prefers-color-scheme: dark) {
         :root:not([data-theme="light"]) {
-            --accent: #007D9C;
-            --accent-hover: #007D9C;
-            --accent-soft: color-mix(in srgb, #007D9C 14%, transparent);
-            --accent-line: color-mix(in srgb, #007D9C 45%, transparent);
+            --accent: #8AA7FF;
+            --accent-hover: #8AA7FF;
+            --accent-soft: color-mix(in srgb, #8AA7FF 14%, transparent);
+            --accent-line: color-mix(in srgb, #8AA7FF 45%, transparent);
         }
     }
     :root[data-theme="dark"] {
-        --accent: #007D9C;
-        --accent-hover: #007D9C;
-        --accent-soft: color-mix(in srgb, #007D9C 14%, transparent);
-        --accent-line: color-mix(in srgb, #007D9C 45%, transparent);
+        --accent: #8AA7FF;
+        --accent-hover: #8AA7FF;
+        --accent-soft: color-mix(in srgb, #8AA7FF 14%, transparent);
+        --accent-line: color-mix(in srgb, #8AA7FF 45%, transparent);
     }
 </style>
 
@@ -1968,7 +2087,7 @@
             <span class="nav-toggle-bars" aria-hidden="true"></span>
         </button>
         
-        <a class="top-nav-title" href="../">fuzztape-examples</a>
+        <a class="top-nav-title" href="../">Fuzztape</a>
     </div>
     <div class="top-nav-center">
         
@@ -2001,7 +2120,7 @@
     <div class="docs-layout">
         <aside class="sidebar" id="site-sidebar">
             <div class="sidebar-header">
-                <h1>fuzztape-examples</h1>
+                <h1>Fuzztape</h1>
             </div>
             
 
@@ -2010,7 +2129,7 @@
 <ul class="nav-list">
 
   
-    <li class="nav-group">Start Here</li>
+    <li class="nav-group">Overview</li>
     
       
 <ul class="nav-list">
@@ -2019,7 +2138,7 @@
     <li class="nav-item level-1">
       <a href="../index.html">
         
-        Stateful fuzzing in plain go test
+        Stateful testing in Go
       </a>
       
     </li>
@@ -2027,9 +2146,9 @@
 
   
     <li class="nav-item level-1">
-      <a href="../docs/quickstart.html">
+      <a href="../docs/how-it-works.html">
         
-        Quickstart
+        How Fuzztape works
       </a>
       
     </li>
@@ -2039,27 +2158,7 @@
     <li class="nav-item level-1">
       <a href="../docs/compare.html">
         
-        Compare &amp; FAQ
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../docs/api-reference.html">
-        
-        API &amp; Capability Tour
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../docs/cheat-sheet.html">
-        
-        Cheat Sheet &amp; Agent Guide
+        Choose a testing tool
       </a>
       
     </li>
@@ -2071,16 +2170,16 @@
   
 
   
-    <li class="nav-group">Field Guide</li>
+    <li class="nav-group">Get started</li>
     
       
 <ul class="nav-list">
 
   
     <li class="nav-item level-1">
-      <a href="../docs/field-guide/01-four-op-bug.html">
+      <a href="../docs/quickstart.html">
         
-        01. Four-Op Sequence Bugs
+        Write your first test
       </a>
       
     </li>
@@ -2088,29 +2187,9 @@
 
   
     <li class="nav-item level-1">
-      <a href="../docs/field-guide/02-tautological-models.html">
+      <a href="../docs/replay.html">
         
-        02. Non-Tautological Oracles
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../docs/field-guide/03-negative-controls.html">
-        
-        03. Negative-Control Canaries
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../docs/field-guide/04-synctest-dpor.html">
-        
-        04. Deterministic Concurrency
+        Replay a failure in CI
       </a>
       
     </li>
@@ -2122,26 +2201,26 @@
   
 
   
-    <li class="nav-group">Go Examples</li>
+    <li class="nav-group">Featured examples</li>
     
       
 <ul class="nav-list">
+
+  
+    <li class="nav-item level-1">
+      <a href="../ttlcache/README.html">
+        
+        Shrink a stale timer bug
+      </a>
+      
+    </li>
+  
 
   
     <li class="nav-item level-1">
       <a href="README.html" class="active" aria-current="page">
         
-        framedstream — Partial I/O
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../transferledger/README.html">
-        
-        transferledger — Conservation
+        Lose half an empty message
       </a>
       
     </li>
@@ -2151,58 +2230,17 @@
     <li class="nav-item level-1">
       <a href="../walstore/README.html">
         
-        walstore — Crash-Safe WAL
+        Lose a write on reopen
       </a>
       
     </li>
   
-
-  
-    <li class="nav-item level-1">
-      <a href="../leasepool/README.html">
-        
-        leasepool — Resource Leaks
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../ttlcache/README.html">
-        
-        ttlcache — Stale Expiry
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../boundedrecord/README.html">
-        
-        boundedrecord — Alloc Bounds
-      </a>
-      
-    </li>
-  
-
-</ul>
-
-    
-  
-
-  
-    <li class="nav-group">Concurrency</li>
-    
-      
-<ul class="nav-list">
 
   
     <li class="nav-item level-1">
       <a href="../workqueue/README.html">
         
-        workqueue — FIFO Queue
+        Dequeue one item twice
       </a>
       
     </li>
@@ -2210,19 +2248,9 @@
 
   
     <li class="nav-item level-1">
-      <a href="../walreset/README.html">
+      <a href="../docs/native-coverage.html">
         
-        walreset — WAL-Reset Race
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../cachedstore/README.html">
-        
-        cachedstore — Snapshot Cache
+        See inside a C parser
       </a>
       
     </li>
@@ -2234,16 +2262,16 @@
   
 
   
-    <li class="nav-group">C &amp; Native Fuzzing</li>
+    <li class="nav-group">Field guide</li>
     
       
 <ul class="nav-list">
 
   
     <li class="nav-item level-1">
-      <a href="../docs/fuzzing-c-libraries.html">
+      <a href="../docs/field-guide/01-four-op-bug.html">
         
-        Fuzzing C Libraries
+        1. Lose a write in four calls
       </a>
       
     </li>
@@ -2251,9 +2279,9 @@
 
   
     <li class="nav-item level-1">
-      <a href="../c-libfuzzer/README.html">
+      <a href="../docs/field-guide/02-tautological-models.html">
         
-        c-libfuzzer — C &#43; ASan
+        2. Decide what may survive
       </a>
       
     </li>
@@ -2261,9 +2289,19 @@
 
   
     <li class="nav-item level-1">
-      <a href="../combined-libfuzzer/README.html">
+      <a href="../docs/field-guide/03-negative-controls.html">
         
-        combined-libfuzzer — Go &#43; C
+        3. Test the test
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="../docs/field-guide/04-synctest-dpor.html">
+        
+        4. Control the schedule
       </a>
       
     </li>
@@ -2275,16 +2313,16 @@
   
 
   
-    <li class="nav-group">Research Labs &amp; Evidence</li>
+    <li class="nav-group">Reference</li>
     
       
 <ul class="nav-list">
 
   
     <li class="nav-item level-1">
-      <a href="../ccoverexample/README.html">
+      <a href="../docs/api-reference.html">
         
-        ccoverexample (Prototype)
+        API reference
       </a>
       
     </li>
@@ -2292,9 +2330,9 @@
 
   
     <li class="nav-item level-1">
-      <a href="../swiftcoverexample/README.html">
+      <a href="../docs/cheat-sheet.html">
         
-        swiftcoverexample (Prototype)
+        Agent cheat sheet
       </a>
       
     </li>
@@ -2302,49 +2340,9 @@
 
   
     <li class="nav-item level-1">
-      <a href="../c-libfuzzer/EVIDENCE.html">
+      <a href="../docs/more-examples.html">
         
-        Evidence: c-libfuzzer
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../ccoverexample/EVIDENCE.html">
-        
-        Evidence: ccoverexample
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../swiftcoverexample/EVIDENCE.html">
-        
-        Evidence: swiftcoverexample
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../ccoverexample/design/EXTERNAL_C_COVERAGE.html">
-        
-        Design: External C Coverage
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../ccoverexample/design/DYLIB_DSYM_ATTRIBUTION.html">
-        
-        Design: dSYM Attribution
+        More examples
       </a>
       
     </li>
@@ -2367,154 +2365,99 @@
 <nav class="breadcrumb" aria-label="Breadcrumb">
   <ol>
     
-    <li><a href="">Go Examples</a></li>
+    <li><a href="">Featured examples</a></li>
     
     
-    <li aria-current="page">framedstream — Partial I/O</li>
+    <li aria-current="page">Lose half an empty message</li>
     
   </ol>
 </nav>
 
 
             
-<h1 id="framedstream-—-partial-i/o">framedstream — Partial I/O</h1>
-<p>Length-prefixed stream framing tested with fuzztape/faults short-write injection, scripted I/O errors, and typed packet generators.</p>
-<p>This example queues messages with a two-byte big-endian length, flushes them
-through an <code>io.Writer</code>, and reads frames through an <code>io.Reader</code>. The types are
-private to the example; <code>example_test.go</code> shows the ordinary round trip.</p>
-<h2 id="contract">Contract</h2>
-<p>An append copies its input. Messages larger than 64 bytes or appends that would
-exceed the writer&rsquo;s pending byte limit (default 1,024; set to 160 in the
-stateful machine so <code>errPendingFull</code> is reachable within <code>Machine.Run</code>&rsquo;s
-511-byte tape budget) fail without changing the queue. Each flush makes at most
-one write and consumes the returned <code>n</code>, even when an error accompanies it. The
-next flush retries exactly the unwritten suffix. A short write with a nil error
-becomes <code>io.ErrShortWrite</code>; <code>(0, nil)</code> becomes <code>io.ErrNoProgress</code>. An empty
-flush succeeds without calling the endpoint.</p>
-<p>The reader retains partial frames across errors and never reads beyond the
-current frame. EOF inside a frame becomes <code>io.ErrUnexpectedEOF</code>. A non-nil
-message is complete, including an empty message, and must be consumed even
-when the final read also returns an error. Oversized frame headers are
-terminal errors. Invalid I/O counts are rejected before indexing buffers;
-the example cannot recover the actual progress of a misbehaving endpoint.</p>
-<h2 id="ops">Ops</h2>
-<p>The machine has five operations:</p>
-<ul>
-<li><code>append</code> draws up to 65 bytes, including one length that must be rejected.
-It is a <code>fuzztape.NewRecordedOp</code>, so <code>Machine.Exec</code> reports the message,
-as in <code>append(&quot;A&quot;)</code>.</li>
-<li><code>flush</code> consumes an armed <code>fail_write</code> error if present. Otherwise it draws
-a limit of 0–66 bytes and one of three outcomes for its single <code>Write</code>:
-the whole queue; a partial write injected with
-<code>faults.ReadWriter.ShortWrite</code> that returns <code>io.ErrClosedPipe</code> or
-<code>io.ErrShortWrite</code> (a limit past the queue makes it a whole write with a
-trailing error); or an endpoint that accepts the limit and returns a nil
-error, which breaks the <code>io.Writer</code> contract and covers <code>(0, nil)</code>. A
-later <code>flush</code> is the retry.</li>
-<li><code>read</code> consumes an armed <code>fail_read</code> error if present, or chooses a chunk
-size of 1–8 bytes and a fault offset of 0–3 <code>Read</code> calls inside
-<code>reader.read()</code>&rsquo;s loop: ordinary reads, zero progress, <code>(0, err)</code>,
-<code>(n &gt; 0, err)</code>, or <code>(n &gt; 0, io.EOF)</code> (including frame completion alongside
-<code>io.EOF</code>).</li>
-<li><code>fail_write</code> (<code>faults.FailWriteOp</code>) arms a one-shot write error on
-<code>faults.ReadWriter</code> when pending bytes are queued.</li>
-<li><code>fail_read</code> (<code>faults.FailReadOp</code>) arms a one-shot read error on
-<code>faults.ReadWriter</code>.</li>
-</ul>
-<p><code>fuzztape/faults.ReadWriter</code> supplies every fault that keeps the <code>io.Writer</code>
-contract: one-shot errors, and since v0.3.0 short writes that put a prefix
-on the wire and return an error. It cannot return a short count with a nil
-error, since <code>ShortWrite</code> turns that into <code>io.ErrShortWrite</code>, and its reads
-can fail only with <code>(0, err)</code> on the next call. A scripted endpoint under
-<code>faults.ReadWriter</code> supplies those cases: <code>(n, nil)</code> writes and the mid-loop
-read faults. Fault choices come from the operation&rsquo;s tape before I/O begins;
-the number of internal read calls does not change tape decoding.</p>
-<h2 id="model-and-oracle">Model and oracle</h2>
-<p>The reference independently encodes accepted messages and predicts the
-delivered byte count from each requested write. After every operation, the
-wire must equal the delivered prefix and the queue must equal the remaining
-suffix. Read expectations use the original messages and their boundaries,
-independent of the reader&rsquo;s frame parser. The checks also compare read offsets,
-retained partial bytes, and slice aliasing (returned messages are mutated after
-comparison and checked across later reads). Failure messages name the last
-operation and the outcome it drew, such as
-<code>flush(short_write 1, io: read/write on closed pipe)</code>.</p>
-<h2 id="corpus-and-regression">Corpus and regression</h2>
-<p><code>TestShortWriteRegression</code> runs a constructed 38-byte tape with
-<code>Machine.Exec</code>: <code>append(&quot;A&quot;)</code>, a flush that <code>ShortWrite</code> tears after one
-header byte with <code>io.ErrClosedPipe</code>, a flush that retries the 2-byte suffix,
-and a read that decodes <code>&quot;A&quot;</code>. It checks the calls, the progress counts, the
-wire, and that <code>Machine.Splits</code> ends at the end of the input, so no
-operation decoded from zeros past the end. The tape is retained as
-<code>testdata/fuzz/FuzzFramedStream/short-write</code>; the test requires the file and
-the commented <code>shortWriteTape</code> literal to match. It replaces the v0.2.0 tape,
-whose short write came from the scripted endpoint. To change it, edit the
-literal and write the file in Go&rsquo;s corpus format,
-<code>&quot;go test fuzz v1\n[]byte(%q)\n&quot;</code>.</p>
-<h2 id="planted-bug">Planted bug</h2>
-<p><code>TestShortWriteCanary</code> runs the planted bug (discard the whole queue after a
-positive short write) two ways. <code>replay</code> executes the seed with
-<code>Machine.Exec</code> and requires <code>append(&quot;A&quot;), flush</code> with this failure in the
-<code>Check</code> phase:</p>
-<div class="md-code">
-<pre class="chroma"><code><span class="line"><span class="cl">byte conservation violated after flush(short_write 1, io: read/write on closed pipe): wire=00 pending=, want wire=00 pending=0141
-</span></span></code></pre></div>
-<p><code>discover</code> runs <code>Machine.Run</code> in a subprocess in an empty <code>t.TempDir()</code>,
-with <code>Name: &quot;&quot;</code> so nothing is saved, and <code>-fuzztape.seed=1</code>. It takes the
-shrunk input from the child&rsquo;s log, runs it again with <code>Machine.Exec</code> in the
-parent, and requires an <code>append, flush</code> sequence whose flush fails either its
-error check or byte conservation, and that the child wrote no files.</p>
-<details class="md-accordion"><summary class="md-accordion-summary"><span class="md-accordion-title">Historical v0.3.0 notes</span></summary><div class="md-accordion-body"><p>With fuzztape v0.3.0 the parent logs:</p>
-<div class="md-code">
-<pre class="chroma"><code><span class="line"><span class="cl">mutant discovered and shrunk to 102 bytes:
-</span></span><span class="line"><span class="cl">	append(&#34;\x00\x00\x00\x00\x00\x00\x00\x00&#34;... (64 bytes))
-</span></span><span class="line"><span class="cl">	flush
-</span></span><span class="line"><span class="cl">apply after op 1: flush error after flush(endpoint 17, nil): got &lt;nil&gt;, want short write
-</span></span></code></pre></div>
-<p>The endpoint accepted 17 of 66 bytes with a nil error. The mutant then
-dropped the rest and reported success. For seed 1, shrinking did not reduce the message
-below 64 bytes. The child&rsquo;s <code>op sequence</code> log shows the unshrunk input, so the
-parent&rsquo;s <code>Exec</code> output is the one to read. Normal tests and fuzzing use the
-fixed implementation.</p>
-</div></details><h2 id="run">Run</h2>
-<p>Run from the module root (<code>fuzztape v0.4.0</code>):</p>
+<h1 id="lose-half-an-empty-message">Lose half an empty message</h1>
+<p>Inject a short write in a two-byte header and check exactly which bytes the writer must retry.</p>
+<p>Even an empty message takes two bytes on this stream. Its length header
+is <code>00 00</code>. If a write sends one byte and returns an error, the writer
+owes the receiver exactly one more byte. The planted bug discards it.</p>
+<h2 id="find-the-smallest-useful-message">Find the smallest useful message</h2>
+<p>From the <a href="../docs/quickstart.html#use-the-examples-checkout">examples root</a>,
+run the search and the saved regression.</p>
 <div class="md-code" data-language="Shell">
 <span class="md-code-lang" aria-hidden="true">Shell</span>
-<pre class="chroma"><code><span class="line"><span class="cl">go <span class="nb">test</span> -count<span class="o">=</span><span class="m">1</span> ./framedstream
-</span></span><span class="line"><span class="cl">go <span class="nb">test</span> -race -count<span class="o">=</span><span class="m">1</span> ./framedstream
-</span></span><span class="line"><span class="cl">go <span class="nb">test</span> -count<span class="o">=</span><span class="m">1</span> -run <span class="s1">&#39;^Test(ShortWrite(Regression|Canary)|FramedStreamCorpusAudit|PacketBatchRoundTrip)$&#39;</span> -v ./framedstream
-</span></span><span class="line"><span class="cl">go <span class="nb">test</span> -run <span class="s1">&#39;^$&#39;</span> -fuzz <span class="s1">&#39;^FuzzFramedStream$&#39;</span> -fuzztime<span class="o">=</span>5s -parallel<span class="o">=</span><span class="m">1</span> ./framedstream
+<pre class="chroma"><code><span class="line"><span class="cl">go <span class="nb">test</span> -count<span class="o">=</span><span class="m">1</span> -v ./framedstream -run <span class="s1">&#39;^TestShortWrite(Canary|Regression)$&#39;</span>
 </span></span></code></pre></div>
-<p><code>packet_test.go</code> (<code>TestPacketBatchRoundTrip</code>) also demonstrates pure-Go
-<code>fuzztape.OneOf</code> and <code>fuzztape.SliceOf</code> generator combinators by building
-typed packet batches (ping, ASCII text, binary) and verifying round-trip
-framing across injected short writes. Canary tests live in <code>canary_test.go</code>
-using <code>internal/canarytest</code>.</p>
-<p>Measured output on <code>fuzztape v0.4.0</code>:</p>
+<p>Output excerpt from the discovery run</p>
 <div class="md-code">
-<pre class="chroma"><code><span class="line"><span class="cl">canary_test.go:99: mutant discovered and shrunk to 102 bytes:
-</span></span><span class="line"><span class="cl">	append(&#34;\x00\x00\x00\x00\x00\x00\x00\x00&#34;... (64 bytes))
-</span></span><span class="line"><span class="cl">	flush
-</span></span><span class="line"><span class="cl">--- PASS: TestPacketBatchRoundTrip (0.00s)
+<pre class="chroma"><code><span class="line"><span class="cl">mutant discovered and shrunk to 13 bytes:
+</span></span><span class="line"><span class="cl">    append(&#34;&#34;)
+</span></span><span class="line"><span class="cl">    flush
 </span></span></code></pre></div>
-<p><code>TestFramedStream</code> runs 1,000 <code>Machine.Run</code> cases plus the saved corpus, wraps
-the ops with <code>stats.Wrap</code>, and verifies that every op and key fault branch
-(<code>errPendingFull</code>, short writes, whole writes with a trailing error,
-partial-read errors, complete-frame-with-error, and multi-<code>Read</code> loop faults)
-executed. <code>TestFaultShortWriteRetry</code> checks flush and retry under each
-<code>faults.ReadWriter.ShortWrite</code> shape directly. Each input executes at most 32
-operations.</p>
-<h2 id="limits">Limits</h2>
-<p>This is a sequential in-memory example. It does not test concurrent calls,
-real sockets, deadlines, reconnects, durability, or a transport that claims
-to accept bytes and silently loses them. Fixed behavior is tested under
-scripted faults. These tests make no performance or coverage claim.</p>
+<p>Those 13 bytes encode the test decisions. The message itself has no
+payload. The test passes when the shrunk tape breaks the faulty writer
+and the fixed writer handles it correctly.</p>
+<h2 id="follow-the-missing-bytes">Follow the missing bytes</h2>
+<p>The saved regression uses <code>&quot;A&quot;</code> so you can distinguish the length
+(<code>00 01</code>) from the payload (<code>41</code>). The tape in
+<code>testdata/fuzz/FuzzFramedStream/short-write</code> drives four operations.
+Here is what the fixed writer does.</p>
+<table>
+<thead>
+<tr>
+<th>Operation</th>
+<th>Bytes sent so far</th>
+<th>Bytes still queued</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>append(&quot;A&quot;)</code></td>
+<td>None</td>
+<td><code>00 01 41</code></td>
+</tr>
+<tr>
+<td><code>flush</code> returns <code>io.ErrClosedPipe</code> after one byte</td>
+<td><code>00</code></td>
+<td><code>01 41</code></td>
+</tr>
+<tr>
+<td><code>flush</code> retries the suffix</td>
+<td><code>00 01 41</code></td>
+<td>None</td>
+</tr>
+<tr>
+<td><code>read</code> returns <code>&quot;A&quot;</code></td>
+<td><code>00 01 41</code></td>
+<td>None</td>
+</tr>
+</tbody>
+</table>
+<p>The test uses <code>faults.ReadWriter.ShortWrite</code> to send the first header
+byte and return the error in the same call. Both writers report the
+error. Only the fixed one keeps <code>01 41</code> for the retry.</p>
+<h2 id="catch-the-loss-before-the-retry">Catch the loss before the retry</h2>
+<p>The model encodes every accepted message independently. It predicts
+how many bytes the endpoint accepted, then checks both sides of that
+split after each operation. The wire must contain the expected prefix
+and the queue must hold the remaining suffix.</p>
+<p>That check catches the fault on the first flush. Here is the part of the
+diagnostic that the replay test checks for the missing bytes.</p>
+<div class="md-code">
+<pre class="chroma"><code><span class="line"><span class="cl">wire=00 pending=, want wire=00 pending=0141
+</span></span></code></pre></div>
+<p>For your own writer, account for <code>n</code> before handling <code>err</code>. Keeping
+the whole frame would send the first byte twice. Dropping the whole
+frame loses the suffix. The same check catches either mistake.</p>
+<p>The endpoint runs in memory. The tape chooses faults before I/O starts,
+so changing how many internal reads the parser makes leaves the next
+operation&rsquo;s choices intact.</p>
+<p><a href="../ttlcache/README.html">See how a cache test shrinks a stale timer to three calls</a>.</p>
 
 
             
 
 <footer class="page-footer">
-    <div class="last-updated">Last updated: 2026-12-11</div>
+    <div class="last-updated">Last updated: 2026-12-13</div>
     
 </footer>
 
@@ -2523,15 +2466,15 @@ scripted faults. These tests make no performance or coverage claim.</p>
 
 <nav class="page-nav" aria-label="Page navigation">
   
-  <a href="../docs/field-guide/04-synctest-dpor.html" class="nav-prev" rel="prev">
+  <a href="../ttlcache/README.html" class="nav-prev" rel="prev">
     <span class="nav-label">Previous</span>
-    <span class="nav-title">04. Deterministic Concurrency</span>
+    <span class="nav-title">Shrink a stale timer bug</span>
   </a>
   
   
-  <a href="../transferledger/README.html" class="nav-next" rel="next">
+  <a href="../walstore/README.html" class="nav-next" rel="next">
     <span class="nav-label">Next</span>
-    <span class="nav-title">transferledger — Conservation</span>
+    <span class="nav-title">Lose a write on reopen</span>
   </a>
   
 </nav>

@@ -5,15 +5,15 @@
     <!-- Font Awesome Free 7.2.0 by Fonticons, Inc. (https://fontawesome.com), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/) -->
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>combined-libfuzzer — Go &#43; C</title>
+    <title>Combine Go and C counters</title>
     
+<link rel="icon" href="../favicon.svg">
+<meta name="description" content="The C state machine must respect a change in state even when operations overlap in meaning.">
 
-<meta name="description" content="Fuzz a stateful C machine from Go with combined Go and C coverage feedback under libFuzzer using stock Go (-d=libfuzzer) and LLVM clang (Arrangement C).">
-
-<meta property="og:title" content="combined-libfuzzer — Go &#43; C">
-<meta property="og:description" content="Fuzz a stateful C machine from Go with combined Go and C coverage feedback under libFuzzer using stock Go (-d=libfuzzer) and LLVM clang (Arrangement C).">
+<meta property="og:title" content="Combine Go and C counters">
+<meta property="og:description" content="The C state machine must respect a change in state even when operations overlap in meaning.">
 <meta property="og:type" content="article">
-<meta property="og:site_name" content="fuzztape-examples">
+<meta property="og:site_name" content="Fuzztape">
 
 
 <meta name="twitter:card" content="summary">
@@ -984,7 +984,126 @@
         color: var(--accent, #0969da);
     }
 
-    
+    /* Fuzztape Punch + Print brand layer for md2html.
+ * Palette: warm paper #FAFAF7, cobalt #1845EB, carbon #13161B,
+ * sparse vermilion #C03818; dark mode uses periwinkle #8AA7FF and chalk #FAFAF7. */
+
+:root {
+  --ft-paper: #FAFAF7;
+  --ft-carbon: #13161B;
+  --ft-cobalt: #1845EB;
+  --ft-periwinkle: #8AA7FF;
+  --ft-vermilion: #C03818;
+  --bg: var(--ft-paper);
+  --text-1: var(--ft-carbon);
+  --accent: var(--ft-cobalt);
+  --accent-hover: #1238C4;
+  --accent-soft: rgba(24, 69, 235, 0.09);
+  --accent-line: rgba(24, 69, 235, 0.35);
+  --ft-signature: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzNjYiIGhlaWdodD0iNjQiIHZpZXdCb3g9IjAgMCAzNjYgNjQiIGZpbGw9IiMxODQ1RUIiIGFyaWEtaGlkZGVuPSJ0cnVlIj48cGF0aCBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik00IDYwTDEyIDM0SDRMOCAyMkgxNkwxNyAxOFEyMSA0IDM2IDRINjRMNTkgMThIMzhRMzQgMTggMzMgMjJINTNMNDkgMzRIMjlMMjEgNjBaTTMyIDExYTMuNSAzLjUgMCAxIDAgNyAwYTMuNSAzLjUgMCAxIDAtNyAwTTQ0IDExYTMuNSAzLjUgMCAxIDAgNyAwYTMuNSAzLjUgMCAxIDAtNyAwIi8+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNzggNCkgc2NhbGUoMSAuOTQpIj48cGF0aCB0cmFuc2Zvcm09InRyYW5zbGF0ZSgwIDApIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik01IDUwVjIzSDBWMTRINVYxM1E1IDAgMjAgMEgyOFY5SDIyUTE2IDkgMTYgMTRIMjdWMjNIMTZWNTBaIi8+PHBhdGggdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMzAgMCkiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTAgMTRIMTFWMzVRMTEgNDIgMTcgNDJRMjQgNDIgMjQgMzNWMTRIMzVWNTBIMjRWNDZRMjAgNTEgMTMgNTFRMCA1MSAwIDM3WiIvPjxwYXRoIHRyYW5zZm9ybT0idHJhbnNsYXRlKDY5IDApIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik0wIDE0SDMzVjIyTDE1IDQxSDMzVjUwSDBWNDJMMTggMjNIMFoiLz48cGF0aCB0cmFuc2Zvcm09InRyYW5zbGF0ZSgxMDUgMCkiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTAgMTRIMzNWMjJMMTUgNDFIMzNWNTBIMFY0MkwxOCAyM0gwWiIvPjxwYXRoIHRyYW5zZm9ybT0idHJhbnNsYXRlKDE0MCAwKSIgZmlsbC1ydWxlPSJldmVub2RkIiBkPSJNNiA0SDE3VjE0SDI2VjIzSDE3VjM2UTE3IDQxIDIyIDQxSDI2VjUwSDE5UTYgNTAgNiAzOFYyM0gwVjE0SDZaIi8+PHBhdGggdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTY4IDApIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik0yIDI2UTMgMTMgMjAgMTNRMzYgMTMgMzYgMjhWNTBIMjVWNDZRMjEgNTEgMTMgNTFRMCA1MSAwIDQwUTAgMzAgMTMgMjlMMjUgMjhRMjUgMjEgMTkgMjFRMTMgMjEgMTMgMjZaTTI1IDM1TDE3IDM2UTExIDM2IDExIDQwUTExIDQzIDE2IDQzUTI1IDQzIDI1IDM1WiIvPjxwYXRoIHRyYW5zZm9ybT0idHJhbnNsYXRlKDIwOSAwKSIgZmlsbC1ydWxlPSJldmVub2RkIiBkPSJNMCAxNEgxMVYxOFExNSAxMyAyMiAxM0M0NCAxMyA0NCA1MSAyMyA1MVExNSA1MSAxMSA0NlY2M0gwWk0xOSAyMkM4IDIyIDggNDIgMTkgNDJDMzAgNDIgMzAgMjIgMTkgMjJaIi8+PHBhdGggdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMjUwIDApIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik0zNyAzNUgxMVExMiA0MyAyMCA0M1EyNCA0MyAyNiAzOUgzN1EzNCA1MSAxOSA1MUMtNiA1MSAtNyAxMyAxOSAxM1EzOCAxMyAzNyAzNVpNMTEgMjhIMjZDMjUgMTkgMTMgMTkgMTEgMjhaIi8+PC9nPjwvc3ZnPgo=");
+}
+
+.top-nav-title,
+.sidebar-header h1 {
+  display: block !important;
+  width: 160px !important;
+  height: 28px !important;
+  overflow: hidden;
+  color: transparent !important;
+  font-size: 0 !important;
+  background: var(--ft-signature) left center / contain no-repeat !important;
+}
+
+.sidebar-header h1 {
+  width: 174px !important;
+  height: 31px !important;
+  margin: 0 !important;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) body {
+    background-color: var(--ft-paper);
+    color: var(--ft-carbon);
+  }
+  .ft-brand-dark { display: none; }
+  .ft-brand-light { display: inline-block; }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --accent: var(--ft-periwinkle);
+    --accent-hover: #A9BCFF;
+    --accent-soft: rgba(138, 167, 255, 0.14);
+    --accent-line: rgba(138, 167, 255, 0.45);
+  }
+  .ft-brand-light { display: none; }
+  .ft-brand-dark { display: inline-block; }
+  :root:not([data-theme="light"]) .top-nav-title,
+  :root:not([data-theme="light"]) .sidebar-header h1 {
+    filter: brightness(1.85) saturate(0.75);
+  }
+}
+
+/* Explicit theme toggle support when md2html sets data-theme */
+html[data-theme="light"] body {
+  background-color: var(--ft-paper);
+  color: var(--ft-carbon);
+}
+html[data-theme="light"] .ft-brand-dark { display: none; }
+html[data-theme="light"] .ft-brand-light { display: inline-block; }
+
+html[data-theme="dark"] .ft-brand-light { display: none; }
+html[data-theme="dark"] .ft-brand-dark { display: inline-block; }
+html[data-theme="dark"] {
+  --accent: var(--ft-periwinkle);
+  --accent-hover: #A9BCFF;
+  --accent-soft: rgba(138, 167, 255, 0.14);
+  --accent-line: rgba(138, 167, 255, 0.45);
+}
+html[data-theme="dark"] .top-nav-title,
+html[data-theme="dark"] .sidebar-header h1 {
+  filter: brightness(1.85) saturate(0.75);
+}
+
+blockquote, .callout-warning, [data-callout="warning"] {
+  border-left-color: var(--ft-vermilion);
+}
+
+img[src*="signature-"] {
+  max-width: min(366px, 82vw);
+  height: auto;
+}
+
+img[src*="linux-beak.svg"] {
+  height: 1.15em;
+  width: auto;
+  vertical-align: -0.15em;
+  margin-right: 0.35em;
+}
+
+.ft-print-hero {
+  margin: 1rem 0 1.25rem;
+}
+.ft-print-hero img {
+  display: block;
+  width: 100%;
+  max-width: 720px;
+  height: auto;
+  border-radius: 10px;
+  border: 1px solid rgba(19, 22, 27, 0.12);
+}
+@media (prefers-color-scheme: dark) {
+  .ft-print-hero img {
+    border-color: rgba(250, 250, 247, 0.16);
+  }
+}
+html[data-theme="dark"] .ft-print-hero img {
+  border-color: rgba(250, 250, 247, 0.16);
+}
+
+/* Retain the README logo on GitHub. The docs header already displays it. */
+.main-content > h1 + p + p:has(> img[src$="/brand/signature-cobalt.svg"]:only-child) { display: none; }
+
     @media (prefers-color-scheme: dark) {
 /* Error */ :root:not([data-theme="light"]) .chroma .err { color: #f85149 }
 /* LineLink */ :root:not([data-theme="light"]) .chroma .lnlinks { outline: none; text-decoration: none; color: inherit }
@@ -1296,24 +1415,24 @@
 <style>
      
     :root {
-        --accent: #007D9C;
-        --accent-hover: #007D9C;
-        --accent-soft: color-mix(in srgb, #007D9C 10%, transparent);
-        --accent-line: color-mix(in srgb, #007D9C 40%, transparent);
+        --accent: #1845EB;
+        --accent-hover: #1845EB;
+        --accent-soft: color-mix(in srgb, #1845EB 10%, transparent);
+        --accent-line: color-mix(in srgb, #1845EB 40%, transparent);
     }
     @media (prefers-color-scheme: dark) {
         :root:not([data-theme="light"]) {
-            --accent: #007D9C;
-            --accent-hover: #007D9C;
-            --accent-soft: color-mix(in srgb, #007D9C 14%, transparent);
-            --accent-line: color-mix(in srgb, #007D9C 45%, transparent);
+            --accent: #8AA7FF;
+            --accent-hover: #8AA7FF;
+            --accent-soft: color-mix(in srgb, #8AA7FF 14%, transparent);
+            --accent-line: color-mix(in srgb, #8AA7FF 45%, transparent);
         }
     }
     :root[data-theme="dark"] {
-        --accent: #007D9C;
-        --accent-hover: #007D9C;
-        --accent-soft: color-mix(in srgb, #007D9C 14%, transparent);
-        --accent-line: color-mix(in srgb, #007D9C 45%, transparent);
+        --accent: #8AA7FF;
+        --accent-hover: #8AA7FF;
+        --accent-soft: color-mix(in srgb, #8AA7FF 14%, transparent);
+        --accent-line: color-mix(in srgb, #8AA7FF 45%, transparent);
     }
 </style>
 
@@ -1968,7 +2087,7 @@
             <span class="nav-toggle-bars" aria-hidden="true"></span>
         </button>
         
-        <a class="top-nav-title" href="../">fuzztape-examples</a>
+        <a class="top-nav-title" href="../">Fuzztape</a>
     </div>
     <div class="top-nav-center">
         
@@ -2001,7 +2120,7 @@
     <div class="docs-layout">
         <aside class="sidebar" id="site-sidebar">
             <div class="sidebar-header">
-                <h1>fuzztape-examples</h1>
+                <h1>Fuzztape</h1>
             </div>
             
 
@@ -2010,7 +2129,7 @@
 <ul class="nav-list">
 
   
-    <li class="nav-group">Start Here</li>
+    <li class="nav-group">Overview</li>
     
       
 <ul class="nav-list">
@@ -2019,7 +2138,7 @@
     <li class="nav-item level-1">
       <a href="../index.html">
         
-        Stateful fuzzing in plain go test
+        Stateful testing in Go
       </a>
       
     </li>
@@ -2027,9 +2146,9 @@
 
   
     <li class="nav-item level-1">
-      <a href="../docs/quickstart.html">
+      <a href="../docs/how-it-works.html">
         
-        Quickstart
+        How Fuzztape works
       </a>
       
     </li>
@@ -2039,27 +2158,7 @@
     <li class="nav-item level-1">
       <a href="../docs/compare.html">
         
-        Compare &amp; FAQ
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../docs/api-reference.html">
-        
-        API &amp; Capability Tour
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../docs/cheat-sheet.html">
-        
-        Cheat Sheet &amp; Agent Guide
+        Choose a testing tool
       </a>
       
     </li>
@@ -2071,16 +2170,16 @@
   
 
   
-    <li class="nav-group">Field Guide</li>
+    <li class="nav-group">Get started</li>
     
       
 <ul class="nav-list">
 
   
     <li class="nav-item level-1">
-      <a href="../docs/field-guide/01-four-op-bug.html">
+      <a href="../docs/quickstart.html">
         
-        01. Four-Op Sequence Bugs
+        Write your first test
       </a>
       
     </li>
@@ -2088,29 +2187,9 @@
 
   
     <li class="nav-item level-1">
-      <a href="../docs/field-guide/02-tautological-models.html">
+      <a href="../docs/replay.html">
         
-        02. Non-Tautological Oracles
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../docs/field-guide/03-negative-controls.html">
-        
-        03. Negative-Control Canaries
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../docs/field-guide/04-synctest-dpor.html">
-        
-        04. Deterministic Concurrency
+        Replay a failure in CI
       </a>
       
     </li>
@@ -2122,26 +2201,26 @@
   
 
   
-    <li class="nav-group">Go Examples</li>
+    <li class="nav-group">Featured examples</li>
     
       
 <ul class="nav-list">
+
+  
+    <li class="nav-item level-1">
+      <a href="../ttlcache/README.html">
+        
+        Shrink a stale timer bug
+      </a>
+      
+    </li>
+  
 
   
     <li class="nav-item level-1">
       <a href="../framedstream/README.html">
         
-        framedstream — Partial I/O
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../transferledger/README.html">
-        
-        transferledger — Conservation
+        Lose half an empty message
       </a>
       
     </li>
@@ -2151,58 +2230,17 @@
     <li class="nav-item level-1">
       <a href="../walstore/README.html">
         
-        walstore — Crash-Safe WAL
+        Lose a write on reopen
       </a>
       
     </li>
   
-
-  
-    <li class="nav-item level-1">
-      <a href="../leasepool/README.html">
-        
-        leasepool — Resource Leaks
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../ttlcache/README.html">
-        
-        ttlcache — Stale Expiry
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../boundedrecord/README.html">
-        
-        boundedrecord — Alloc Bounds
-      </a>
-      
-    </li>
-  
-
-</ul>
-
-    
-  
-
-  
-    <li class="nav-group">Concurrency</li>
-    
-      
-<ul class="nav-list">
 
   
     <li class="nav-item level-1">
       <a href="../workqueue/README.html">
         
-        workqueue — FIFO Queue
+        Dequeue one item twice
       </a>
       
     </li>
@@ -2210,19 +2248,9 @@
 
   
     <li class="nav-item level-1">
-      <a href="../walreset/README.html">
+      <a href="../docs/native-coverage.html">
         
-        walreset — WAL-Reset Race
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../cachedstore/README.html">
-        
-        cachedstore — Snapshot Cache
+        See inside a C parser
       </a>
       
     </li>
@@ -2234,16 +2262,16 @@
   
 
   
-    <li class="nav-group">C &amp; Native Fuzzing</li>
+    <li class="nav-group">Field guide</li>
     
       
 <ul class="nav-list">
 
   
     <li class="nav-item level-1">
-      <a href="../docs/fuzzing-c-libraries.html">
+      <a href="../docs/field-guide/01-four-op-bug.html">
         
-        Fuzzing C Libraries
+        1. Lose a write in four calls
       </a>
       
     </li>
@@ -2251,9 +2279,9 @@
 
   
     <li class="nav-item level-1">
-      <a href="../c-libfuzzer/README.html">
+      <a href="../docs/field-guide/02-tautological-models.html">
         
-        c-libfuzzer — C &#43; ASan
+        2. Decide what may survive
       </a>
       
     </li>
@@ -2261,9 +2289,19 @@
 
   
     <li class="nav-item level-1">
-      <a href="README.html" class="active" aria-current="page">
+      <a href="../docs/field-guide/03-negative-controls.html">
         
-        combined-libfuzzer — Go &#43; C
+        3. Test the test
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="../docs/field-guide/04-synctest-dpor.html">
+        
+        4. Control the schedule
       </a>
       
     </li>
@@ -2275,16 +2313,16 @@
   
 
   
-    <li class="nav-group">Research Labs &amp; Evidence</li>
+    <li class="nav-group">Reference</li>
     
       
 <ul class="nav-list">
 
   
     <li class="nav-item level-1">
-      <a href="../ccoverexample/README.html">
+      <a href="../docs/api-reference.html">
         
-        ccoverexample (Prototype)
+        API reference
       </a>
       
     </li>
@@ -2292,9 +2330,9 @@
 
   
     <li class="nav-item level-1">
-      <a href="../swiftcoverexample/README.html">
+      <a href="../docs/cheat-sheet.html">
         
-        swiftcoverexample (Prototype)
+        Agent cheat sheet
       </a>
       
     </li>
@@ -2302,49 +2340,9 @@
 
   
     <li class="nav-item level-1">
-      <a href="../c-libfuzzer/EVIDENCE.html">
+      <a href="../docs/more-examples.html">
         
-        Evidence: c-libfuzzer
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../ccoverexample/EVIDENCE.html">
-        
-        Evidence: ccoverexample
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../swiftcoverexample/EVIDENCE.html">
-        
-        Evidence: swiftcoverexample
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../ccoverexample/design/EXTERNAL_C_COVERAGE.html">
-        
-        Design: External C Coverage
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../ccoverexample/design/DYLIB_DSYM_ATTRIBUTION.html">
-        
-        Design: dSYM Attribution
+        More examples
       </a>
       
     </li>
@@ -2364,61 +2362,21 @@
         <main class="main-content" id="main-content">
             
 
-<nav class="breadcrumb" aria-label="Breadcrumb">
-  <ol>
-    
-    <li><a href="">C &amp; Native Fuzzing</a></li>
-    
-    
-    <li aria-current="page">combined-libfuzzer — Go &#43; C</li>
-    
-  </ol>
-</nav>
-
 
             
-<h1 id="combined-libfuzzer-—-go-+-c">combined-libfuzzer — Go + C</h1>
-<p>Fuzz a stateful C machine from Go with combined Go and C coverage feedback under libFuzzer using stock Go (-d=libfuzzer) and LLVM clang (Arrangement C).</p>
-<table>
-<thead>
-<tr>
-<th>Tier</th>
-<th>OS</th>
-<th>Toolchain</th>
-<th>ASan/UBSan</th>
-<th>Bare <code>go test</code>?</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Practical (Arrangement C)</td>
-<td>macOS / Linux</td>
-<td>Stock Go (<code>go1.27.0</code>, <code>-d=libfuzzer</code>) + LLVM <code>clang</code> (with libFuzzer runtime)</td>
-<td>Optional (C side; default <code>-fsanitize=fuzzer</code>)</td>
-<td>Yes (<code>go test -race ./...</code>)</td>
-</tr>
-</tbody>
-</table>
-<p>This example fuzzes a buggy C state machine from a Go harness with
-coverage feedback from <strong>both</strong> languages, using only a released Go
-toolchain and an LLVM clang. No modified toolchain, no source overlay.</p>
+<h1 id="combine-go-and-c-counters">Combine Go and C counters</h1>
+<p>The C state machine must respect a change in state even when operations overlap in meaning. The <code>combined-libfuzzer</code> test uses <code>Machine.Exec</code>.</p>
+<h2 id="run-the-test">Run the test</h2>
+<p>From the <a href="../docs/quickstart.html#use-the-examples-checkout">examples root</a> with cgo and a C compiler, run the following command.</p>
 <div class="md-code" data-language="Shell">
 <span class="md-code-lang" aria-hidden="true">Shell</span>
-<pre class="chroma"><code><span class="line"><span class="cl">make fuzz
+<pre class="chroma"><code><span class="line"><span class="cl"><span class="o">(</span><span class="nb">cd</span> combined-libfuzzer <span class="o">&amp;&amp;</span> go <span class="nb">test</span> -count<span class="o">=</span><span class="m">1</span> -v . -run <span class="s1">&#39;^TestCrashCanary$&#39;</span><span class="o">)</span>
 </span></span></code></pre></div>
-<p>That command &ldquo;fails&rdquo;: the harness panics, libFuzzer exits non-zero, and
-the crashing input lands in <code>build/crash-*</code>. That failure is the example
-succeeding.</p>
-<h2 id="contract">Contract</h2>
-<p><code>c/machine.c</code> is an ordinary C state machine with five phases. Input 1
-opens (phase 0 to 1), 2 authenticates (1 to 2), 3 stages a privileged
-write (2 to 3), 1 revokes the capability after staging (3 to 4), and 0
-resets from any phase. Any other input leaves the phase alone. The
-invariant: a write must never commit after its capability was revoked.</p>
-<p>The planted bug: in phase 4, input 2 commits anyway. Reaching it takes the
-exact transition sequence 1, 2, 3, 1, 2, and every intermediate phase
-lives in C, so a fuzzer that cannot see C branches has no signal to keep
-the prefixes.</p>
+<p>Output excerpt from Go 1.26.3 on macOS arm64.</p>
+<div class="md-code">
+<pre class="chroma"><code><span class="line"><span class="cl">--- PASS: TestCrashCanary (1.18s)
+</span></span></code></pre></div>
+<p>Keep the reference model in the Go tests. A second copy of the state transitions would give the fuzzer an extra coverage signal.</p>
 <h2 id="machines">Machines</h2>
 <p><code>harness.go</code> builds two <a href="https://github.com/tmc/fuzztape">fuzztape</a>
 machines from one op, <code>step</code>, which draws an input byte and records it
@@ -2440,92 +2398,6 @@ so a step is two bytes only while selectors stay in 0..3. The layout and
 <code>MaxOps</code> of 8 match <a href="../ccoverexample/README.html">../ccoverexample</a>&rsquo;s machine, so
 <code>testdata/crash-canary</code>, <code>00 01 00 02 00 03 00 01 00 02</code>, means steps
 1, 2, 3, 1, 2 under both engines.</p>
-<h2 id="how-the-coverage-is-combined">How the coverage is combined</h2>
-<p>Three mechanisms, one per build step:</p>
-<ol>
-<li>
-<p><strong>The Go compiler has a libFuzzer mode.</strong> Built with
-<code>-gcflags=all=-d=libfuzzer</code>, Go code carries libFuzzer-compatible
-inline 8-bit counters and comparison hooks — the same
-instrumentation <code>go test -fuzz</code> uses internally. The hook
-implementations in the runtime are behind the <code>libfuzzer</code> build
-tag, so <code>-tags=libfuzzer</code> is also required; without it the build
-fails at link with <code>undefined builtin &quot;runtime.libfuzzerTraceConstCmp8&quot;</code>.
-Adding <code>libfuzzer_carchive</code> excludes <code>machine_cgo.go</code> so <code>build/harness.a</code>
-contains no uninstrumented copy of <code>c/machine.c</code>. <code>-buildmode=c-archive</code>
-turns the harness into a C library exporting <code>LLVMFuzzerTestOneInput</code>:</p>
-<div class="md-code" data-language="Shell">
-<span class="md-code-lang" aria-hidden="true">Shell</span>
-<pre class="chroma"><code><span class="line"><span class="cl">go build -tags<span class="o">=</span>libfuzzer,libfuzzer_carchive <span class="se">\
-</span></span></span><span class="line"><span class="cl">	-gcflags<span class="o">=</span><span class="nv">all</span><span class="o">=</span>-d<span class="o">=</span>libfuzzer <span class="se">\
-</span></span></span><span class="line"><span class="cl">	-buildmode<span class="o">=</span>c-archive -o build/harness.a .
-</span></span></code></pre></div>
-</li>
-<li>
-<p><strong>Clang instruments the C the same way.</strong> <code>-fsanitize=fuzzer</code>
-compiles <code>c/machine.c</code> with the identical counter ABI and links
-libFuzzer&rsquo;s runtime, which supplies <code>main</code>:</p>
-<div class="md-code" data-language="Shell">
-<span class="md-code-lang" aria-hidden="true">Shell</span>
-<pre class="chroma"><code><span class="line"><span class="cl">clang -O1 -g -fsanitize<span class="o">=</span>fuzzer -Ic c/machine.c build/harness.a <span class="se">\
-</span></span></span><span class="line"><span class="cl">	-o build/fuzz-machine
-</span></span></code></pre></div>
-</li>
-<li>
-<p><strong>At startup each side registers its counters</strong> with the one
-engine via <code>__sanitizer_cov_8bit_counters_init</code>. libFuzzer then
-retains any input that makes progress in either language.</p>
-<p><code>go1.27.0</code>, <code>fuzztape v0.4.0</code> (<code>make verify</code>):</p>
-<div class="md-code">
-<pre class="chroma"><code><span class="line"><span class="cl">INFO: Loaded 2 modules   (6002 inline 8-bit counters): 21 [0x104654000, 0x104654015), 5981 [0x10668ccd0, 0x10668e42d),
-</span></span></code></pre></div>
-<p>21 counters are the C machine; the rest are the Go harness, fuzztape,
-and the runtime. <code>make verify</code> asserts this line. The harness also
-exports <code>LLVMFuzzerInitialize</code> to force the Go runtime (which
-bootstraps asynchronously in c-archive mode) to finish starting
-before libFuzzer begins; without that barrier the registration races
-the banner, though counters register and guide fuzzing either way.</p>
-</li>
-</ol>
-<details class="md-accordion"><summary class="md-accordion-summary"><span class="md-accordion-title">Historical v0.3.0 notes</span></summary><div class="md-accordion-body"><p>Historical <code>go1.27.0</code>, <code>fuzztape v0.3.0</code> (<code>make verify</code>):</p>
-<div class="md-code">
-<pre class="chroma"><code><span class="line"><span class="cl">INFO: Loaded 2 modules   (5909 inline 8-bit counters): 21 [...], 5888 [...]
-</span></span></code></pre></div>
-</div></details><h2 id="what-fuzzing-finds">What fuzzing finds</h2>
-<p>A real <code>make fuzz</code> run ends:</p>
-<div class="md-code">
-<pre class="chroma"><code><span class="line"><span class="cl">panic: C machine committed a privileged write after revocation
-</span></span><span class="line"><span class="cl">==71347== ERROR: libFuzzer: deadly signal
-</span></span><span class="line"><span class="cl">artifact_prefix=&#39;build/&#39;; Test unit written to build/crash-597b9764075a0f4c22823fbd3588cffe8fbc8bbf
-</span></span></code></pre></div>
-<p>Replay a crash with <code>build/fuzz-machine build/crash-&lt;hash&gt;</code>, or decode it
-in Go:</p>
-<div class="md-code">
-<pre class="chroma"><code><span class="line"><span class="cl">$ go test -run TestCrashFile -crash build/crash-597b9764075a0f4c22823fbd3588cffe8fbc8bbf
-</span></span><span class="line"><span class="cl">--- FAIL: TestCrashFile (0.00s)
-</span></span><span class="line"><span class="cl">    harness_test.go:178: 0201030201037f037b030c040404040404040404040430020201010102020104040401040404010101 decodes to steps [1 2 3 4 1 1 2]
-</span></span><span class="line"><span class="cl">    harness_test.go:180: check after op 6: C machine committed a privileged write after revocation
-</span></span></code></pre></div>
-<p>That crash is 41 bytes, and its steps include ones that change nothing
-(4 in phase 3, a second 1 in phase 4). libFuzzer&rsquo;s minimizer reduces it to
-the 10-byte minimum, steps 1, 2, 3, 1, 2:</p>
-<div class="md-code">
-<pre class="chroma"><code><span class="line"><span class="cl">$ build/fuzz-machine -minimize_crash=1 -runs=20000 -exact_artifact_path=build/minimized \
-</span></span><span class="line"><span class="cl">	build/crash-597b9764075a0f4c22823fbd3588cffe8fbc8bbf
-</span></span><span class="line"><span class="cl">CRASH_MIN: failed to minimize beyond build/minimized (10 bytes), exiting
-</span></span><span class="line"><span class="cl">$ go test -run TestCrashFile -crash build/minimized
-</span></span><span class="line"><span class="cl">    harness_test.go:178: 02010302010301010102 decodes to steps [1 2 3 1 2]
-</span></span></code></pre></div>
-<p>The minimized tape keeps nonzero selector bytes; any of 0..3 decodes to
-the same step. <code>testdata/crash-canary</code> is the same sequence with zero
-selectors.</p>
-<p>Speed, on an Apple M4 Max running other jobs at the same time: 20 runs
-with <code>-seed=1</code> to <code>20</code> all crashed, after 6,619 to 91,520 executions
-(median about 39,000) and 0.9 to 10.3 seconds (median about 3).</p>
-<p><code>make control</code> is the experiment without C coverage: it links
-<code>c/machine.c</code> without <code>-fsanitize=fuzzer</code>, so libFuzzer loads only the
-Go module, and fuzzes for 60 seconds. In five runs it found nothing,
-after 0.4 to 2.2 million executions each.</p>
 <h2 id="tests">Tests</h2>
 <p><code>go test -race ./...</code> runs:</p>
 <ul>
@@ -2537,27 +2409,8 @@ phase, through both machines; the C and the model must agree on every
 phase, and the two machines on every record and failure. It requires
 at least one tape to hit the bug, so the test cannot silently stop
 reaching phase 4;</li>
-<li><code>TestDiffMachine</code>: <code>diffMachine.Run</code> over 500 uniformly random tapes,
-which rarely get past phase 1 and never find the bug. That is the
-point of the example, not a gap in the test;</li>
-<li><code>TestCrashCanary</code>: <code>testdata/crash-canary</code> must fail both machines
-in the check after op 4 with steps 1, 2, 3, 1, 2, make
-<code>LLVMFuzzerTestOneInput</code> panic with the oracle&rsquo;s message, and pass when
-one step shorter. It then rebuilds the test binary with
-<code>-DCOMBINED_DISABLE_REVOKED_COMMIT</code>, which removes the bug, and
-requires the canary to pass there and end in phase 4;</li>
-<li><code>Example</code>: the canary&rsquo;s decoded steps and failure.</li>
-</ul>
-<h2 id="requirements">Requirements</h2>
-<ul>
-<li>A released Go toolchain (nothing pinned; <code>-d=libfuzzer</code> and the
-<code>libfuzzer</code> tag are undocumented internals but are what OSS-Fuzz
-builds on).</li>
-<li>A clang whose runtime includes libFuzzer. Apple&rsquo;s Xcode clang
-ships without <code>libclang_rt.fuzzer_osx.a</code> and cannot do the final
-link; the Makefile prefers <code>$(brew --prefix llvm)/bin/clang</code> and
-accepts <code>make CLANG=/path/to/clang</code>. <code>make check</code> needs only the
-compiler, not the runtime.</li>
+<li><code>TestDiffMachine</code>: <code>diffMachine.Run</code> checks 500 uniformly random tapes
+against the Go reference.</li>
 </ul>
 <h2 id="limits-and-trade-offs">Limits and trade-offs</h2>
 <ul>
@@ -2573,19 +2426,17 @@ to be kept in step with fuzztape&rsquo;s decoder by hand.</li>
 <li>This arrangement gives up the native <code>go test -fuzz</code> UX: there is no
 <code>testing.F</code>, no typed <code>f.Fuzz</code> arguments, and no <code>testdata/fuzz</code>
 corpus management — the entry point is a raw <code>LLVMFuzzerTestOneInput</code>
-and corpus and crash handling are libFuzzer&rsquo;s. The sibling
-<a href="../ccoverexample/README.html">../ccoverexample</a> explores the other direction:
-keeping the native Go fuzzer and feeding it C counters, which today
-requires overlaying two files of <code>internal/fuzz</code> on a pinned toolchain.
-See <a href="../docs/fuzzing-c-libraries.html">../docs/fuzzing-c-libraries.md</a>
-for how the arrangements compare.</li>
+and corpus and crash handling are libFuzzer&rsquo;s. The
+<a href="../ccoverexample/README.html">C coverage prototype</a> explores the opposite
+arrangement.</li>
 </ul>
+<p><a href="../fullstackshop/README.html">Next, check checkout totals</a></p>
 
 
             
 
 <footer class="page-footer">
-    <div class="last-updated">Last updated: 2026-12-11</div>
+    <div class="last-updated">Last updated: 2026-12-13</div>
     
 </footer>
 
@@ -2594,16 +2445,8 @@ for how the arrangements compare.</li>
 
 <nav class="page-nav" aria-label="Page navigation">
   
-  <a href="../c-libfuzzer/README.html" class="nav-prev" rel="prev">
-    <span class="nav-label">Previous</span>
-    <span class="nav-title">c-libfuzzer — C &#43; ASan</span>
-  </a>
+  <span class="nav-prev-empty"></span>
   
-  
-  <a href="../ccoverexample/README.html" class="nav-next" rel="next">
-    <span class="nav-label">Next</span>
-    <span class="nav-title">ccoverexample (Prototype)</span>
-  </a>
   
 </nav>
 

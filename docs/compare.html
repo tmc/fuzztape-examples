@@ -5,15 +5,15 @@
     <!-- Font Awesome Free 7.2.0 by Fonticons, Inc. (https://fontawesome.com), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/) -->
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Compare &amp; FAQ</title>
+    <title>Choose a testing tool</title>
     
+<link rel="icon" href="../favicon.svg">
+<meta name="description" content="Decide who generates inputs, how to express a sequence, and what to keep after a failure.">
 
-<meta name="description" content="Architectural comparison of fuzztape against go test -fuzz, pgregory.net/rapid, and hegel-go, plus answers to common engineering questions.">
-
-<meta property="og:title" content="Compare &amp; FAQ">
-<meta property="og:description" content="Architectural comparison of fuzztape against go test -fuzz, pgregory.net/rapid, and hegel-go, plus answers to common engineering questions.">
+<meta property="og:title" content="Choose a testing tool">
+<meta property="og:description" content="Decide who generates inputs, how to express a sequence, and what to keep after a failure.">
 <meta property="og:type" content="article">
-<meta property="og:site_name" content="fuzztape-examples">
+<meta property="og:site_name" content="Fuzztape">
 
 
 <meta name="twitter:card" content="summary">
@@ -984,7 +984,126 @@
         color: var(--accent, #0969da);
     }
 
-    
+    /* Fuzztape Punch + Print brand layer for md2html.
+ * Palette: warm paper #FAFAF7, cobalt #1845EB, carbon #13161B,
+ * sparse vermilion #C03818; dark mode uses periwinkle #8AA7FF and chalk #FAFAF7. */
+
+:root {
+  --ft-paper: #FAFAF7;
+  --ft-carbon: #13161B;
+  --ft-cobalt: #1845EB;
+  --ft-periwinkle: #8AA7FF;
+  --ft-vermilion: #C03818;
+  --bg: var(--ft-paper);
+  --text-1: var(--ft-carbon);
+  --accent: var(--ft-cobalt);
+  --accent-hover: #1238C4;
+  --accent-soft: rgba(24, 69, 235, 0.09);
+  --accent-line: rgba(24, 69, 235, 0.35);
+  --ft-signature: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzNjYiIGhlaWdodD0iNjQiIHZpZXdCb3g9IjAgMCAzNjYgNjQiIGZpbGw9IiMxODQ1RUIiIGFyaWEtaGlkZGVuPSJ0cnVlIj48cGF0aCBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik00IDYwTDEyIDM0SDRMOCAyMkgxNkwxNyAxOFEyMSA0IDM2IDRINjRMNTkgMThIMzhRMzQgMTggMzMgMjJINTNMNDkgMzRIMjlMMjEgNjBaTTMyIDExYTMuNSAzLjUgMCAxIDAgNyAwYTMuNSAzLjUgMCAxIDAtNyAwTTQ0IDExYTMuNSAzLjUgMCAxIDAgNyAwYTMuNSAzLjUgMCAxIDAtNyAwIi8+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNzggNCkgc2NhbGUoMSAuOTQpIj48cGF0aCB0cmFuc2Zvcm09InRyYW5zbGF0ZSgwIDApIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik01IDUwVjIzSDBWMTRINVYxM1E1IDAgMjAgMEgyOFY5SDIyUTE2IDkgMTYgMTRIMjdWMjNIMTZWNTBaIi8+PHBhdGggdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMzAgMCkiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTAgMTRIMTFWMzVRMTEgNDIgMTcgNDJRMjQgNDIgMjQgMzNWMTRIMzVWNTBIMjRWNDZRMjAgNTEgMTMgNTFRMCA1MSAwIDM3WiIvPjxwYXRoIHRyYW5zZm9ybT0idHJhbnNsYXRlKDY5IDApIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik0wIDE0SDMzVjIyTDE1IDQxSDMzVjUwSDBWNDJMMTggMjNIMFoiLz48cGF0aCB0cmFuc2Zvcm09InRyYW5zbGF0ZSgxMDUgMCkiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTAgMTRIMzNWMjJMMTUgNDFIMzNWNTBIMFY0MkwxOCAyM0gwWiIvPjxwYXRoIHRyYW5zZm9ybT0idHJhbnNsYXRlKDE0MCAwKSIgZmlsbC1ydWxlPSJldmVub2RkIiBkPSJNNiA0SDE3VjE0SDI2VjIzSDE3VjM2UTE3IDQxIDIyIDQxSDI2VjUwSDE5UTYgNTAgNiAzOFYyM0gwVjE0SDZaIi8+PHBhdGggdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTY4IDApIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik0yIDI2UTMgMTMgMjAgMTNRMzYgMTMgMzYgMjhWNTBIMjVWNDZRMjEgNTEgMTMgNTFRMCA1MSAwIDQwUTAgMzAgMTMgMjlMMjUgMjhRMjUgMjEgMTkgMjFRMTMgMjEgMTMgMjZaTTI1IDM1TDE3IDM2UTExIDM2IDExIDQwUTExIDQzIDE2IDQzUTI1IDQzIDI1IDM1WiIvPjxwYXRoIHRyYW5zZm9ybT0idHJhbnNsYXRlKDIwOSAwKSIgZmlsbC1ydWxlPSJldmVub2RkIiBkPSJNMCAxNEgxMVYxOFExNSAxMyAyMiAxM0M0NCAxMyA0NCA1MSAyMyA1MVExNSA1MSAxMSA0NlY2M0gwWk0xOSAyMkM4IDIyIDggNDIgMTkgNDJDMzAgNDIgMzAgMjIgMTkgMjJaIi8+PHBhdGggdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMjUwIDApIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik0zNyAzNUgxMVExMiA0MyAyMCA0M1EyNCA0MyAyNiAzOUgzN1EzNCA1MSAxOSA1MUMtNiA1MSAtNyAxMyAxOSAxM1EzOCAxMyAzNyAzNVpNMTEgMjhIMjZDMjUgMTkgMTMgMTkgMTEgMjhaIi8+PC9nPjwvc3ZnPgo=");
+}
+
+.top-nav-title,
+.sidebar-header h1 {
+  display: block !important;
+  width: 160px !important;
+  height: 28px !important;
+  overflow: hidden;
+  color: transparent !important;
+  font-size: 0 !important;
+  background: var(--ft-signature) left center / contain no-repeat !important;
+}
+
+.sidebar-header h1 {
+  width: 174px !important;
+  height: 31px !important;
+  margin: 0 !important;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) body {
+    background-color: var(--ft-paper);
+    color: var(--ft-carbon);
+  }
+  .ft-brand-dark { display: none; }
+  .ft-brand-light { display: inline-block; }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --accent: var(--ft-periwinkle);
+    --accent-hover: #A9BCFF;
+    --accent-soft: rgba(138, 167, 255, 0.14);
+    --accent-line: rgba(138, 167, 255, 0.45);
+  }
+  .ft-brand-light { display: none; }
+  .ft-brand-dark { display: inline-block; }
+  :root:not([data-theme="light"]) .top-nav-title,
+  :root:not([data-theme="light"]) .sidebar-header h1 {
+    filter: brightness(1.85) saturate(0.75);
+  }
+}
+
+/* Explicit theme toggle support when md2html sets data-theme */
+html[data-theme="light"] body {
+  background-color: var(--ft-paper);
+  color: var(--ft-carbon);
+}
+html[data-theme="light"] .ft-brand-dark { display: none; }
+html[data-theme="light"] .ft-brand-light { display: inline-block; }
+
+html[data-theme="dark"] .ft-brand-light { display: none; }
+html[data-theme="dark"] .ft-brand-dark { display: inline-block; }
+html[data-theme="dark"] {
+  --accent: var(--ft-periwinkle);
+  --accent-hover: #A9BCFF;
+  --accent-soft: rgba(138, 167, 255, 0.14);
+  --accent-line: rgba(138, 167, 255, 0.45);
+}
+html[data-theme="dark"] .top-nav-title,
+html[data-theme="dark"] .sidebar-header h1 {
+  filter: brightness(1.85) saturate(0.75);
+}
+
+blockquote, .callout-warning, [data-callout="warning"] {
+  border-left-color: var(--ft-vermilion);
+}
+
+img[src*="signature-"] {
+  max-width: min(366px, 82vw);
+  height: auto;
+}
+
+img[src*="linux-beak.svg"] {
+  height: 1.15em;
+  width: auto;
+  vertical-align: -0.15em;
+  margin-right: 0.35em;
+}
+
+.ft-print-hero {
+  margin: 1rem 0 1.25rem;
+}
+.ft-print-hero img {
+  display: block;
+  width: 100%;
+  max-width: 720px;
+  height: auto;
+  border-radius: 10px;
+  border: 1px solid rgba(19, 22, 27, 0.12);
+}
+@media (prefers-color-scheme: dark) {
+  .ft-print-hero img {
+    border-color: rgba(250, 250, 247, 0.16);
+  }
+}
+html[data-theme="dark"] .ft-print-hero img {
+  border-color: rgba(250, 250, 247, 0.16);
+}
+
+/* Retain the README logo on GitHub. The docs header already displays it. */
+.main-content > h1 + p + p:has(> img[src$="/brand/signature-cobalt.svg"]:only-child) { display: none; }
+
     @media (prefers-color-scheme: dark) {
 /* Error */ :root:not([data-theme="light"]) .chroma .err { color: #f85149 }
 /* LineLink */ :root:not([data-theme="light"]) .chroma .lnlinks { outline: none; text-decoration: none; color: inherit }
@@ -1296,24 +1415,24 @@
 <style>
      
     :root {
-        --accent: #007D9C;
-        --accent-hover: #007D9C;
-        --accent-soft: color-mix(in srgb, #007D9C 10%, transparent);
-        --accent-line: color-mix(in srgb, #007D9C 40%, transparent);
+        --accent: #1845EB;
+        --accent-hover: #1845EB;
+        --accent-soft: color-mix(in srgb, #1845EB 10%, transparent);
+        --accent-line: color-mix(in srgb, #1845EB 40%, transparent);
     }
     @media (prefers-color-scheme: dark) {
         :root:not([data-theme="light"]) {
-            --accent: #007D9C;
-            --accent-hover: #007D9C;
-            --accent-soft: color-mix(in srgb, #007D9C 14%, transparent);
-            --accent-line: color-mix(in srgb, #007D9C 45%, transparent);
+            --accent: #8AA7FF;
+            --accent-hover: #8AA7FF;
+            --accent-soft: color-mix(in srgb, #8AA7FF 14%, transparent);
+            --accent-line: color-mix(in srgb, #8AA7FF 45%, transparent);
         }
     }
     :root[data-theme="dark"] {
-        --accent: #007D9C;
-        --accent-hover: #007D9C;
-        --accent-soft: color-mix(in srgb, #007D9C 14%, transparent);
-        --accent-line: color-mix(in srgb, #007D9C 45%, transparent);
+        --accent: #8AA7FF;
+        --accent-hover: #8AA7FF;
+        --accent-soft: color-mix(in srgb, #8AA7FF 14%, transparent);
+        --accent-line: color-mix(in srgb, #8AA7FF 45%, transparent);
     }
 </style>
 
@@ -1968,7 +2087,7 @@
             <span class="nav-toggle-bars" aria-hidden="true"></span>
         </button>
         
-        <a class="top-nav-title" href="../">fuzztape-examples</a>
+        <a class="top-nav-title" href="../">Fuzztape</a>
     </div>
     <div class="top-nav-center">
         
@@ -2001,7 +2120,7 @@
     <div class="docs-layout">
         <aside class="sidebar" id="site-sidebar">
             <div class="sidebar-header">
-                <h1>fuzztape-examples</h1>
+                <h1>Fuzztape</h1>
             </div>
             
 
@@ -2010,7 +2129,7 @@
 <ul class="nav-list">
 
   
-    <li class="nav-group">Start Here</li>
+    <li class="nav-group">Overview</li>
     
       
 <ul class="nav-list">
@@ -2019,7 +2138,7 @@
     <li class="nav-item level-1">
       <a href="../index.html">
         
-        Stateful fuzzing in plain go test
+        Stateful testing in Go
       </a>
       
     </li>
@@ -2027,9 +2146,9 @@
 
   
     <li class="nav-item level-1">
-      <a href="quickstart.html">
+      <a href="how-it-works.html">
         
-        Quickstart
+        How Fuzztape works
       </a>
       
     </li>
@@ -2039,27 +2158,7 @@
     <li class="nav-item level-1">
       <a href="compare.html" class="active" aria-current="page">
         
-        Compare &amp; FAQ
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="api-reference.html">
-        
-        API &amp; Capability Tour
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="cheat-sheet.html">
-        
-        Cheat Sheet &amp; Agent Guide
+        Choose a testing tool
       </a>
       
     </li>
@@ -2071,16 +2170,16 @@
   
 
   
-    <li class="nav-group">Field Guide</li>
+    <li class="nav-group">Get started</li>
     
       
 <ul class="nav-list">
 
   
     <li class="nav-item level-1">
-      <a href="field-guide/01-four-op-bug.html">
+      <a href="quickstart.html">
         
-        01. Four-Op Sequence Bugs
+        Write your first test
       </a>
       
     </li>
@@ -2088,29 +2187,9 @@
 
   
     <li class="nav-item level-1">
-      <a href="field-guide/02-tautological-models.html">
+      <a href="replay.html">
         
-        02. Non-Tautological Oracles
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="field-guide/03-negative-controls.html">
-        
-        03. Negative-Control Canaries
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="field-guide/04-synctest-dpor.html">
-        
-        04. Deterministic Concurrency
+        Replay a failure in CI
       </a>
       
     </li>
@@ -2122,26 +2201,26 @@
   
 
   
-    <li class="nav-group">Go Examples</li>
+    <li class="nav-group">Featured examples</li>
     
       
 <ul class="nav-list">
+
+  
+    <li class="nav-item level-1">
+      <a href="../ttlcache/README.html">
+        
+        Shrink a stale timer bug
+      </a>
+      
+    </li>
+  
 
   
     <li class="nav-item level-1">
       <a href="../framedstream/README.html">
         
-        framedstream — Partial I/O
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../transferledger/README.html">
-        
-        transferledger — Conservation
+        Lose half an empty message
       </a>
       
     </li>
@@ -2151,58 +2230,17 @@
     <li class="nav-item level-1">
       <a href="../walstore/README.html">
         
-        walstore — Crash-Safe WAL
+        Lose a write on reopen
       </a>
       
     </li>
   
-
-  
-    <li class="nav-item level-1">
-      <a href="../leasepool/README.html">
-        
-        leasepool — Resource Leaks
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../ttlcache/README.html">
-        
-        ttlcache — Stale Expiry
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../boundedrecord/README.html">
-        
-        boundedrecord — Alloc Bounds
-      </a>
-      
-    </li>
-  
-
-</ul>
-
-    
-  
-
-  
-    <li class="nav-group">Concurrency</li>
-    
-      
-<ul class="nav-list">
 
   
     <li class="nav-item level-1">
       <a href="../workqueue/README.html">
         
-        workqueue — FIFO Queue
+        Dequeue one item twice
       </a>
       
     </li>
@@ -2210,19 +2248,9 @@
 
   
     <li class="nav-item level-1">
-      <a href="../walreset/README.html">
+      <a href="native-coverage.html">
         
-        walreset — WAL-Reset Race
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../cachedstore/README.html">
-        
-        cachedstore — Snapshot Cache
+        See inside a C parser
       </a>
       
     </li>
@@ -2234,16 +2262,16 @@
   
 
   
-    <li class="nav-group">C &amp; Native Fuzzing</li>
+    <li class="nav-group">Field guide</li>
     
       
 <ul class="nav-list">
 
   
     <li class="nav-item level-1">
-      <a href="fuzzing-c-libraries.html">
+      <a href="field-guide/01-four-op-bug.html">
         
-        Fuzzing C Libraries
+        1. Lose a write in four calls
       </a>
       
     </li>
@@ -2251,9 +2279,9 @@
 
   
     <li class="nav-item level-1">
-      <a href="../c-libfuzzer/README.html">
+      <a href="field-guide/02-tautological-models.html">
         
-        c-libfuzzer — C &#43; ASan
+        2. Decide what may survive
       </a>
       
     </li>
@@ -2261,9 +2289,19 @@
 
   
     <li class="nav-item level-1">
-      <a href="../combined-libfuzzer/README.html">
+      <a href="field-guide/03-negative-controls.html">
         
-        combined-libfuzzer — Go &#43; C
+        3. Test the test
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="field-guide/04-synctest-dpor.html">
+        
+        4. Control the schedule
       </a>
       
     </li>
@@ -2275,16 +2313,16 @@
   
 
   
-    <li class="nav-group">Research Labs &amp; Evidence</li>
+    <li class="nav-group">Reference</li>
     
       
 <ul class="nav-list">
 
   
     <li class="nav-item level-1">
-      <a href="../ccoverexample/README.html">
+      <a href="api-reference.html">
         
-        ccoverexample (Prototype)
+        API reference
       </a>
       
     </li>
@@ -2292,9 +2330,9 @@
 
   
     <li class="nav-item level-1">
-      <a href="../swiftcoverexample/README.html">
+      <a href="cheat-sheet.html">
         
-        swiftcoverexample (Prototype)
+        Agent cheat sheet
       </a>
       
     </li>
@@ -2302,49 +2340,9 @@
 
   
     <li class="nav-item level-1">
-      <a href="../c-libfuzzer/EVIDENCE.html">
+      <a href="more-examples.html">
         
-        Evidence: c-libfuzzer
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../ccoverexample/EVIDENCE.html">
-        
-        Evidence: ccoverexample
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../swiftcoverexample/EVIDENCE.html">
-        
-        Evidence: swiftcoverexample
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../ccoverexample/design/EXTERNAL_C_COVERAGE.html">
-        
-        Design: External C Coverage
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../ccoverexample/design/DYLIB_DSYM_ATTRIBUTION.html">
-        
-        Design: dSYM Attribution
+        More examples
       </a>
       
     </li>
@@ -2367,118 +2365,87 @@
 <nav class="breadcrumb" aria-label="Breadcrumb">
   <ol>
     
-    <li><a href="">Start Here</a></li>
+    <li><a href="">Overview</a></li>
     
     
-    <li aria-current="page">Compare &amp; FAQ</li>
+    <li aria-current="page">Choose a testing tool</li>
     
   </ol>
 </nav>
 
 
             
-<h1 id="compare-&amp;-faq">Compare &amp; FAQ</h1>
-<p>Architectural comparison of fuzztape against go test -fuzz, pgregory.net/rapid, and hegel-go, plus answers to common engineering questions.</p>
-<p>This page compares <code>fuzztape</code> against <code>go test -fuzz</code>, <code>pgregory.net/rapid</code>, and <code>hegel-go</code> (<code>hegel.dev</code>) on architecture and tradeoffs. It intentionally avoids single-machine microbenchmarks so every claim stays verifiable from the design of each tool.</p>
-<h2 id="architectural-comparison">Architectural comparison</h2>
+<h1 id="choose-a-testing-tool">Choose a testing tool</h1>
+<p>Decide who generates inputs, how to express a sequence, and what to keep after a failure.</p>
+<p>Start with the smallest test that can express the failure. If you already
+know the three calls that break a cache, write a regression test. If you
+want to vary their order, arguments and timing, decide who should choose
+each of those things.</p>
 <table>
 <thead>
 <tr>
-<th>Dimension</th>
-<th><code>fuzztape</code></th>
-<th><code>go test -fuzz</code> (raw)</th>
-<th><code>pgregory.net/rapid</code></th>
-<th><code>hegel-go</code> (<code>hegel.dev</code>)</th>
+<th>When you need…</th>
+<th>Try</th>
+<th>How to express the cache test</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><strong>Primary model</strong></td>
-<td>Stateful <code>Machine</code> over a flat byte tape</td>
-<td>Coverage-guided byte/primitive fuzzing</td>
-<td>Property-based testing &amp; state machines</td>
-<td>Cross-language Hypothesis-style structured choice engine</td>
+<td>Coverage feedback on an existing input format</td>
+<td><a href="https://go.dev/doc/security/fuzz/">Go fuzzing</a></td>
+<td>Accept bytes in <code>testing.F</code> and decode calls in the target. Go manages the corpus and minimizes failures.</td>
 </tr>
 <tr>
-<td><strong>Shared <code>go test</code> / <code>-fuzz</code> corpus</strong></td>
-<td>Yes — one <code>testdata/fuzz/</code> corpus drives <code>Machine.Run</code> and <code>Machine.Fuzz</code></td>
-<td>Built-in for raw <code>Fuzz*</code> targets only</td>
-<td>Optional via <code>MakeFuzz</code> adapter</td>
-<td>Separate engine/protocol lifecycle</td>
+<td>Generated Go values or a state machine</td>
+<td><a href="https://pkg.go.dev/pgregory.net/rapid">rapid</a></td>
+<td>Draw lifetimes and use <code>T.Repeat</code> to select actions.</td>
 </tr>
 <tr>
-<td><strong>Shrinking model</strong></td>
-<td>Op-boundary + byte-tape shrinking (<code>Machine.Splits</code>)</td>
-<td>Byte-level minimization only</td>
-<td>Integrated bitstream shrinking</td>
-<td>Structured choice-tree shrinking (Hypothesis heritage)</td>
+<td>Explicit generator and shrinker combinations</td>
+<td><a href="https://pkg.go.dev/github.com/leanovate/gopter">gopter</a></td>
+<td>Define a generator for a sequence of calls and choose how to shrink it.</td>
 </tr>
 <tr>
-<td><strong>Concurrency determinism</strong></td>
-<td>Built-in <code>sched</code> + <code>testing/synctest</code> <code>Bubble</code> + <code>linear.Assert</code></td>
-<td>None built in</td>
-<td>None built in</td>
-<td>None built in</td>
+<td>A property testing engine with several language bindings</td>
+<td><a href="https://hegel.dev/">Hegel</a></td>
+<td>Use <code>hegel.Draw</code> in Go to generate a list of updates and check the cache after each.</td>
 </tr>
 <tr>
-<td><strong>Dependency footprint</strong></td>
-<td>Zero third-party deps (Go stdlib only)</td>
-<td>Built into Go toolchain</td>
-<td>Pure Go, zero external deps</td>
-<td>Requires Hegel backend/protocol runtime</td>
+<td>Automated exploration through a browser</td>
+<td><a href="https://antithesishq.github.io/bombadil/browser/1-introduction.html">Bombadil</a></td>
+<td>Exercise the UI and check what a user sees after a refresh.</td>
 </tr>
 <tr>
-<td><strong>Cross-language / engine bridge</strong></td>
-<td><code>Machine.Exec([]byte)</code> works under <code>go test</code>, libFuzzer, C, and Swift</td>
-<td>Go-only (<code>-d=libfuzzer</code> for C)</td>
-<td>Go-only</td>
-<td>Multi-language by design (Python, Rust, Go, etc.)</td>
+<td>Fake time and a wait for blocked goroutines</td>
+<td><a href="https://pkg.go.dev/testing/synctest">testing/synctest</a></td>
+<td>Run the timer in a bubble. Supply the calls yourself.</td>
 </tr>
 <tr>
-<td><strong>Regression export &amp; lock-in</strong></td>
-<td><code>repro.WriteFile</code> emits gofmt-formatted Go tests; minimal op traces transcribe to plain <code>testing.T</code></td>
-<td>Saved <code>testdata/fuzz/</code> seed files</td>
-<td><code>-rapid.seed</code> / <code>rapid.Check</code> replay</td>
-<td>Replay via Hegel test runner</td>
+<td>One saved sequence for random tests and Go fuzzing</td>
+<td><a href="quickstart.html">Fuzztape</a></td>
+<td>Define <code>put</code> and <code>tick</code> once. Give <code>Run</code> and <code>Fuzz</code> the same machine and corpus name.</td>
 </tr>
 </tbody>
 </table>
-<h2 id="where-hegel-go-and-rapid-lead">Where <code>hegel-go</code> and <code>rapid</code> lead</h2>
-<p>Be candid about the tradeoffs before picking a tool:</p>
-<ul>
-<li><strong>Where <code>hegel-go</code> (<code>hegel.dev</code>) leads:</strong> <code>hegel-go</code> inherits Hypothesis&rsquo;s structured choice-sequence engine and sophisticated shrinking passes over rich typed generators. For deeply nested algebraic data types, complex generator combinators, or teams sharing one property-testing model across multiple languages, <code>hegel-go</code>&rsquo;s choice-node shrinking and search heuristics are stronger than raw byte-tape decoding.</li>
-<li><strong>Where <code>pgregory.net/rapid</code> leads:</strong> <code>rapid</code> is battle-tested across the Go ecosystem with zero external dependencies, a concise <code>rapid.Check(t, ...)</code> API, and strong integrated shrinking for pure property-based tests where you do not need coverage-guided corpus persistence, <code>testing/synctest</code> scheduling, or libFuzzer interoperability.</li>
-<li><strong>Where <code>fuzztape</code> fits:</strong> <code>fuzztape</code> is built for stateful Go systems where you want coverage-guided <code>go test -fuzz</code> and fast deterministic <code>go test</code> sharing one corpus, built-in <code>testing/synctest</code> concurrency scheduling + linearizability checks, I/O fault and allocation budgets, and engine-agnostic <code>Machine.Exec([]byte)</code> replay (including C/libFuzzer).</li>
-</ul>
-<h2 id="top-5-faq">Top 5 FAQ</h2>
-<h3 id="1-why-not-just-use-go-test-fuzz-directly">1. Why not just use <code>go test -fuzz</code> directly?</h3>
-<p>Raw <code>go test -fuzz</code> hands you <code>[]byte</code> (or scalar primitives) and minimizes failures at the byte level. Writing a stateful harness by hand means re-implementing operation dispatch, preconditions, model pairing, op-level shrinking, corpus auditing, and readable failure traces on every package. <code>fuzztape</code> keeps Go&rsquo;s native coverage-guided fuzzer and <code>testdata/fuzz/</code> format while giving you named operations, op-boundary shrinking, and deterministic <code>Machine.Run</code> replay.</p>
-<h3 id="2-why-not-pgregory-net/rapid-or-hegel-go">2. Why not <code>pgregory.net/rapid</code> or <code>hegel-go</code>?</h3>
-<p>If you want pure property-based testing with rich shrinking over typed generators and do not need coverage-guided <code>go test -fuzz</code> corpora, <code>rapid</code> or <code>hegel-go</code> are great choices. Choose <code>fuzztape</code> when you specifically want:</p>
-<ul>
-<li>One <code>testdata/fuzz/</code> corpus shared between <code>go test</code> and <code>go test -fuzz</code>.</li>
-<li>Deterministic concurrency testing with <code>sched</code>, <code>testing/synctest</code> bubbles, and <code>linear.Assert</code>.</li>
-<li>Engine-agnostic <code>Machine.Exec([]byte)</code> harnesses that also run under libFuzzer against C or Swift code.</li>
-</ul>
-<h3 id="3-doesn-t-byte-tape-decoding-break-when-i-add-an-operation">3. Doesn&rsquo;t byte-tape decoding break when I add an operation?</h3>
-<p>Yes — a byte tape is a positional encoding, so changing the <code>Ops</code> slice or generator draws can change what an old seed decodes to. That is why <code>fuzztape</code> provides <code>corpus.Audit</code> and why every example in this repo pairs saved seeds with <code>TestCorpusAudit</code> and subprocess negative-control canaries (<code>TestCanary</code>). If a refactor silently changes what a seed means, <code>TestCorpusAudit</code> fails loudly instead of letting a stale seed pass vacuously.</p>
-<h3 id="4-are-we-locked-into-fuzztape-if-we-ever-want-to-drop-the-dependency">4. Are we locked into <code>fuzztape</code> if we ever want to drop the dependency?</h3>
-<p>No. <code>fuzztape</code> has zero third-party dependencies of its own, and when it finds a bug it prints the minimal named operation sequence (such as <code>put</code>, <code>crash</code>, <code>put</code>, <code>reopen</code>).</p>
-<div class="admonition adm-tip">
-<p><strong>Zero lock-in:</strong> <code>repro.WriteFile</code> turns any failing tape into a gofmt-formatted Go regression test with the shrunk operation trace in comments, and because the minimal sequence is just plain calls on your own types (<code>Put</code>, <code>Crash</code>, <code>Put</code>, <code>Open</code>), a transcribed regression test outlives <code>fuzztape</code> completely:</p>
-<div class="md-code" data-language="Shell">
-<span class="md-code-lang" aria-hidden="true">Shell</span>
-<pre class="chroma"><code><span class="line"><span class="cl">go mod edit -droprequire github.com/tmc/fuzztape <span class="o">&amp;&amp;</span> go <span class="nb">test</span> -run TestRegression
-</span></span></code></pre></div>
-</div>
-<h3 id="5-why-does-fuzztape-require-go-1-26+">5. Why does <code>fuzztape</code> require Go 1.26+?</h3>
-<p><code>fuzztape</code>&rsquo;s <code>Bubble: true</code> mode and deterministic concurrency scheduler (<code>sched</code>) build directly on Go&rsquo;s standard library <code>testing/synctest</code> package without external runtimes or build tags. Targeting Go 1.26+ keeps the entire library dependency-free while supporting deterministic virtual time and goroutine-leak detection out of the box.</p>
+<h2 id="what-does-a-tape-buy-you">What does a tape buy you?</h2>
+<p>A tape can drive a partial write, a clock tick and a queue operation in
+one test. Shrinking can remove entire operations. In return, you own the
+decoder. Reordering operations or changing how a lifetime is drawn can
+change what a saved file means. <a href="replay.html">Check the decoded arguments</a>
+when upgrading a harness.</p>
+<p>For concurrency, <code>synctest</code> and Fuzztape work together. A bubble controls
+time. <a href="field-guide/04-synctest-dpor.html">Explicit scheduling points</a> give
+the tape a choice of which worker to release.</p>
+<h2 id="can-i-keep-a-failure-without-fuzztape">Can I keep a failure without Fuzztape?</h2>
+<p>Yes. Translate the short trace into calls on the real API and assert the
+observable result. A test emitted by <code>repro.WriteFile</code> still calls the
+machine, so keep its harness if you choose that route.</p>
 
 
             
 
 <footer class="page-footer">
-    <div class="last-updated">Last updated: 2026-12-11</div>
+    <div class="last-updated">Last updated: 2026-12-13</div>
     
 </footer>
 
@@ -2487,15 +2454,15 @@
 
 <nav class="page-nav" aria-label="Page navigation">
   
-  <a href="quickstart.html" class="nav-prev" rel="prev">
+  <a href="how-it-works.html" class="nav-prev" rel="prev">
     <span class="nav-label">Previous</span>
-    <span class="nav-title">Quickstart</span>
+    <span class="nav-title">How Fuzztape works</span>
   </a>
   
   
-  <a href="api-reference.html" class="nav-next" rel="next">
+  <a href="quickstart.html" class="nav-next" rel="next">
     <span class="nav-label">Next</span>
-    <span class="nav-title">API &amp; Capability Tour</span>
+    <span class="nav-title">Write your first test</span>
   </a>
   
 </nav>

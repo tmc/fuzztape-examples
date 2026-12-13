@@ -1,7 +1,25 @@
 ---
-title: transferledger — Conservation
-description: "Atomic multi-account transfer ledger tested with model.Pair, recorded ops, balance conservation invariants, and precondition strategies."
+title: Conserve the balance
+description: "A failed transfer must leave every account unchanged."
 ---
+
+A failed transfer must leave every account unchanged. The `transferledger` test uses `model.Pair`.
+
+## Run the test
+
+From the [examples root](../docs/quickstart.md#use-the-examples-checkout), run the following command.
+
+```sh
+go test -count=1 -v ./transferledger -run '^TestTransferCanary$'
+```
+
+Output excerpt from Go 1.26.3 on macOS arm64.
+
+```text
+--- PASS: TestTransferCanary (0.01s)
+```
+
+The error code can be right while the debit is wrong. Check the total after the call.
 
 ## Contract
 
@@ -28,6 +46,23 @@ from `Machine.Exec` carries its argument: `transfer(0, -1, 2)`, not just
 After every op, `Check` verifies `len(accounts) == count`, per-account
 bounds `[0, 9]`, conservation of the total created balance, and, through
 `model.Equal`, a snapshot of `balance(id)` for every ID in `-1..4`.
+
+## Keep the meaning of a seed
+
+The ledger draws values from `-1` through an upper bound. Its saved tapes
+encode each value as an offset from `-1`. Starting in v0.5.0, `IntRange`
+across zero draws the sign separately. That changes where the next
+operation begins. The ledger uses `t.IntN(high+2) - 1` to keep the old
+encoding explicit.
+
+```sh
+go test -count=1 -v ./transferledger -run '^TestTransfer(Replay|Canary)$'
+```
+
+Check the calls as well as the outcome. The missing-destination tape
+must still create an account with balance 1 and attempt to transfer 1
+to account 4. A tape that never attempts that transfer can pass on the
+faulty ledger too.
 
 ## `When` vs `OpOver` vs `T.Rejectf`
 
@@ -63,8 +98,8 @@ runs.
 The seeds in `testdata/fuzz/FuzzTransfers/` are shared by `Machine.Run`
 and `FuzzTransfers`. `TestTransferReplay` pins each seed's calls with
 their arguments and the model state the fixed ledger ends in, so a
-decoding change (such as v0.3.0's `IntN`) that changes a seed's meaning
-fails the test:
+decoding change (such as v0.3.0's `IntN` or v0.5.0's signed `IntRange`)
+that changes a seed's meaning fails the test:
 
 | Seed | Calls |
 |------|-------|
@@ -95,39 +130,10 @@ the model, so the op passes; the next `Check` catches the lost money.
   failure. Arguments are logged, not asserted, so the test does not pin
   the shrinker.
 
-With `-fuzztape.seed=1`, the first random case (353 bytes) fails after 3
-ops, `create(9)`, `transfer(1, -1, 8)`, `transfer(0, 2, 2)`, with
-`total=7, want 9`. It shrinks to 51 bytes:
-
-```text
-shrunk to 51 bytes: ["create(7)" "transfer(0, -1, 2)"]: balance conservation violated: total=5, want 7
-```
-
-The arguments come from the test's rendering of `Result.Records`.
-`Machine.Run`'s own `op sequence` log prints op names only. The shrunk
-input stays at 51 bytes because `Tape.IntN` reads a whole `uint64` for
-any selector byte above 3, and value bisection only walks bytes toward
-zero; it does not remove the bytes a smaller value no longer needs.
-
-## Run
-
-From the module root (`fuzztape v0.4.0`):
-
-```sh
-go test -race -count=1 ./transferledger
-go test -count=1 -run='^TestTransfer(Canary|Rejectf)$' -v ./transferledger
-go test -run='^$' -fuzz='^FuzzTransfers$' -fuzztime=5s -parallel=1 ./transferledger
-```
-
-Measured output on `fuzztape v0.4.0`:
-
-```text
-canary_test.go:125: shrunk to 51 bytes: ["create(7)" "transfer(0, -1, 2)"]: balance conservation violated: total=5, want 7
-machine_test.go:216: transfer_distinct: applied=282 rejected=225 (44.4% rejected)
-```
-
 ## Limits
 
 This is a sequential, in-memory ledger. It does not test persistence,
 concurrent transfers, overflow beyond the 0–9 balance range, or real
 payment systems.
+
+[Next, recover a log prefix](../walstore/README.md)
