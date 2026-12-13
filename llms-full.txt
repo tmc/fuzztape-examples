@@ -1834,8 +1834,8 @@ and skips nested modules.
 | `run -time 60s` | Budget one minute per target. |
 | `test ./...` | Run Go tests with the command's toolchain overlays. |
 
-The [v0.6.0 preview](api-reference.md) also describes `overlay` and
-`covgen`. The v0.5.0 command does not include those subcommands.
+The v0.5.0 command does not include the candidate’s `overlay` and
+`covgen` subcommands.
 
 
 --- docs/exp/README.html
