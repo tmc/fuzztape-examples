@@ -5,8 +5,6 @@ description: "Drive your Go system with random operation sequences, shrink failu
 
 ![Fuzztape](docs/assets/brand/signature-cobalt.svg)
 
-Drive your Go system with random operation sequences, shrink failures to small reproducers, and share one corpus between `go test` and `go test -fuzz`.
-
 0 deps · Go 1.26+ · v0.6.0 · [GitHub](https://github.com/tmc/fuzztape) · [pkg.go.dev](https://pkg.go.dev/github.com/tmc/fuzztape) · [Agent Guide](docs/cheat-sheet.md)
 
 **[Replay & JSON Verdicts](docs/replay.md)** — Shrink a saved failure with `Machine.Shrink`, replay its verified `ft1_` token against a fix, and read the `-fuzztape.report` JSONL verdict.
