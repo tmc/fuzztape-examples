@@ -2076,6 +2076,7 @@ html[data-theme="dark"] .ft-print-hero img {
     }
 </style>
 
+<link rel="stylesheet" href="../../scripts/site.css">
 </head>
 <body>
     <a class="skip-link" href="#main-content">Skip to content</a>
@@ -2189,7 +2190,89 @@ html[data-theme="dark"] .ft-print-hero img {
     <li class="nav-item level-1">
       <a href="../replay.html">
         
-        Replay a failure in CI
+        Shrink and replay a failure
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="../ci.html">
+        
+        Keep a regression in CI
+      </a>
+      
+    </li>
+  
+
+</ul>
+
+    
+  
+
+  
+    <li class="nav-group">Interface walkthroughs</li>
+    
+      
+<ul class="nav-list">
+
+  
+    <li class="nav-item level-1">
+      <a href="../browser.html">
+        
+        Why is Alice on Bob&#39;s page?
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="../terminal.html">
+        
+        Close a stuck help dialog
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="../webcover.html">
+        
+        Follow a click into Go
+      </a>
+      
+    </li>
+  
+
+</ul>
+
+    
+  
+
+  
+    <li class="nav-group">Statechart discovery</li>
+    
+      
+<ul class="nav-list">
+
+  
+    <li class="nav-item level-1">
+      <a href="../statechart-learn-walkthrough.html">
+        
+        Learn a combination lock
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="../bubbles-list-recovery.html">
+        
+        Recover a Bubble Tea list
       </a>
       
     </li>
@@ -2322,7 +2405,27 @@ html[data-theme="dark"] .ft-print-hero img {
     <li class="nav-item level-1">
       <a href="../api-reference.html">
         
-        API reference
+        API preview (v0.6.0)
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="../cli.html">
+        
+        Test flags and CLI
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="README.html">
+        
+        Experimental tools and drivers
       </a>
       
     </li>
@@ -2370,12 +2473,13 @@ html[data-theme="dark"] .ft-print-hero img {
 <h2 id="browsertest-—-headless-chromium/brave-+-fetch-reordering"><code>browsertest</code> — headless Chromium/Brave + fetch reordering</h2>
 <p><code>github.com/tmc/fuzztape-exp/browsertest</code> manages a single headless Chromium-family browser (preferring Brave on macOS, falling back to Chrome/Chromium on <code>PATH</code>) via <code>chromedp</code>, calling <code>Browser.Reset</code> between cases to clear storage and reload the target page.</p>
 <p>Its standout primitive is <code>Gate</code>, which wraps an <code>http.Handler</code> on a local <code>httptest.Server</code> so in-flight browser <code>fetch</code> requests pause on the server until a <code>fuzztape.Op</code> releases them in any tape-chosen order:</p>
-<ul>
-<li><strong>Why it matters:</strong> client-side async UI races (stale search responses overwriting newer ones, double-submit cart bugs) become 100% deterministic and replay identically under <code>-fuzztape.replay</code>.</li>
-<li><strong>Standalone artifacts:</strong> <code>ExportCDPScript</code> / <code>WriteCDPScriptFile</code> export shrunk runs as replayable CDP scripts.</li>
-</ul>
+<p>The tape controls the release order. The browser still schedules its own
+work. <a href="../browser.html">Replay a stale profile</a> to see how to check the DOM
+after the replies settle. Use <code>ExportCDPScript</code> or <code>WriteCDPScriptFile</code>
+to export script steps. To see which code a click reached, try
+<a href="../webcover.html">the webcover checkout</a>.</p>
 <h2 id="tuitest-—-headless-pty-&amp;-vt100-terminal-apps"><code>tuitest</code> — headless PTY &amp; VT100 terminal apps</h2>
-<p><code>github.com/tmc/fuzztape-exp/tuitest</code> launches interactive terminal applications (such as <code>bubbletea</code> or <code>tview</code> apps) inside a fresh PTY with a deterministic environment (<code>TERM=xterm-256color</code>, <code>NO_COLOR=1</code>) backed by a VT100 emulator.</p>
+<p>The <code>github.com/tmc/fuzztape-exp/tuitest</code> driver launches interactive applications in a fresh PTY with a terminal emulator. It sets defaults including <code>TERM=xterm-256color</code> and <code>NO_COLOR=1</code>.</p>
 <div class="md-code" data-language="Go">
 <span class="md-code-lang" aria-hidden="true">Go</span>
 <pre class="chroma"><code><span class="line"><span class="cl"><span class="nx">term</span><span class="p">,</span><span class="w"> </span><span class="nx">err</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">tuitest</span><span class="p">.</span><span class="nf">Start</span><span class="p">(</span><span class="nx">ctx</span><span class="p">,</span><span class="w"> </span><span class="nx">cfg</span><span class="p">,</span><span class="w"> </span><span class="s">&#34;./myapp&#34;</span><span class="p">)</span><span class="w">
@@ -2385,7 +2489,10 @@ html[data-theme="dark"] .ft-print-hero img {
 </span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nx">tuitest</span><span class="p">.</span><span class="nf">ResizeOp</span><span class="p">(</span><span class="s">&#34;resize&#34;</span><span class="p">,</span><span class="w"> </span><span class="nx">getTerm</span><span class="p">,</span><span class="w"> </span><span class="p">[][</span><span class="mi">2</span><span class="p">]</span><span class="kt">int</span><span class="p">{{</span><span class="mi">80</span><span class="p">,</span><span class="w"> </span><span class="mi">24</span><span class="p">},</span><span class="w"> </span><span class="p">{</span><span class="mi">120</span><span class="p">,</span><span class="w"> </span><span class="mi">40</span><span class="p">}}),</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="p">}</span><span class="w">
 </span></span></span></code></pre></div>
-<p>Every op waits until the terminal output stream goes quiet rather than sleeping, and <code>Term.String()</code> renders the normalized screen cells so <code>fuzztape</code> prints the exact visible screen after each shrunk step.</p>
+<p>After sending input or resizing, the driver waits for a quiet interval.
+The application can still have work pending. Use <code>Term.String()</code> to
+record the screen, and check for a visible result as in the
+<a href="../terminal.html">stuck help dialog</a>.</p>
 <h2 id="macostest-—-native-macos-accessibility-ax-driver"><code>macostest</code> — native macOS Accessibility (AX) driver</h2>
 <p><code>github.com/tmc/fuzztape-exp/macostest</code> drives native macOS desktop applications through the Accessibility (AX) API on <code>darwin</code> (compiling cleanly to an <code>ErrUnsupported</code> stub on non-darwin platforms).</p>
 <div class="md-code" data-language="Go">
@@ -3176,5 +3283,6 @@ platform.</p>
     })();
 </script>
 
+<script defer src="../../scripts/site.js" data-demo=""></script>
 </body>
 </html>

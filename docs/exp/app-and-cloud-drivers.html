@@ -2076,6 +2076,7 @@ html[data-theme="dark"] .ft-print-hero img {
     }
 </style>
 
+<link rel="stylesheet" href="../../scripts/site.css">
 </head>
 <body>
     <a class="skip-link" href="#main-content">Skip to content</a>
@@ -2189,7 +2190,89 @@ html[data-theme="dark"] .ft-print-hero img {
     <li class="nav-item level-1">
       <a href="../replay.html">
         
-        Replay a failure in CI
+        Shrink and replay a failure
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="../ci.html">
+        
+        Keep a regression in CI
+      </a>
+      
+    </li>
+  
+
+</ul>
+
+    
+  
+
+  
+    <li class="nav-group">Interface walkthroughs</li>
+    
+      
+<ul class="nav-list">
+
+  
+    <li class="nav-item level-1">
+      <a href="../browser.html">
+        
+        Why is Alice on Bob&#39;s page?
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="../terminal.html">
+        
+        Close a stuck help dialog
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="../webcover.html">
+        
+        Follow a click into Go
+      </a>
+      
+    </li>
+  
+
+</ul>
+
+    
+  
+
+  
+    <li class="nav-group">Statechart discovery</li>
+    
+      
+<ul class="nav-list">
+
+  
+    <li class="nav-item level-1">
+      <a href="../statechart-learn-walkthrough.html">
+        
+        Learn a combination lock
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="../bubbles-list-recovery.html">
+        
+        Recover a Bubble Tea list
       </a>
       
     </li>
@@ -2322,7 +2405,27 @@ html[data-theme="dark"] .ft-print-hero img {
     <li class="nav-item level-1">
       <a href="../api-reference.html">
         
-        API reference
+        API preview (v0.6.0)
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="../cli.html">
+        
+        Test flags and CLI
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="README.html">
+        
+        Experimental tools and drivers
       </a>
       
     </li>
@@ -2374,8 +2477,8 @@ dependencies instead of a local workspace.</p>
 <p>Workflow engines, Kubernetes reconcilers, and authorization evaluators often execute an entire run inside a single framework call where callbacks cannot safely draw from a <code>*fuzztape.T</code> tape. <code>temporaltest</code>, <code>controllertest</code>, and <code>authztest</code> all solve this with <strong>schedule-then-run</strong> (built on <code>fuzztape-exp/schedule</code>):</p>
 <ol>
 <li><strong>Draw:</strong> consume all randomness up front from <code>*fuzztape.T</code> into a plain data <code>Schedule</code> (timed events, faults, mutations, queries).</li>
-<li><strong>Run:</strong> execute the target deterministically against that <code>Schedule</code>—callbacks and mocks never read from the tape.</li>
-<li><strong>Shrink:</strong> <code>fuzztape</code> shrinks the tape, which shrinks the <code>Schedule</code> directly to the minimal failing timeline, and replays identically via <code>ft1_</code>.</li>
+<li><strong>Run the schedule.</strong> Supply the choices to callbacks and mocks so they can run without reading the tape.</li>
+<li><strong>Shrink the tape.</strong> Try a shorter schedule and verify the same failure. An <code>ft1_</code> token can repeat choices, but external timing may still vary.</li>
 </ol>
 <h2 id="temporaltest-—-temporal-workflows"><code>temporaltest</code> — Temporal workflows</h2>
 <p><code>github.com/tmc/fuzztape-exp/temporaltest</code> drives <code>go.temporal.io/sdk</code> workflows using <code>testsuite.TestWorkflowEnvironment</code> (and optional real Temporal DevServer runs via <code>TEMPORAL_CLI</code> for <code>ReplayCompat</code> and <code>RunWithWorkerCrash</code>).</p>
@@ -2413,7 +2516,7 @@ dependencies instead of a local workspace.</p>
 <p><code>github.com/tmc/fuzztape-exp/rafttest</code> runs an in-process cluster of <code>go.etcd.io/raft/v3</code> <code>RawNode</code> instances under <code>fuzztape</code> ops (<code>campaign</code>, <code>tick</code>, <code>deliver</code>, <code>drop</code>, <code>propose</code>, <code>restart</code>) and checks recorded cluster traces against a Raft TLA+ specification via <code>github.com/tmc/fuzztape/tlaplus</code>:</p>
 <ul>
 <li><strong>Safety invariants verified per step:</strong> <code>ElectionSafety</code>, <code>LogMatching</code>, <code>StateMachineSafety</code>, <code>LeaderCompleteness</code>, and <code>CommittedStability</code>.</li>
-<li><strong>Determinism note:</strong> <code>go.etcd.io/raft/v3</code> draws randomized election timeouts from an unseeded package-level <code>globalRand</code>; <code>Cluster.Campaign</code> triggers elections explicitly from the tape so <code>ft1_</code> tokens replay deterministically across processes.</li>
+<li><strong>Election timing.</strong> Use <code>Cluster.Campaign</code> to trigger elections explicitly. Randomized timeouts can still affect a run that advances the clock. Verify the observed history on replay.</li>
 </ul>
 <h2 id="clitest-—-coverage-guided-go-cli-fuzzing-&amp;-script-synthesis"><code>clitest</code> — coverage-guided Go CLI fuzzing &amp; script synthesis</h2>
 <p><code>github.com/tmc/fuzztape-exp/clitest</code> compiles Go CLIs with <code>go build -cover</code> (plus a counter-flushing overlay) and installs them into an <code>rsc.io/script</code> engine. Every command run through <code>Session.Run</code> reports its covered basic blocks back to <code>fuzztape.T.Target</code>.</p>
@@ -3189,5 +3292,6 @@ package tests in the exact driver module you plan to use.</p>
     })();
 </script>
 
+<script defer src="../../scripts/site.js" data-demo=""></script>
 </body>
 </html>

@@ -58,8 +58,8 @@ input decodes to a bounded op sequence applied to a fresh system
 under test (or a `model.Pair` comparing C against a Go reference),
 with an invariant checked after every step:
 
-This excerpt uses the helpers in
-[ccoverexample/machine_test.go](https://github.com/tmc/fuzztape-examples/blob/main/ccoverexample/machine_test.go).
+This excerpt uses the [C state machine](../ccoverexample/README.md#run-the-deterministic-tests)
+helpers in `ccoverexample/machine_test.go`.
 `stepOp` compares the resulting C and Go states and records the input
 byte with `NewRecordedOp`. The optional C-only oracle checks for a
 commit after revocation.
@@ -126,15 +126,16 @@ Worked examples you can run directly with bare `go test -race ./...`:
 and [combined-libfuzzer](../combined-libfuzzer/README.md)
 (`cd combined-libfuzzer && go test -race ./...`) both run their
 `fuzztape.Machine` harnesses under stock `go test` without extra link
-flags. (The C-blind negative-control bug itself — gated behind
-`CCOVER_CANARY=1` so default runs stay green — lives in
-[ccoverexample/machine_test.go](https://github.com/tmc/fuzztape-examples/blob/main/ccoverexample/machine_test.go);
-because `ccoverexample` compiles its C target into a separate archive
-passed via `CGO_LDFLAGS`, run it with `./scripts/test-local.sh` rather
-than bare `go test`.)
+flags.
+
+The [C coverage example](../ccoverexample/README.md#run-the-deterministic-tests)
+builds a separate archive and passes it through `CGO_LDFLAGS`. Run
+`ccoverexample/scripts/test-local.sh` from the examples root. The check
+in `ccoverexample/machine_test.go` uses `CCOVER_CANARY=1` to enable the
+negative control.
 
 Stock Go also supports C resource-leak checking across cgo without any
-overlay or libFuzzer build: [ccoverexample/budget_test.go](https://github.com/tmc/fuzztape-examples/blob/main/ccoverexample/budget_test.go)
+overlay or libFuzzer build. The test in `ccoverexample/budget_test.go`
 uses `budget.Ledger.Check` (alongside `budget.Alloc` and `OpOver`) to
 catch a C handle leak (`-DCCOVER_HANDLE_LEAK`) directly under
 `./scripts/test-local.sh`.
@@ -167,8 +168,8 @@ native `go test` UX is gone — corpus and crashes are libFuzzer's.
 The [packet parser example](../c-libfuzzer/README.md) also uses the
 same machine in Go tests. Its libFuzzer entry point calls
 `parserMachine.Exec` and panics if the result reports a failure.
-Four named [Go corpus seeds](https://github.com/tmc/fuzztape-examples/blob/main/c-libfuzzer/testdata/seeds) pin the
-decoded operations across the two entry points.
+Four named [Go corpus seeds](../c-libfuzzer/README.md#seeds) in
+`c-libfuzzer/testdata/seeds` pin the decoded operations across both entry points.
 
 ## Arrangement C: libFuzzer drives, combined Go + C coverage
 
@@ -206,7 +207,7 @@ the same tape format as `ccoverexample`. Each step consumes an
 consume one byte. Larger selectors also consume eight more, so only the
 small selectors give a two-byte step.
 
-This excerpt from [combined-libfuzzer/harness.go](https://github.com/tmc/fuzztape-examples/blob/main/combined-libfuzzer/harness.go)
+This excerpt from `combined-libfuzzer/harness.go`
 calls the shared machine decoder. The C oracle runs after every step.
 
 ```go
@@ -240,8 +241,8 @@ on a clang that ships libFuzzer's runtime (Apple's Xcode clang does
 not; use LLVM from Homebrew).
 
 The [combined libFuzzer example](../combined-libfuzzer/README.md)
-walks through the build. [harness_test.go](https://github.com/tmc/fuzztape-examples/blob/main/combined-libfuzzer/harness_test.go)
-checks replay and the C oracle.
+walks through the build. The [tests](../combined-libfuzzer/README.md#tests)
+in `combined-libfuzzer/harness_test.go` check replay and the C oracle.
 
 ## Arrangement D (research): native Go fuzzer, C counters appended
 

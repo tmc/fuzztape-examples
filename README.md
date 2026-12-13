@@ -9,7 +9,7 @@ Fuzztape is a Go library for testing what happens **between calls**.
 You write the operations and a rule they must preserve. Fuzztape tries
 different sequences and reduces a failure to a short example.
 
-**[Write your first test](docs/quickstart.md)** · [How it works](docs/how-it-works.md) · [Compare tools](docs/compare.md)
+**[Write your first test with v0.5.0](docs/quickstart.md)** · [How it works](docs/how-it-works.md) · [Compare tools](docs/compare.md)
 
 ## Why did the cache delete a fresh entry?
 
@@ -21,24 +21,9 @@ after Fuzztape shrinks a 94-byte input.
 94 → 26 bytes: put("a", "", 1), put("a", "", 2), advance(1)
 ```
 
-Try it from the [configured examples checkout](docs/quickstart.md#use-the-examples-checkout).
-
-```sh
-go test -count=1 -v ./ttlcache -run '^(TestShrinkRefresh|TestCache|FuzzCache)$' -fuzztape.seed=1
-```
-
-Look for these lines among the results.
-
-```text
-=== RUN   TestCache/seed/refresh
---- PASS: TestShrinkRefresh
-=== RUN   FuzzCache/refresh
-```
-
-The shrink test passes when the three calls break the faulty cache and
-the repaired cache keeps the key. Both `refresh` lines refer to the
-original file in `testdata/fuzz/FuzzCache/`. To run just the shorter
-case against the repair, [replay the printed token](docs/replay.md).
+The [full cache example](ttlcache/README.md) and the smaller
+[tutorial cache](docs/quickstart.md) both run on Fuzztape v0.5.0.
+Both expose the same mistake. Their input formats and byte counts differ.
 
 ## One test, two ways to search
 
@@ -56,6 +41,9 @@ Keep a failing input with the fix so the next ordinary test run checks it.
 
 ## Examples by problem
 
+The first four examples run from the [repository root](docs/quickstart.md#use-the-examples-checkout)
+with published v0.5.0. The C parser has its own module and needs a C compiler.
+
 | What can go wrong? | What to look for |
 | --- | --- |
 | [A timer deletes a fresh entry](ttlcache/README.md) | Three calls explain a stale deadline. |
@@ -65,6 +53,15 @@ Keep a failing input with the fix so the next ordinary test run checks it.
 | [A C parser accepts a bad checksum](docs/native-coverage.md) | A Go reference checks the answer while C coverage guides the search. |
 
 [More examples](docs/more-examples.md) · [Field guide](docs/field-guide/01-four-op-bug.md) · [API reference](docs/api-reference.md)
+
+## Explore an interface
+
+- [Deliver two browser responses out of order](docs/browser.md).
+- [Press Escape and see why a terminal dialog stays open](docs/terminal.md).
+- [Follow a checkout click to a line of Go](docs/webcover.md).
+
+The site lets you step through recorded runs. Running the underlying
+tests requires [experimental packages](docs/exp/README.md) from local checkouts.
 
 ## Contributing
 

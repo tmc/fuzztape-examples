@@ -5,12 +5,12 @@
     <!-- Font Awesome Free 7.2.0 by Fonticons, Inc. (https://fontawesome.com), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/) -->
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Replay a failure in CI</title>
+    <title>Shrink and replay a failure</title>
     
 <link rel="icon" href="../favicon.svg">
 <meta name="description" content="Shrink a saved TTL cache regression with Machine.Shrink, replay its verified ft1_ token against a fix, and check the -fuzztape.report JSONL verdict.">
 
-<meta property="og:title" content="Replay a failure in CI">
+<meta property="og:title" content="Shrink and replay a failure">
 <meta property="og:description" content="Shrink a saved TTL cache regression with Machine.Shrink, replay its verified ft1_ token against a fix, and check the -fuzztape.report JSONL verdict.">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Fuzztape">
@@ -2076,6 +2076,7 @@ html[data-theme="dark"] .ft-print-hero img {
     }
 </style>
 
+<link rel="stylesheet" href="../scripts/site.css">
 </head>
 <body>
     <a class="skip-link" href="#main-content">Skip to content</a>
@@ -2189,7 +2190,89 @@ html[data-theme="dark"] .ft-print-hero img {
     <li class="nav-item level-1">
       <a href="replay.html" class="active" aria-current="page">
         
-        Replay a failure in CI
+        Shrink and replay a failure
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="ci.html">
+        
+        Keep a regression in CI
+      </a>
+      
+    </li>
+  
+
+</ul>
+
+    
+  
+
+  
+    <li class="nav-group">Interface walkthroughs</li>
+    
+      
+<ul class="nav-list">
+
+  
+    <li class="nav-item level-1">
+      <a href="browser.html">
+        
+        Why is Alice on Bob&#39;s page?
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="terminal.html">
+        
+        Close a stuck help dialog
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="webcover.html">
+        
+        Follow a click into Go
+      </a>
+      
+    </li>
+  
+
+</ul>
+
+    
+  
+
+  
+    <li class="nav-group">Statechart discovery</li>
+    
+      
+<ul class="nav-list">
+
+  
+    <li class="nav-item level-1">
+      <a href="statechart-learn-walkthrough.html">
+        
+        Learn a combination lock
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="bubbles-list-recovery.html">
+        
+        Recover a Bubble Tea list
       </a>
       
     </li>
@@ -2322,7 +2405,27 @@ html[data-theme="dark"] .ft-print-hero img {
     <li class="nav-item level-1">
       <a href="api-reference.html">
         
-        API reference
+        API preview (v0.6.0)
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="cli.html">
+        
+        Test flags and CLI
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="exp/README.html">
+        
+        Experimental tools and drivers
       </a>
       
     </li>
@@ -2365,18 +2468,20 @@ html[data-theme="dark"] .ft-print-hero img {
 <nav class="breadcrumb" aria-label="Breadcrumb">
   <ol>
     
-    <li><a href="">Get started</a></li>
+    <li><a href="quickstart.html">Get started</a></li>
     
     
-    <li aria-current="page">Replay a failure in CI</li>
+    <li aria-current="page">Shrink and replay a failure</li>
     
   </ol>
 </nav>
 
 
             
-<h1 id="replay-a-failure-in-ci">Replay a failure in CI</h1>
+<h1 id="shrink-and-replay-a-failure">Shrink and replay a failure</h1>
 <p>Shrink a saved TTL cache regression with Machine.Shrink, replay its verified ft1_ token against a fix, and check the -fuzztape.report JSONL verdict.</p>
+<p>This walkthrough uses the examples module on v0.5.0. For the scratch cache,
+<a href="ci.html">run the saved input in CI</a>.</p>
 <p>A cache refresh should extend a key&rsquo;s lifetime. The <a href="../ttlcache/README.html">TTL cache example</a>
 has a faulty implementation that lets the old timer evict the refreshed
 entry. Start with its 94-byte regression, reduce the failure to three
@@ -2489,9 +2594,9 @@ longer sequence too.</p>
   </a>
   
   
-  <a href="../ttlcache/README.html" class="nav-next" rel="next">
+  <a href="ci.html" class="nav-next" rel="next">
     <span class="nav-label">Next</span>
-    <span class="nav-title">Shrink a stale timer bug</span>
+    <span class="nav-title">Keep a regression in CI</span>
   </a>
   
 </nav>
@@ -3218,5 +3323,6 @@ longer sequence too.</p>
     })();
 </script>
 
+<script defer src="../scripts/site.js" data-demo=""></script>
 </body>
 </html>

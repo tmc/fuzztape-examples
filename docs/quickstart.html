@@ -8,10 +8,10 @@
     <title>Write your first test</title>
     
 <link rel="icon" href="../favicon.svg">
-<meta name="description" content="Build a two-operation cache test, see the seven bytes that break it, and replay the regression after a fix.">
+<meta name="description" content="Find a stale timer with Fuzztape v0.5.0 and replay one saved input in a Go test and a fuzz target.">
 
 <meta property="og:title" content="Write your first test">
-<meta property="og:description" content="Build a two-operation cache test, see the seven bytes that break it, and replay the regression after a fix.">
+<meta property="og:description" content="Find a stale timer with Fuzztape v0.5.0 and replay one saved input in a Go test and a fuzz target.">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Fuzztape">
 
@@ -2076,6 +2076,7 @@ html[data-theme="dark"] .ft-print-hero img {
     }
 </style>
 
+<link rel="stylesheet" href="../scripts/site.css">
 </head>
 <body>
     <a class="skip-link" href="#main-content">Skip to content</a>
@@ -2189,7 +2190,89 @@ html[data-theme="dark"] .ft-print-hero img {
     <li class="nav-item level-1">
       <a href="replay.html">
         
-        Replay a failure in CI
+        Shrink and replay a failure
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="ci.html">
+        
+        Keep a regression in CI
+      </a>
+      
+    </li>
+  
+
+</ul>
+
+    
+  
+
+  
+    <li class="nav-group">Interface walkthroughs</li>
+    
+      
+<ul class="nav-list">
+
+  
+    <li class="nav-item level-1">
+      <a href="browser.html">
+        
+        Why is Alice on Bob&#39;s page?
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="terminal.html">
+        
+        Close a stuck help dialog
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="webcover.html">
+        
+        Follow a click into Go
+      </a>
+      
+    </li>
+  
+
+</ul>
+
+    
+  
+
+  
+    <li class="nav-group">Statechart discovery</li>
+    
+      
+<ul class="nav-list">
+
+  
+    <li class="nav-item level-1">
+      <a href="statechart-learn-walkthrough.html">
+        
+        Learn a combination lock
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="bubbles-list-recovery.html">
+        
+        Recover a Bubble Tea list
       </a>
       
     </li>
@@ -2322,7 +2405,27 @@ html[data-theme="dark"] .ft-print-hero img {
     <li class="nav-item level-1">
       <a href="api-reference.html">
         
-        API reference
+        API preview (v0.6.0)
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="cli.html">
+        
+        Test flags and CLI
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="exp/README.html">
+        
+        Experimental tools and drivers
       </a>
       
     </li>
@@ -2365,7 +2468,7 @@ html[data-theme="dark"] .ft-print-hero img {
 <nav class="breadcrumb" aria-label="Breadcrumb">
   <ol>
     
-    <li><a href="">Get started</a></li>
+    <li>Get started</li>
     
     
     <li aria-current="page">Write your first test</li>
@@ -2376,23 +2479,20 @@ html[data-theme="dark"] .ft-print-hero img {
 
             
 <h1 id="write-your-first-test">Write your first test</h1>
-<p>Build a two-operation cache test, see the seven bytes that break it, and replay the regression after a fix.</p>
+<p>Find a stale timer with Fuzztape v0.5.0 and replay one saved input in a Go test and a fuzz target.</p>
 <p>A cache gives a key one tick to live. Refresh it for two ticks.
 One tick later, <strong>the key should still be there</strong>. We&rsquo;ll test that rule
 without sleeping or relying on a wall clock.</p>
 <h2 id="set-up-a-scratch-module">Set up a scratch module</h2>
-<p>Use Go 1.26.3 or later. These pages target the v0.6.0 candidate at
-<a href="https://github.com/tmc/fuzztape/tree/080e686">080e686</a>.
-Start in a local checkout of <code>github.com/tmc/fuzztape</code> at that revision.
-The replacement lets you try the candidate before a release tag exists.</p>
+<p>Use Go 1.26.3 or later. This walkthrough uses the public v0.5.0 release.
+You can start in any directory. All the code you need is on this page.</p>
 <div class="md-code" data-language="Shell">
 <span class="md-code-lang" aria-hidden="true">Shell</span>
-<pre class="chroma"><code><span class="line"><span class="cl"><span class="nv">core</span><span class="o">=</span><span class="k">$(</span><span class="nb">pwd</span> -P<span class="k">)</span>
-</span></span><span class="line"><span class="cl"><span class="nv">demo</span><span class="o">=</span><span class="k">$(</span>mktemp -d<span class="k">)</span>
+<pre class="chroma"><code><span class="line"><span class="cl"><span class="nv">demo</span><span class="o">=</span><span class="k">$(</span>mktemp -d<span class="k">)</span>
 </span></span><span class="line"><span class="cl"><span class="nb">cd</span> <span class="s2">&#34;</span><span class="nv">$demo</span><span class="s2">&#34;</span>
+</span></span><span class="line"><span class="cl"><span class="nb">export</span> <span class="nv">GOWORK</span><span class="o">=</span>off
 </span></span><span class="line"><span class="cl">go mod init example.com/cache-demo
-</span></span><span class="line"><span class="cl">go mod edit -replace<span class="o">=</span><span class="s2">&#34;github.com/tmc/fuzztape=</span><span class="nv">$core</span><span class="s2">&#34;</span>
-</span></span><span class="line"><span class="cl">go get github.com/tmc/fuzztape
+</span></span><span class="line"><span class="cl">go get github.com/tmc/fuzztape@v0.5.0
 </span></span></code></pre></div>
 <h2 id="save-the-test">Save the test</h2>
 <p>Create <code>cache_test.go</code>. Each case starts with empty maps. Two keys and
@@ -2462,20 +2562,27 @@ ignores refreshes.</p>
 <span class="md-code-lang" aria-hidden="true">Shell</span>
 <pre class="chroma"><code><span class="line"><span class="cl">go <span class="nb">test</span> -v -run <span class="s1">&#39;^TestCache$&#39;</span> -fuzztape.seed<span class="o">=</span><span class="m">1</span>
 </span></span></code></pre></div>
-<p>Expect a failing exit status. Here are the key lines with source locations omitted.</p>
+<p>Expect the test to fail. Look for these excerpts from a v0.5.0 run.</p>
 <div class="md-code">
 <pre class="chroma"><code><span class="line"><span class="cl">key &#34;a&#34; evicted early at t=1
-</span></span><span class="line"><span class="cl">fuzztape: shrunk 4 ops -&gt; 3 ops
 </span></span><span class="line"><span class="cl">fuzztape: shrunk failing input to 7 bytes: 00000000000101
+</span></span><span class="line"><span class="cl">fuzztape: saved failing input to testdata/fuzz/FuzzCache/fuzztape-d4ce9aa2142381c
 </span></span></code></pre></div>
-<p>Each choice consumes bytes from the input, called a <em>tape</em>. Read this
-one left to right. The first byte of each group picks an operation.</p>
+<p>Each choice consumes bytes from the input, called a <em>tape</em>. Run just the
+saved file against the faulty cache to see which calls survived shrinking.</p>
+<div class="md-code" data-language="Shell">
+<span class="md-code-lang" aria-hidden="true">Shell</span>
+<pre class="chroma"><code><span class="line"><span class="cl">go <span class="nb">test</span> -v -run <span class="s1">&#39;^FuzzCache$&#39;</span>
+</span></span></code></pre></div>
+<p>This also fails. The output includes the following sequence.</p>
 <div class="md-code">
-<pre class="chroma"><code><span class="line"><span class="cl">00 00 00   put   key a   lifetime 1
-</span></span><span class="line"><span class="cl">00 00 01   put   key a   lifetime 2
-</span></span><span class="line"><span class="cl">01         tick
+<pre class="chroma"><code><span class="line"><span class="cl">fuzztape: op sequence (3 ops):
+</span></span><span class="line"><span class="cl">    put
+</span></span><span class="line"><span class="cl">    put
+</span></span><span class="line"><span class="cl">    tick
 </span></span></code></pre></div>
-<p>Both timers mention <code>a</code>. The first timer blindly deletes the key,
+<p>Both timers mention <code>a</code>. The second write extends its lifetime to tick 2.
+At tick 1 the first timer blindly deletes the key,
 even though <code>want[&quot;a&quot;]</code> now says 2. The model remembers only the latest
 deadline, so it can catch a mistake in the timer queue.</p>
 <h2 id="fix-the-timer-and-replay">Fix the timer and replay</h2>
@@ -2499,27 +2606,26 @@ deadline, so it can catch a mistake in the timer queue.</p>
 <p>The seed number repeats a search. The file preserves one input.
 Keep the file with the fix. To search beyond those 500 cases, run
 <code>go test -run '^$' -fuzz '^FuzzCache$' -fuzztime 10s</code>.
-Go keeps extra coverage inputs in its local fuzz cache.</p>
+Go keeps extra coverage inputs in its local fuzz cache. When you&rsquo;re done,
+keep a copy of the module if you want to revisit it. Close this shell or
+run <code>unset GOWORK</code> to restore normal workspace discovery.</p>
+<p>Next, <a href="ci.html">keep this regression in CI</a>.</p>
 <h2 id="use-the-examples-checkout">Use the examples checkout</h2>
-<p>To try the examples directly, use Go 1.26.3 or later and local checkouts of
-<a href="https://github.com/tmc/fuzztape/tree/080e686">Fuzztape at 080e686</a> and
-<code>fuzztape-examples</code> on <code>next-v060</code>. Set <code>core</code> to the absolute path of
-the first checkout if you skipped the scratch module above.</p>
-<p>From the examples root, override the machine-specific path in a temporary
-copy of <code>go.mod</code>. This command runs the <a href="../index.html">homepage demo</a>.</p>
+<p>To run the <a href="../ttlcache/README.html">full cache</a>, start at the root of
+<code>fuzztape-examples</code> on <code>next-v060</code>. The module pins published Fuzztape
+v0.5.0. The full example also draws values and variable time steps, so
+it uses a different tape from the scratch exercise.</p>
 <div class="md-code" data-language="Shell">
 <span class="md-code-lang" aria-hidden="true">Shell</span>
-<pre class="chroma"><code><span class="line"><span class="cl"><span class="nv">moddir</span><span class="o">=</span><span class="k">$(</span>mktemp -d<span class="k">)</span>
-</span></span><span class="line"><span class="cl">cp go.mod <span class="s2">&#34;</span><span class="nv">$moddir</span><span class="s2">/examples.mod&#34;</span>
-</span></span><span class="line"><span class="cl">go mod edit -modfile<span class="o">=</span><span class="s2">&#34;</span><span class="nv">$moddir</span><span class="s2">/examples.mod&#34;</span> <span class="se">\
-</span></span></span><span class="line"><span class="cl">  -replace<span class="o">=</span><span class="s2">&#34;github.com/tmc/fuzztape=</span><span class="nv">$core</span><span class="s2">&#34;</span>
-</span></span><span class="line"><span class="cl">go <span class="nb">test</span> -modfile<span class="o">=</span><span class="s2">&#34;</span><span class="nv">$moddir</span><span class="s2">/examples.mod&#34;</span> -count<span class="o">=</span><span class="m">1</span> -v ./ttlcache <span class="se">\
+<pre class="chroma"><code><span class="line"><span class="cl"><span class="nv">GOWORK</span><span class="o">=</span>off go <span class="nb">test</span> -count<span class="o">=</span><span class="m">1</span> -v ./ttlcache <span class="se">\
 </span></span></span><span class="line"><span class="cl">  -run <span class="s1">&#39;^(TestShrinkRefresh|TestCache|FuzzCache)$&#39;</span> -fuzztape.seed<span class="o">=</span><span class="m">1</span>
 </span></span></code></pre></div>
-<p>Add the same <code>-modfile</code> flag to root commands if you need this override.
-Nested modules use their own <code>go.mod</code>. The <a href="../ttlcache/README.html">full cache</a>
-also draws values and variable time steps, so its tapes have a different format.</p>
-<p>Next, <a href="replay.html">verify a replay in CI</a> or <a href="field-guide/01-four-op-bug.html">follow a write through a crash</a>.</p>
+<p>Look for <code>94 → 26 bytes</code>. Next, <a href="replay.html">verify the replay token</a>
+or <a href="field-guide/01-four-op-bug.html">follow a write through a crash</a>.</p>
+<p>Nested modules pin their own dependencies. The optional <code>browserexp</code>
+build tag needs a local browser driver. Go also looks for that driver
+during <code>go mod tidy</code>, so skip that command for the default examples.
+The <a href="api-reference.html">API preview</a> covers unreleased v0.6.0 work.</p>
 
 
             
@@ -2542,7 +2648,7 @@ also draws values and variable time steps, so its tapes have a different format.
   
   <a href="replay.html" class="nav-next" rel="next">
     <span class="nav-label">Next</span>
-    <span class="nav-title">Replay a failure in CI</span>
+    <span class="nav-title">Shrink and replay a failure</span>
   </a>
   
 </nav>
@@ -3269,5 +3375,6 @@ also draws values and variable time steps, so its tapes have a different format.
     })();
 </script>
 
+<script defer src="../scripts/site.js" data-demo=""></script>
 </body>
 </html>

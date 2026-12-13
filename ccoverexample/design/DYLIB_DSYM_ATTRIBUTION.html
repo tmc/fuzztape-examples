@@ -2076,6 +2076,7 @@ html[data-theme="dark"] .ft-print-hero img {
     }
 </style>
 
+<link rel="stylesheet" href="../../scripts/site.css">
 </head>
 <body>
     <a class="skip-link" href="#main-content">Skip to content</a>
@@ -2189,7 +2190,89 @@ html[data-theme="dark"] .ft-print-hero img {
     <li class="nav-item level-1">
       <a href="../../docs/replay.html">
         
-        Replay a failure in CI
+        Shrink and replay a failure
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="../../docs/ci.html">
+        
+        Keep a regression in CI
+      </a>
+      
+    </li>
+  
+
+</ul>
+
+    
+  
+
+  
+    <li class="nav-group">Interface walkthroughs</li>
+    
+      
+<ul class="nav-list">
+
+  
+    <li class="nav-item level-1">
+      <a href="../../docs/browser.html">
+        
+        Why is Alice on Bob&#39;s page?
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="../../docs/terminal.html">
+        
+        Close a stuck help dialog
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="../../docs/webcover.html">
+        
+        Follow a click into Go
+      </a>
+      
+    </li>
+  
+
+</ul>
+
+    
+  
+
+  
+    <li class="nav-group">Statechart discovery</li>
+    
+      
+<ul class="nav-list">
+
+  
+    <li class="nav-item level-1">
+      <a href="../../docs/statechart-learn-walkthrough.html">
+        
+        Learn a combination lock
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="../../docs/bubbles-list-recovery.html">
+        
+        Recover a Bubble Tea list
       </a>
       
     </li>
@@ -2322,7 +2405,27 @@ html[data-theme="dark"] .ft-print-hero img {
     <li class="nav-item level-1">
       <a href="../../docs/api-reference.html">
         
-        API reference
+        API preview (v0.6.0)
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="../../docs/cli.html">
+        
+        Test flags and CLI
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="../../docs/exp/README.html">
+        
+        Experimental tools and drivers
       </a>
       
     </li>
@@ -2418,7 +2521,9 @@ concurrent. Do not assume a raw return address has the same form on every
 architecture.</p>
 <p>Neither design may put dSYM lookup, string allocation, file I/O, or Go calls in
 <code>__sanitizer_cov_trace_pc_guard</code>. The existing callback is deliberately only a
-mask-and-increment operation over sequential guard IDs (<a href="https://github.com/tmc/fuzztape-examples/blob/main/ccoverexample/internal/ccover/recorder.c">recorder.c</a>).</p>
+mask-and-increment operation over sequential guard IDs. See
+<code>ccoverexample/internal/ccover/recorder.c</code> and the
+<a href="EXTERNAL_C_COVERAGE.html#existing-facts">recorder design</a>.</p>
 <h2 id="export-to-covutil">Export to covutil</h2>
 <p>After a fuzz input is retained, the exporter resolves each relevant guard in
 the sidecar and emits a synthetic coverage subject for the real C file. It
@@ -2463,7 +2568,7 @@ the sidecar.</li>
             
 
 <footer class="page-footer">
-    <div class="last-updated">Last updated: 2026-12-11</div>
+    <div class="last-updated">Last updated: 2026-12-13</div>
     
 </footer>
 
@@ -3199,5 +3304,6 @@ the sidecar.</li>
     })();
 </script>
 
+<script defer src="../../scripts/site.js" data-demo=""></script>
 </body>
 </html>

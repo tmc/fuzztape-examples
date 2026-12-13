@@ -71,7 +71,9 @@ architecture.
 
 Neither design may put dSYM lookup, string allocation, file I/O, or Go calls in
 `__sanitizer_cov_trace_pc_guard`. The existing callback is deliberately only a
-mask-and-increment operation over sequential guard IDs ([recorder.c](https://github.com/tmc/fuzztape-examples/blob/main/ccoverexample/internal/ccover/recorder.c)).
+mask-and-increment operation over sequential guard IDs. See
+`ccoverexample/internal/ccover/recorder.c` and the
+[recorder design](EXTERNAL_C_COVERAGE.md#existing-facts).
 
 ## Export to covutil
 

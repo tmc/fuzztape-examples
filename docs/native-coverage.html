@@ -2076,6 +2076,7 @@ html[data-theme="dark"] .ft-print-hero img {
     }
 </style>
 
+<link rel="stylesheet" href="../scripts/site.css">
 </head>
 <body>
     <a class="skip-link" href="#main-content">Skip to content</a>
@@ -2189,7 +2190,89 @@ html[data-theme="dark"] .ft-print-hero img {
     <li class="nav-item level-1">
       <a href="replay.html">
         
-        Replay a failure in CI
+        Shrink and replay a failure
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="ci.html">
+        
+        Keep a regression in CI
+      </a>
+      
+    </li>
+  
+
+</ul>
+
+    
+  
+
+  
+    <li class="nav-group">Interface walkthroughs</li>
+    
+      
+<ul class="nav-list">
+
+  
+    <li class="nav-item level-1">
+      <a href="browser.html">
+        
+        Why is Alice on Bob&#39;s page?
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="terminal.html">
+        
+        Close a stuck help dialog
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="webcover.html">
+        
+        Follow a click into Go
+      </a>
+      
+    </li>
+  
+
+</ul>
+
+    
+  
+
+  
+    <li class="nav-group">Statechart discovery</li>
+    
+      
+<ul class="nav-list">
+
+  
+    <li class="nav-item level-1">
+      <a href="statechart-learn-walkthrough.html">
+        
+        Learn a combination lock
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="bubbles-list-recovery.html">
+        
+        Recover a Bubble Tea list
       </a>
       
     </li>
@@ -2322,7 +2405,27 @@ html[data-theme="dark"] .ft-print-hero img {
     <li class="nav-item level-1">
       <a href="api-reference.html">
         
-        API reference
+        API preview (v0.6.0)
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="cli.html">
+        
+        Test flags and CLI
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="exp/README.html">
+        
+        Experimental tools and drivers
       </a>
       
     </li>
@@ -2365,7 +2468,7 @@ html[data-theme="dark"] .ft-print-hero img {
 <nav class="breadcrumb" aria-label="Breadcrumb">
   <ol>
     
-    <li><a href="">Featured examples</a></li>
+    <li><a href="../ttlcache/README.html">Featured examples</a></li>
     
     
     <li aria-current="page">See inside a C parser</li>
@@ -2414,19 +2517,38 @@ the byte check. This is what modified condition/decision coverage (MC/DC)
 measures.</p>
 <h2 id="check-the-answer-in-go">Check the answer in Go</h2>
 <p>From the <a href="quickstart.html#use-the-examples-checkout">examples root</a> with
-cgo and a C compiler, run the checksum test.</p>
+cgo and a C compiler, run the checksum test. The <code>c-libfuzzer</code> module
+uses Fuzztape v0.4.0.</p>
 <div class="md-code" data-language="Shell">
 <span class="md-code-lang" aria-hidden="true">Shell</span>
 <pre class="chroma"><code><span class="line"><span class="cl"><span class="o">(</span><span class="nb">cd</span> c-libfuzzer <span class="o">&amp;&amp;</span> go <span class="nb">test</span> -count<span class="o">=</span><span class="m">1</span> -v . -run <span class="s1">&#39;^TestParserBugCanary$&#39;</span><span class="o">)</span>
 </span></span></code></pre></div>
-<p>The <a href="../c-libfuzzer/README.html">recorded run</a> includes this line.</p>
+<p>The test builds a second parser that skips the checksum check. The
+<code>seed1</code> subtest requires the search to shrink to a single operation,
+<code>parse_corrupt(4601000001)</code>. Read the argument as five hex bytes.</p>
 <div class="md-code">
-<pre class="chroma"><code><span class="line"><span class="cl">--- PASS: TestParserBugCanary (1.23s)
+<pre class="chroma"><code><span class="line"><span class="cl">46      01       00       00      01
+</span></span><span class="line"><span class="cl">magic   version  length   flags   checksum
 </span></span></code></pre></div>
-<p>The test builds a second parser that skips the checksum check. Fuzztape
-shrinks a disagreement with the Go reference to a tape whose last packet
-has a bad checksum. The test passes when the faulty parser accepts it and
-the correct parser rejects it.</p>
+<p>Length zero means there are no payload bytes to add. The checksum should
+be <code>00</code>, but the packet carries <code>01</code>. Even this empty packet distinguishes
+the parsers.</p>
+<p>To see the disagreement directly, replay the <a href="../c-libfuzzer/README.html#seeds">two-byte seed</a>
+against the faulty build from inside <code>c-libfuzzer</code>.</p>
+<div class="md-code" data-language="Shell">
+<span class="md-code-lang" aria-hidden="true">Shell</span>
+<pre class="chroma"><code><span class="line"><span class="cl"><span class="nv">CGO_CFLAGS</span><span class="o">=</span>-DPARSER_BUG <span class="nv">PARSER_BUG_CANARY</span><span class="o">=</span>replay <span class="nv">PARSER_BUG_TAPE</span><span class="o">=</span><span class="m">0201</span> <span class="se">\
+</span></span></span><span class="line"><span class="cl">  <span class="nv">PARSER_BUG_MINIMAL</span><span class="o">=</span><span class="m">1</span> go <span class="nb">test</span> -count<span class="o">=</span><span class="m">1</span> -v . -run <span class="s1">&#39;^TestParserBugCanary$&#39;</span>
+</span></span></code></pre></div>
+<p>The diagnostic shows both the tape and the packet it generates.</p>
+<div class="md-code">
+<pre class="chroma"><code><span class="line"><span class="cl">0201: [parse_corrupt(4601000001)]: parser_parse(4601000001) = 1, reference says 0
+</span></span></code></pre></div>
+<p>The faulty C parser accepts the packet (<code>1</code>). The Go reference rejects
+it (<code>0</code>). The <a href="../c-libfuzzer/README.html#the-planted-bug">full test</a>
+also checks that the correct C parser agrees with Go. Different tapes
+can generate this same packet, so compare decoded operations when
+reading the shrink log.</p>
 <h2 id="let-c-guide-the-search">Let C guide the search</h2>
 <p>The Go test establishes that the check catches a mistake. To explore more
 paths through C, the example gives libFuzzer the same Fuzztape decoder
@@ -3191,5 +3313,6 @@ overlay for live feedback and measures source regions separately.</p>
     })();
 </script>
 
+<script defer src="../scripts/site.js" data-demo=""></script>
 </body>
 </html>

@@ -2076,6 +2076,7 @@ html[data-theme="dark"] .ft-print-hero img {
     }
 </style>
 
+<link rel="stylesheet" href="../../scripts/site.css">
 </head>
 <body>
     <a class="skip-link" href="#main-content">Skip to content</a>
@@ -2189,7 +2190,89 @@ html[data-theme="dark"] .ft-print-hero img {
     <li class="nav-item level-1">
       <a href="../../docs/replay.html">
         
-        Replay a failure in CI
+        Shrink and replay a failure
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="../../docs/ci.html">
+        
+        Keep a regression in CI
+      </a>
+      
+    </li>
+  
+
+</ul>
+
+    
+  
+
+  
+    <li class="nav-group">Interface walkthroughs</li>
+    
+      
+<ul class="nav-list">
+
+  
+    <li class="nav-item level-1">
+      <a href="../../docs/browser.html">
+        
+        Why is Alice on Bob&#39;s page?
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="../../docs/terminal.html">
+        
+        Close a stuck help dialog
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="../../docs/webcover.html">
+        
+        Follow a click into Go
+      </a>
+      
+    </li>
+  
+
+</ul>
+
+    
+  
+
+  
+    <li class="nav-group">Statechart discovery</li>
+    
+      
+<ul class="nav-list">
+
+  
+    <li class="nav-item level-1">
+      <a href="../../docs/statechart-learn-walkthrough.html">
+        
+        Learn a combination lock
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="../../docs/bubbles-list-recovery.html">
+        
+        Recover a Bubble Tea list
       </a>
       
     </li>
@@ -2322,7 +2405,27 @@ html[data-theme="dark"] .ft-print-hero img {
     <li class="nav-item level-1">
       <a href="../../docs/api-reference.html">
         
-        API reference
+        API preview (v0.6.0)
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="../../docs/cli.html">
+        
+        Test flags and CLI
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="../../docs/exp/README.html">
+        
+        Experimental tools and drivers
       </a>
       
     </li>
@@ -2376,25 +2479,29 @@ distinguish inputs that progress through deeper C states. We need a fast,
 per-input C signal without changing the target C source or making a C-to-Go
 call for every edge.</p>
 <h2 id="existing-facts">Existing facts</h2>
+<p>Paths below are relative to <code>ccoverexample/</code>. See the
+<a href="../README.html#run-the-deterministic-tests">deterministic tests</a> for build
+instructions and the <a href="../README.html#understand-the-overlay-experiment">overlay experiment</a>
+for the measurements.</p>
 <p>The current recorder assigns a sequential nonzero ID to each sanitizer guard
 and masks that ID into a fixed byte array. Its increment wraps 255 to 1, preserving the
 never-zero property. The reset and snapshot functions are marked
 <code>no_sanitize(&quot;coverage&quot;)</code>; they clear and copy the entire array in C
-(<a href="https://github.com/tmc/fuzztape-examples/blob/main/ccoverexample/internal/ccover/recorder.c">recorder.c</a>).</p>
+(<code>internal/ccover/recorder.c</code>).</p>
 <p>The Go bridge separates target-state reset (<code>ResetMachine</code>) from C counter reset
-(<code>ResetCoverage</code>) and exposes a size-checked raw snapshot (<a href="https://github.com/tmc/fuzztape-examples/blob/main/ccoverexample/internal/ccover/bridge.go">bridge.go</a>).
+(<code>ResetCoverage</code>) and exposes a size-checked raw snapshot (<code>internal/ccover/bridge.go</code>).
 The overlay appends the external bytes after Go&rsquo;s counter bytes, then applies Go&rsquo;s
 existing power-of-two bucketization to the C suffix
-(<a href="https://github.com/tmc/fuzztape-examples/blob/main/ccoverexample/gooverlay/internal/fuzz/coverage.go">coverage.go</a>). The coordinator uses
+(<code>gooverlay/internal/fuzz/coverage.go</code>). The coordinator uses
 the resulting <code>coverageSize</code>, rather than the linker-owned Go counter section
-length (<a href="https://github.com/tmc/fuzztape-examples/blob/main/ccoverexample/gooverlay/internal/fuzz/fuzz.go">fuzz.go</a>).</p>
+length (<code>gooverlay/internal/fuzz/fuzz.go</code>).</p>
 <p>The deterministic tests prove recorder reset, counter/state reset decoupling,
 snapshot-size rejection, deterministic replay, a disabled-reset contamination
-control, and monotonic handle allocation (<a href="https://github.com/tmc/fuzztape-examples/blob/main/ccoverexample/internal/ccover/bridge_test.go">bridge_test.go</a>),
-plus model-based differential testing with C mutants (<a href="https://github.com/tmc/fuzztape-examples/blob/main/ccoverexample/machine_test.go">machine_test.go</a>),
-resource-budget leak detection (<a href="https://github.com/tmc/fuzztape-examples/blob/main/ccoverexample/budget_test.go">budget_test.go</a>),
-corpus ladder measurement (<a href="https://github.com/tmc/fuzztape-examples/blob/main/ccoverexample/ladder_test.go">ladder_test.go</a>), and
-generated trace replay (<a href="https://github.com/tmc/fuzztape-examples/blob/main/ccoverexample/regression_test.go">regression_test.go</a>).
+control, and monotonic handle allocation (<code>internal/ccover/bridge_test.go</code>),
+plus model-based differential testing with C mutants (<code>machine_test.go</code>),
+resource-budget leak detection (<code>budget_test.go</code>),
+corpus ladder measurement (<code>ladder_test.go</code>), and
+generated trace replay (<code>regression_test.go</code>).
 They do not by themselves prove the overlaid native-fuzz lifecycle; <code>scripts/run-matrix.sh</code> does.</p>
 <h2 id="feedback-contract">Feedback contract</h2>
 <p>For one input, the system has this fixed ordering:</p>
@@ -2458,7 +2565,7 @@ cannot be reported as collision-free.</p>
 full compiler command, architecture, counter bucket count, guard count, and
 the Go overlay base hashes. The current overlay generator already rejects a
 selected GOROOT whose two replaced source hashes differ from its pinned values
-(<a href="https://github.com/tmc/fuzztape-examples/blob/main/ccoverexample/scripts/make-overlay.sh">make-overlay.sh</a>).</p>
+(<code>scripts/make-overlay.sh</code>).</p>
 <p>A mismatched target archive, recorder, or source-map sidecar is a setup error.
 It must not be merged into an existing corpus report or silently reused for
 feedback attribution.</p>
@@ -2554,7 +2661,7 @@ negative control for the coverage campaign.</p>
             
 
 <footer class="page-footer">
-    <div class="last-updated">Last updated: 2026-12-11</div>
+    <div class="last-updated">Last updated: 2026-12-13</div>
     
 </footer>
 
@@ -3290,5 +3397,6 @@ negative control for the coverage campaign.</p>
     })();
 </script>
 
+<script defer src="../../scripts/site.js" data-demo=""></script>
 </body>
 </html>

@@ -1,5 +1,5 @@
 ---
-title: API reference
+title: API preview (v0.6.0)
 description: Choose an execution method, decode a tape, check outcomes, and look up the candidate's package and command interfaces.
 ---
 
@@ -7,7 +7,7 @@ Use `Machine.Run` for a stateful test, `Machine.Fuzz` for a Go fuzz
 target, and `Prop` for a single property. See the [working test](quickstart.md)
 or [copy a paired model](cheat-sheet.md).
 
-This reference uses Go 1.26.3 and the [v0.6.0 candidate](https://github.com/tmc/fuzztape/tree/080e686).
+This reference uses Go 1.26.3 and the v0.6.0 candidate (local revision `080e686`).
 For all exported declarations in the version your module actually builds, run
 `go doc -all github.com/tmc/fuzztape`. Append a package path such as `/model`
 to inspect a subpackage.
@@ -157,31 +157,4 @@ func (t *T) TempDir() string
 | `regexgen` | Build a string generator with `Matching` | `go doc github.com/tmc/fuzztape/regexgen.Matching` |
 | `extcoverage` | Mark foreign counters in a generated table | [Native feedback](fuzzing-c-libraries.md) |
 
-## Test flags
-
-Place the package before custom flags, as in
-`go test -count=1 -v ./walstore -run '^TestStore$' -fuzztape.seed=1`.
-
-| Flag | Effect |
-| --- | --- |
-| `-fuzztape.seed=1` or `-fuzztape.seed=name` | Repeat a search using an integer or a seed derived from the test name. |
-| `-fuzztape.replay` | Supply a token for one test. |
-| `-fuzztape.report` | Append JSONL records. For mixed packages, set `FUZZTAPE_REPORT` to an absolute path. |
-| `-fuzztape.shrink=bytes` | Use byte shrinking. |
-| `-fuzztape.subtests` | Expose individual random cases as subtests. |
-| `-fuzztape.failures=all` | Continue after distinct failures where supported. Bubble and fail-fast runs stop early. |
-
-## Command line
-
-From a module using the candidate, run `go run github.com/tmc/fuzztape/cmd/fuzztape list`.
-Replace `list` with a command below. Discovery respects build constraints
-and skips nested modules.
-
-| Command | Purpose |
-| --- | --- |
-| `list` | Print package and target pairs. |
-| `matrix` | Emit a JSON matrix for CI. |
-| `run -time 60s` | Budget one minute per target. |
-| `test ./...` | Run Go tests with the command's toolchain overlays. |
-| `overlay dir` | Write overlay files to a directory. |
-| `covgen` | Generate a Go coverage table for a foreign build. |
+See [Test flags and CLI](cli.md) for the published v0.5.0 commands.

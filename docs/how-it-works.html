@@ -8,10 +8,10 @@
     <title>How Fuzztape works</title>
     
 <link rel="icon" href="../favicon.svg">
-<meta name="description" content="Learn how a tape drives a state machine, how checks find faults, and how failures become small replayable tests.">
+<meta name="description" content="Follow one cache failure from seven bytes to three calls and a saved Go regression test.">
 
 <meta property="og:title" content="How Fuzztape works">
-<meta property="og:description" content="Learn how a tape drives a state machine, how checks find faults, and how failures become small replayable tests.">
+<meta property="og:description" content="Follow one cache failure from seven bytes to three calls and a saved Go regression test.">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Fuzztape">
 
@@ -2076,6 +2076,7 @@ html[data-theme="dark"] .ft-print-hero img {
     }
 </style>
 
+<link rel="stylesheet" href="../scripts/site.css">
 </head>
 <body>
     <a class="skip-link" href="#main-content">Skip to content</a>
@@ -2189,7 +2190,89 @@ html[data-theme="dark"] .ft-print-hero img {
     <li class="nav-item level-1">
       <a href="replay.html">
         
-        Replay a failure in CI
+        Shrink and replay a failure
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="ci.html">
+        
+        Keep a regression in CI
+      </a>
+      
+    </li>
+  
+
+</ul>
+
+    
+  
+
+  
+    <li class="nav-group">Interface walkthroughs</li>
+    
+      
+<ul class="nav-list">
+
+  
+    <li class="nav-item level-1">
+      <a href="browser.html">
+        
+        Why is Alice on Bob&#39;s page?
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="terminal.html">
+        
+        Close a stuck help dialog
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="webcover.html">
+        
+        Follow a click into Go
+      </a>
+      
+    </li>
+  
+
+</ul>
+
+    
+  
+
+  
+    <li class="nav-group">Statechart discovery</li>
+    
+      
+<ul class="nav-list">
+
+  
+    <li class="nav-item level-1">
+      <a href="statechart-learn-walkthrough.html">
+        
+        Learn a combination lock
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="bubbles-list-recovery.html">
+        
+        Recover a Bubble Tea list
       </a>
       
     </li>
@@ -2322,7 +2405,27 @@ html[data-theme="dark"] .ft-print-hero img {
     <li class="nav-item level-1">
       <a href="api-reference.html">
         
-        API reference
+        API preview (v0.6.0)
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="cli.html">
+        
+        Test flags and CLI
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="exp/README.html">
+        
+        Experimental tools and drivers
       </a>
       
     </li>
@@ -2365,7 +2468,7 @@ html[data-theme="dark"] .ft-print-hero img {
 <nav class="breadcrumb" aria-label="Breadcrumb">
   <ol>
     
-    <li><a href="">Overview</a></li>
+    <li><a href="../README.html">Overview</a></li>
     
     
     <li aria-current="page">How Fuzztape works</li>
@@ -2376,133 +2479,78 @@ html[data-theme="dark"] .ft-print-hero img {
 
             
 <h1 id="how-fuzztape-works">How Fuzztape works</h1>
-<p>Learn how a tape drives a state machine, how checks find faults, and how failures become small replayable tests.</p>
-<p>Fuzztape separates <strong>what your system may do</strong> from <strong>how test cases are
-chosen</strong>. You describe a state machine in Go. A tape supplies the choices.
-The same description can run as a bounded test, a Go fuzz target, or a replay.</p>
+<p>Follow one cache failure from seven bytes to three calls and a saved Go regression test.</p>
+<p>A cache sets a timer for a key, then refreshes the key. Can the old timer
+evict the new entry? Fuzztape lets you ask that question after each call
+in a generated sequence.</p>
 <h2 id="the-tape">The tape</h2>
-<p>A tape is a byte slice with a read position. Generators interpret its bytes as
-operation choices, integers, strings, durations, or values from a list.</p>
+<p>A <strong>tape</strong> is a byte slice with a read position. Here&rsquo;s a failing input
+from the <a href="quickstart.html">quickstart cache</a> on v0.5.0.</p>
+<div class="md-code">
+<pre class="chroma"><code><span class="line"><span class="cl">00 00 00   put(&#34;a&#34;, 1)
+</span></span><span class="line"><span class="cl">00 00 01   put(&#34;a&#34;, 2)
+</span></span><span class="line"><span class="cl">01         tick()
+</span></span></code></pre></div>
+<p>Read the first group from the left. The first zero selects <code>put</code>.
+The next two bytes supply its arguments. These lines from the quickstart
+choose a key and a lifetime in ticks.</p>
 <div class="md-code" data-language="Go">
 <span class="md-code-lang" aria-hidden="true">Go</span>
 <pre class="chroma"><code><span class="line"><span class="cl"><span class="nx">key</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">fuzztape</span><span class="p">.</span><span class="nf">Pick</span><span class="p">(</span><span class="nx">t</span><span class="p">.</span><span class="nx">Tape</span><span class="p">,</span><span class="w"> </span><span class="p">[]</span><span class="kt">string</span><span class="p">{</span><span class="s">&#34;a&#34;</span><span class="p">,</span><span class="w"> </span><span class="s">&#34;b&#34;</span><span class="p">})</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="nx">ttl</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">fuzztape</span><span class="p">.</span><span class="nf">IntRange</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">)(</span><span class="nx">t</span><span class="p">.</span><span class="nx">Tape</span><span class="p">)</span><span class="w">
 </span></span></span></code></pre></div>
-<p>The tape records choices rather than Go values. That makes a case compact and
-lets Go&rsquo;s fuzzing engine mutate it. It also means the decoder is part of the
-test: changing the order or meaning of draws can change an old corpus entry.</p>
+<p>Zero selects the first key, <code>&quot;a&quot;</code>, and the shortest lifetime, one tick.
+In the second group the last byte changes to <code>01</code>, giving that same key
+two ticks. The final <code>01</code> starts a new operation, so it selects <code>tick</code>.
+That operation takes no arguments. All seven bytes are now consumed.</p>
 <h2 id="the-machine">The machine</h2>
-<p>A <code>Machine[S]</code> defines the lifecycle of one case.</p>
+<p>A <strong>machine</strong> gives those choices meaning. Its <code>Init</code> function creates
+a fresh cache and a map of expected deadlines. The two operations in
+<code>Ops</code> change state. After each applied operation, <code>Check</code> compares what
+the cache did with what the map predicts.</p>
+<div class="md-code">
+<pre class="chroma"><code><span class="line"><span class="cl">Call          Clock   Expected deadline   Cache entry
+</span></span><span class="line"><span class="cl">put(&#34;a&#34;, 1)     0             1           expires at 1
+</span></span><span class="line"><span class="cl">put(&#34;a&#34;, 2)     0             2           expires at 2
+</span></span><span class="line"><span class="cl">tick()          1             2           missing
+</span></span></code></pre></div>
+<p>The cache queued two timers. The first fired at tick 1 and deleted
+the key. The map remembers only the latest deadline, so it still expects
+the key to exist. This independent check is called an <strong>oracle</strong>.
+<a href="field-guide/02-tautological-models.html">Copying the timer logic into the model</a>
+could make the same mistake on both sides.</p>
+<p>The repair checks whether the timer&rsquo;s deadline still matches the entry.
+Replay the last row with that check in place and the cache keeps the key.</p>
+<h2 id="search-and-shrinking">Search and shrinking</h2>
+<p>Two entry points run the same machine. Both appear in the quickstart.</p>
 <div class="md-code" data-language="Go">
 <span class="md-code-lang" aria-hidden="true">Go</span>
-<pre class="chroma"><code><span class="line"><span class="cl"><span class="kd">var</span><span class="w"> </span><span class="nx">cacheMachine</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="nx">fuzztape</span><span class="p">.</span><span class="nx">Machine</span><span class="p">[</span><span class="o">*</span><span class="nx">state</span><span class="p">]{</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nx">Name</span><span class="p">:</span><span class="w"> </span><span class="s">&#34;FuzzCache&#34;</span><span class="p">,</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nx">Init</span><span class="p">:</span><span class="w"> </span><span class="nx">newState</span><span class="p">,</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nx">Ops</span><span class="p">:</span><span class="w"> </span><span class="p">[]</span><span class="nx">fuzztape</span><span class="p">.</span><span class="nx">Op</span><span class="p">[</span><span class="o">*</span><span class="nx">state</span><span class="p">]{</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">		</span><span class="nx">putOp</span><span class="p">,</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">		</span><span class="nx">tickOp</span><span class="p">,</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="p">},</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nx">Check</span><span class="p">:</span><span class="w"> </span><span class="nx">checkState</span><span class="p">,</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="p">}</span><span class="w">
+<pre class="chroma"><code><span class="line"><span class="cl"><span class="kd">func</span><span class="w"> </span><span class="nf">TestCache</span><span class="p">(</span><span class="nx">t</span><span class="w"> </span><span class="o">*</span><span class="nx">testing</span><span class="p">.</span><span class="nx">T</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">cacheMachine</span><span class="p">.</span><span class="nf">Run</span><span class="p">(</span><span class="nx">t</span><span class="p">,</span><span class="w"> </span><span class="mi">500</span><span class="p">)</span><span class="w"> </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="kd">func</span><span class="w"> </span><span class="nf">FuzzCache</span><span class="p">(</span><span class="nx">f</span><span class="w"> </span><span class="o">*</span><span class="nx">testing</span><span class="p">.</span><span class="nx">F</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">cacheMachine</span><span class="p">.</span><span class="nf">Fuzz</span><span class="p">(</span><span class="nx">f</span><span class="p">)</span><span class="w"> </span><span class="p">}</span><span class="w">
 </span></span></span></code></pre></div>
-<p><code>Init</code> returns fresh state. The machine repeatedly selects an enabled
-operation, lets it draw arguments, applies it, and calls <code>Check</code>. Execution
-stops when the tape ends, the operation limit is reached, or the test reports
-a failure.</p>
-<p>Operations may be disabled when they do not apply. Prefer an explicit
-precondition or <code>OpOver</code> for choices derived from current state. Rejecting
-after mutation cannot undo the mutation.</p>
-<h2 id="the-oracle">The oracle</h2>
-<p>The check is the part that knows right from wrong. Common forms include:</p>
 <ul>
-<li>an invariant, such as total money never changing;</li>
-<li>a reference model, such as a map standing in for a cache;</li>
-<li>an outcome comparison between two implementations;</li>
-<li>a resource budget that must return to zero;</li>
-<li>a sequential rule checked against a concurrent history.</li>
+<li><strong>Bounded search.</strong> In <code>TestCache</code>, <code>Run</code> checks saved inputs before
+trying up to 500 generated cases. On a generated failure, Fuzztape
+tries to remove whole operations and simplify individual draws.
+With seed 1 it reduced four calls to the three above.</li>
+<li><strong>Coverage-guided search.</strong> With <code>go test -fuzz '^FuzzCache$'</code>, Go
+mutates inputs, follows coverage and minimizes failures. Without
+<code>-fuzz</code>, Go still runs the fuzz target on its seeds.</li>
 </ul>
-<p>A strong oracle observes behavior independently of the implementation under
-test. If the model repeats the same mistake, both sides can agree and the test
-will pass. The <a href="field-guide/02-tautological-models.html">field guide</a> shows how
-to avoid that false green.</p>
-<h2 id="search">Search</h2>
-<p><code>Machine.Run</code> and <code>Machine.Fuzz</code> use the same operations and checks but choose
-inputs differently.</p>
-<table>
-<thead>
-<tr>
-<th>Entry point</th>
-<th>Input source</th>
-<th>Best use</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>Run(t, n)</code></td>
-<td>Saved seeds, then <code>n</code> generated cases</td>
-<td>Bounded tests and repeatable CI runs</td>
-</tr>
-<tr>
-<td><code>Fuzz(f)</code></td>
-<td>Saved seeds, then Go&rsquo;s fuzzing engine</td>
-<td>Coverage-guided searches</td>
-</tr>
-<tr>
-<td><code>Replay(t, data)</code></td>
-<td>One supplied tape</td>
-<td>A specific regression or diagnostic run</td>
-</tr>
-<tr>
-<td><code>Exec(data)</code></td>
-<td>One supplied tape, returned as a result</td>
-<td>Tools and custom test harnesses</td>
-</tr>
-</tbody>
-</table>
-<p>An integer <code>-fuzztape.seed</code> repeats the generated search. A corpus file keeps
-one exact tape. Use the seed to investigate a run and the file to preserve a
-failure.</p>
-<h2 id="shrinking">Shrinking</h2>
-<p>The first failing tape may contain unrelated calls. Fuzztape records operation
-boundaries, then tries to remove operations and simplify their bytes while
-preserving the failure. A useful shrink has two properties:</p>
-<ol>
-<li>the smaller tape still reaches the same kind of failure;</li>
-<li>its decoded calls make the cause easier to understand.</li>
-</ol>
-<p>Shrinking cannot decide whether two different error messages represent the
-same bug unless the failure predicate says so. Check the final trace before
-treating it as a regression.</p>
 <h2 id="corpus-and-replay">Corpus and replay</h2>
-<p>The machine name is also the Go fuzz target name. A machine named <code>FuzzCache</code>
-uses <code>testdata/fuzz/FuzzCache/</code>. Keeping that name stable lets the bounded test
-and fuzz target share saved inputs.</p>
-<div class="md-code">
-<pre class="chroma"><code><span class="line"><span class="cl">testdata/fuzz/FuzzCache/
-</span></span><span class="line"><span class="cl">└── fuzztape-d4ce9aa2142381c
-</span></span></code></pre></div>
-<p>The file preserves bytes, not a source-level call list. For a durable test,
-keep the harness stable or translate the final trace into a direct regression
-test. <a href="replay.html">Replay a saved failure</a> explains the CI checks that prove a
-corpus file still follows the intended path.</p>
-<h2 id="the-complete-loop">The complete loop</h2>
-<div class="md-code">
-<pre class="chroma"><code><span class="line"><span class="cl">model operations
-</span></span><span class="line"><span class="cl">      |
-</span></span><span class="line"><span class="cl">      v
-</span></span><span class="line"><span class="cl">generate or mutate a tape
-</span></span><span class="line"><span class="cl">      |
-</span></span><span class="line"><span class="cl">      v
-</span></span><span class="line"><span class="cl">apply calls and check observations
-</span></span><span class="line"><span class="cl">      |
-</span></span><span class="line"><span class="cl">      +---- pass ----&gt; try another tape
-</span></span><span class="line"><span class="cl">      |
-</span></span><span class="line"><span class="cl">      +---- fail ----&gt; shrink ----&gt; save ----&gt; replay in CI
-</span></span></code></pre></div>
-<p>The result is ordinary Go test code plus a small input file. Start with the
-<a href="quickstart.html">cache quickstart</a>, then use the
-<a href="../index.html#examples-by-problem">examples by problem</a> to find a machine close
-to the system you want to test.</p>
+<p>Set <code>Machine.Name</code> to <code>&quot;FuzzCache&quot;</code> to match the Go fuzz function.
+The two names come from different places. Fuzztape uses the field
+to locate saved inputs for <code>Run</code>. Go uses the function name for <code>Fuzz</code>.
+With matching names in the same package, both read
+<code>testdata/fuzz/FuzzCache/</code>.</p>
+<p>An integer <code>-fuzztape.seed</code> repeats a generated search. A corpus file
+preserves one tape. Keep the file with the repair and check that the
+same filename appears under both tests in the
+<a href="quickstart.html">quickstart</a>.</p>
+<p>The file stores bytes. If you change the operation order or how a key
+is drawn, verify that the saved case still writes the same key twice
+and advances one tick. The <a href="replay.html">replay guide</a> shows
+how to check a replay token and what the test still needs to assert.</p>
 
 
             
@@ -3252,5 +3300,6 @@ to the system you want to test.</p>
     })();
 </script>
 
+<script defer src="../scripts/site.js" data-demo=""></script>
 </body>
 </html>

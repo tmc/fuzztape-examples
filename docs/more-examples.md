@@ -18,6 +18,19 @@ contract below.
 | Reset invalidates old checkpoints | [Log reset](../walreset/README.md) |
 | Readers see snapshots in order | [Snapshot cache](../cachedstore/README.md) |
 
+## When the test needs a Linux guest
+
+Use `faults.CrashFS` or `faults.Conn` when your Go code accepts a
+filesystem or a connection. If the behavior depends on what a compiled
+program does after a restart, try
+[fuzztape-linux](https://github.com/tmc/fuzztape-linux).
+
+Its write-ahead log example runs a shell program in a Linux guest.
+Append a record, tear the last write and restart the guest on the same
+mounted files. A single read reveals whether recovery accepted the
+incomplete record. The repository includes a two-command quickstart,
+guest requirements and a note on distributing test binaries.
+
 ## Drivers and coverage
 
 Browse [experimental drivers](exp/README.md) for interfaces outside the

@@ -2076,6 +2076,7 @@ html[data-theme="dark"] .ft-print-hero img {
     }
 </style>
 
+<link rel="stylesheet" href="../scripts/site.css">
 </head>
 <body>
     <a class="skip-link" href="#main-content">Skip to content</a>
@@ -2189,7 +2190,89 @@ html[data-theme="dark"] .ft-print-hero img {
     <li class="nav-item level-1">
       <a href="replay.html">
         
-        Replay a failure in CI
+        Shrink and replay a failure
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="ci.html">
+        
+        Keep a regression in CI
+      </a>
+      
+    </li>
+  
+
+</ul>
+
+    
+  
+
+  
+    <li class="nav-group">Interface walkthroughs</li>
+    
+      
+<ul class="nav-list">
+
+  
+    <li class="nav-item level-1">
+      <a href="browser.html">
+        
+        Why is Alice on Bob&#39;s page?
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="terminal.html">
+        
+        Close a stuck help dialog
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="webcover.html">
+        
+        Follow a click into Go
+      </a>
+      
+    </li>
+  
+
+</ul>
+
+    
+  
+
+  
+    <li class="nav-group">Statechart discovery</li>
+    
+      
+<ul class="nav-list">
+
+  
+    <li class="nav-item level-1">
+      <a href="statechart-learn-walkthrough.html">
+        
+        Learn a combination lock
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="bubbles-list-recovery.html">
+        
+        Recover a Bubble Tea list
       </a>
       
     </li>
@@ -2322,7 +2405,27 @@ html[data-theme="dark"] .ft-print-hero img {
     <li class="nav-item level-1">
       <a href="api-reference.html">
         
-        API reference
+        API preview (v0.6.0)
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="cli.html">
+        
+        Test flags and CLI
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="exp/README.html">
+        
+        Experimental tools and drivers
       </a>
       
     </li>
@@ -2381,15 +2484,26 @@ html[data-theme="dark"] .ft-print-hero img {
 </ul>
 <h2 id="local-checks">Local checks</h2>
 <p>Run from the repository root. Replace <code>HEAD</code> with the review base for committed changes.
+The interactive site uses md2html. Mintlify checks the static guides
+and links without the playback controls or navigation filter.
 The Mintlify check needs <code>mint</code> on the path. It maps README pages to index
 pages in a disposable copy because Mintlify skips README files.</p>
 <div class="md-code" data-language="Shell">
 <span class="md-code-lang" aria-hidden="true">Shell</span>
 <pre class="chroma"><code><span class="line"><span class="cl">scripts/style-gates.sh -since HEAD -width <span class="m">112</span> -tabwidth <span class="m">4</span> -forbid docs/style-forbid.txt .
-</span></span><span class="line"><span class="cl">mdvet .
-</span></span><span class="line"><span class="cl">md2html -nav -llms -vet -css docs/assets/brand/punch-print.css -html <span class="s2">&#34;</span><span class="k">$(</span>mktemp -d<span class="k">)</span><span class="s2">&#34;</span>
+</span></span><span class="line"><span class="cl">sh scripts/check-samples.sh
+</span></span><span class="line"><span class="cl"><span class="nv">site</span><span class="o">=</span><span class="k">$(</span>mktemp -d<span class="k">)</span>
+</span></span><span class="line"><span class="cl">sh scripts/build-site.sh <span class="s2">&#34;</span><span class="nv">$site</span><span class="s2">&#34;</span>
+</span></span><span class="line"><span class="cl">node scripts/check-links.mjs <span class="s2">&#34;</span><span class="nv">$site</span><span class="s2">&#34;</span>
+</span></span><span class="line"><span class="cl"><span class="nv">DOCS_BASE</span><span class="o">=</span><span class="s2">&#34;file://</span><span class="nv">$site</span><span class="s2">&#34;</span> node scripts/check-render.mjs
 </span></span><span class="line"><span class="cl">scripts/check-mint.sh
 </span></span></code></pre></div>
+<p>Use Node 22 or newer. Set <code>CHROME</code> to the browser executable if Brave
+isn&rsquo;t installed in the standard macOS location. Use a fresh output directory
+outside the source tree. The build adds the guide filter and recorded
+walkthroughs after rendering. Set <code>CI=true</code> to download the public module
+into an empty cache. Set <code>FUZZTAPE_CORE</code> to a local candidate checkout to
+exercise both versions. The sample checks use Bash and <code>jq</code>.</p>
 
 
             
@@ -3131,5 +3245,6 @@ pages in a disposable copy because Mintlify skips README files.</p>
     })();
 </script>
 
+<script defer src="../scripts/site.js" data-demo=""></script>
 </body>
 </html>

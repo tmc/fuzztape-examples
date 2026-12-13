@@ -5,13 +5,13 @@
     <!-- Font Awesome Free 7.2.0 by Fonticons, Inc. (https://fontawesome.com), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/) -->
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Experimental Packages (fuzztape-exp)</title>
+    <title>Experimental tools and drivers</title>
     
 <link rel="icon" href="../../favicon.svg">
-<meta name="description" content="Overview of the 22 experimental tools, oracles, and system drivers in github.com/tmc/fuzztape-exp.">
+<meta name="description" content="Inspect a failure byte by byte, check how often it repeats, or drive a browser, terminal or service from a Go test.">
 
-<meta property="og:title" content="Experimental Packages (fuzztape-exp)">
-<meta property="og:description" content="Overview of the 22 experimental tools, oracles, and system drivers in github.com/tmc/fuzztape-exp.">
+<meta property="og:title" content="Experimental tools and drivers">
+<meta property="og:description" content="Inspect a failure byte by byte, check how often it repeats, or drive a browser, terminal or service from a Go test.">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Fuzztape">
 
@@ -2076,6 +2076,7 @@ html[data-theme="dark"] .ft-print-hero img {
     }
 </style>
 
+<link rel="stylesheet" href="../../scripts/site.css">
 </head>
 <body>
     <a class="skip-link" href="#main-content">Skip to content</a>
@@ -2189,7 +2190,89 @@ html[data-theme="dark"] .ft-print-hero img {
     <li class="nav-item level-1">
       <a href="../replay.html">
         
-        Replay a failure in CI
+        Shrink and replay a failure
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="../ci.html">
+        
+        Keep a regression in CI
+      </a>
+      
+    </li>
+  
+
+</ul>
+
+    
+  
+
+  
+    <li class="nav-group">Interface walkthroughs</li>
+    
+      
+<ul class="nav-list">
+
+  
+    <li class="nav-item level-1">
+      <a href="../browser.html">
+        
+        Why is Alice on Bob&#39;s page?
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="../terminal.html">
+        
+        Close a stuck help dialog
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="../webcover.html">
+        
+        Follow a click into Go
+      </a>
+      
+    </li>
+  
+
+</ul>
+
+    
+  
+
+  
+    <li class="nav-group">Statechart discovery</li>
+    
+      
+<ul class="nav-list">
+
+  
+    <li class="nav-item level-1">
+      <a href="../statechart-learn-walkthrough.html">
+        
+        Learn a combination lock
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="../bubbles-list-recovery.html">
+        
+        Recover a Bubble Tea list
       </a>
       
     </li>
@@ -2322,7 +2405,27 @@ html[data-theme="dark"] .ft-print-hero img {
     <li class="nav-item level-1">
       <a href="../api-reference.html">
         
-        API reference
+        API preview (v0.6.0)
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="../cli.html">
+        
+        Test flags and CLI
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="README.html" class="active" aria-current="page">
+        
+        Experimental tools and drivers
       </a>
       
     </li>
@@ -2362,223 +2465,84 @@ html[data-theme="dark"] .ft-print-hero img {
         <main class="main-content" id="main-content">
             
 
+<nav class="breadcrumb" aria-label="Breadcrumb">
+  <ol>
+    
+    <li><a href="../api-reference.html">Reference</a></li>
+    
+    
+    <li aria-current="page">Experimental tools and drivers</li>
+    
+  </ol>
+</nav>
+
 
             
-<h1 id="experimental-packages-fuzztape-exp">Experimental Packages (fuzztape-exp)</h1>
-<p>Overview of the 22 experimental tools, oracles, and system drivers in github.com/tmc/fuzztape-exp.</p>
-<p>The <code>fuzztape-exp</code> repository (<code>github.com/tmc/fuzztape-exp</code>) is the experimental
-companion repository for Fuzztape. Packages live there while their APIs
-settle. Read the package&rsquo;s own <code>go.mod</code> before importing it. The root tools
-and the larger drivers are separate modules.</p>
-<div class="admonition adm-note">
-<p><code>fuzztape-exp</code> carries no compatibility promise. APIs may change or move between commits. Core <code>fuzztape</code> stays zero-dependency; <code>fuzztape-exp</code> isolates heavier drivers in nested Go modules.</p>
-</div>
-<h2 id="start-with-a-question">Start with a question</h2>
-<table>
-<thead>
-<tr>
-<th>If the test needs to…</th>
-<th>Read</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Prove its oracle can fail</td>
-<td><a href="oracles-and-tools.html">Oracles and core tools</a></td>
-</tr>
-<tr>
-<td>Drive a workflow, controller, authorization engine or CLI</td>
-<td><a href="app-and-cloud-drivers.html">Application drivers</a></td>
-</tr>
-<tr>
-<td>Drive a browser, terminal, macOS app, Linux network or GPU API</td>
-<td><a href="ui-net-and-gpu-drivers.html">UI, network and GPU drivers</a></td>
-</tr>
-<tr>
-<td>Combine a browser with the example server</td>
-<td><a href="../../fullstackshop/README.html">Checkout example</a></td>
-</tr>
-</tbody>
-</table>
-<h2 id="repository-layout">Repository layout</h2>
-<p><code>fuzztape-exp</code> splits into two tiers so importing a lightweight oracle never pulls in a Kubernetes, Temporal, or Chromium dependency tree:</p>
-<ul>
-<li><strong>Root module packages (10):</strong> pure-Go tools, oracles, and shims in the root <code>go.mod</code> (depending only on the Go standard library and <code>github.com/tmc/fuzztape</code>).</li>
-<li><strong>Nested-module drivers (12):</strong> each driver lives in its own top-level directory with its own <code>go.mod</code> and release tags (<code>&lt;driver&gt;/vX.Y.Z</code>), using an OpenTelemetry-style <code>&lt;domain&gt;test</code> naming convention.</li>
-</ul>
-<h2 id="quick-index">Quick index</h2>
-<h3 id="oracles-linting-&amp;-core-tools-full-guide-oracles-and-tools-md">Oracles, linting &amp; core tools (<a href="oracles-and-tools.html">full guide</a>)</h3>
-<table>
-<thead>
-<tr>
-<th align="left">Package</th>
-<th align="left">What it solves</th>
-<th align="left">Key entry points</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td align="left"><code>mutant</code></td>
-<td align="left">Prove your <code>Machine</code> can actually fail (anti-vacuity)</td>
-<td align="left"><code>Score</code>, <code>Require</code>, <code>Catch</code>, <code>Plant</code></td>
-</tr>
-<tr>
-<td align="left"><code>ltl</code></td>
-<td align="left">Linear temporal properties (<code>Always</code>, <code>Eventually</code>, <code>Next</code>, <code>Implies</code>)</td>
-<td align="left"><code>NewMonitor</code>, <code>Now</code>, <code>Always</code>, <code>Eventually</code></td>
-</tr>
-<tr>
-<td align="left"><code>linearize</code></td>
-<td align="left">Check concurrent histories against a sequential model</td>
-<td align="left"><code>Check</code>, <code>CheckWithOrder</code>, <code>CheckContext</code></td>
-</tr>
-<tr>
-<td align="left"><code>distribution</code></td>
-<td align="left">Pearson chi-squared test on generator outcome distributions</td>
-<td align="left"><code>Compare</code>, <code>Check</code></td>
-</tr>
-<tr>
-<td align="left"><code>flaky</code></td>
-<td align="left">Measure replay hit rates (<code>N/M</code>) and shrink flaky failures</td>
-<td align="left"><code>Replay</code>, <code>ReplayToken</code>, <code>Shrink</code></td>
-</tr>
-<tr>
-<td align="left"><code>decay</code></td>
-<td align="left">Static AST lint for zombie tests, unchecked <code>Machine</code>s, deleted tests</td>
-<td align="left"><code>ScanDir</code>, <code>ScanCommit</code></td>
-</tr>
-<tr>
-<td align="left"><code>suitehealth</code></td>
-<td align="left">Per-test <code>-covermode=set</code> flake detection (<code>R=3</code>) and overlap report</td>
-<td align="left"><code>ChangedTests</code>, <code>ParseProfile</code>, <code>FormatReport</code></td>
-</tr>
-<tr>
-<td align="left"><code>pipenet</code></td>
-<td align="left">In-memory <code>net.Pipe</code> HTTP listener for <code>testing/synctest</code> bubbles</td>
-<td align="left"><code>Listener</code>, <code>DrawFault</code>, <code>EventReader</code></td>
-</tr>
-<tr>
-<td align="left"><code>schedule</code></td>
-<td align="left">Up-front schedule drawing for schedule-then-run drivers</td>
-<td align="left"><code>Draw</code>, <code>DrawSlice</code>, <code>Schedule</code></td>
-</tr>
-<tr>
-<td align="left"><code>shims/hegel</code></td>
-<td align="left">Drop-in <code>hegel-go</code> import shim backed by pure-Go <code>fuzztape</code></td>
-<td align="left"><code>Test</code>, <code>RunStateful</code>, <code>Draw</code></td>
-</tr>
-</tbody>
-</table>
-<h3 id="application-protocol-&amp;-cloud-drivers-full-guide-app-and-cloud-drivers-md">Application, protocol &amp; cloud drivers (<a href="app-and-cloud-drivers.html">full guide</a>)</h3>
-<table>
-<thead>
-<tr>
-<th align="left">Driver module</th>
-<th align="left">Target domain</th>
-<th align="left">Architecture</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td align="left"><code>temporaltest</code></td>
-<td align="left">Temporal workflows (<code>go.temporal.io/sdk</code>)</td>
-<td align="left">Schedule-then-run (<code>Draw</code> → <code>Run</code>, plus <code>ReplayCompat</code>, <code>RunWithWorkerCrash</code>)</td>
-</tr>
-<tr>
-<td align="left"><code>authztest</code></td>
-<td align="left">ReBAC authorization engines &amp; OpenFGA models (<code>openfgatest</code>)</td>
-<td align="left"><code>Schema</code>, <code>RefEngine</code>, <code>Draw</code>, <code>Verify</code></td>
-</tr>
-<tr>
-<td align="left"><code>controllertest</code></td>
-<td align="left">Kubernetes <code>controller-runtime</code> reconcilers</td>
-<td align="left">Schedule-then-run (<code>Draw</code> → <code>Run</code>, plus <code>RunManager</code> for <code>envtest</code>)</td>
-</tr>
-<tr>
-<td align="left"><code>rafttest</code></td>
-<td align="left">In-process <code>go.etcd.io/raft/v3</code> clusters + TLA+ trace validation</td>
-<td align="left"><code>Cluster</code> ops + <code>fuzztape/tlaplus</code> safety checks</td>
-</tr>
-<tr>
-<td align="left"><code>clitest</code></td>
-<td align="left">Go CLIs with <code>-cover</code> feedback → <code>rsc.io/script</code> txtar synthesis</td>
-<td align="left"><code>Build</code>, <code>Session</code>, <code>Emit</code>, <code>Synthesize</code></td>
-</tr>
-<tr>
-<td align="left"><code>machinegen</code></td>
-<td align="left">Generate a <code>fuzztape.Machine</code> skeleton from a Go type&rsquo;s methods</td>
-<td align="left"><code>Generate(Config{Package, TypeName})</code></td>
-</tr>
-</tbody>
-</table>
-<h3 id="ui-network-&amp;-gpu-drivers-full-guide-ui-net-and-gpu-drivers-md">UI, network &amp; GPU drivers (<a href="ui-net-and-gpu-drivers.html">full guide</a>)</h3>
-<table>
-<thead>
-<tr>
-<th align="left">Driver module</th>
-<th align="left">Target domain</th>
-<th align="left">Core primitive</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td align="left"><code>browsertest</code></td>
-<td align="left">Headless Chromium/Brave (<code>chromedp</code>) + async fetch reordering</td>
-<td align="left"><code>Open</code>, <code>Browser.Reset</code>, <code>Gate</code>, <code>ExportCDPScript</code></td>
-</tr>
-<tr>
-<td align="left"><code>tuitest</code></td>
-<td align="left">Interactive terminal apps over headless PTY + VT100</td>
-<td align="left"><code>Start</code>, <code>KeyOp</code>, <code>TypeOp</code>, <code>ResizeOp</code>, <code>Term.String</code></td>
-</tr>
-<tr>
-<td align="left"><code>macostest</code></td>
-<td align="left">Native macOS apps via Accessibility (AX) API (<code>darwin</code>)</td>
-<td align="left"><code>Trusted</code>, <code>Launch</code>, <code>PressOp</code>, <code>KeyOp</code>, <code>SetValueOp</code></td>
-</tr>
-<tr>
-<td align="left"><code>netemtest</code></td>
-<td align="left">Linux <code>tc netem</code> packet impairments in isolated netns</td>
-<td align="left"><code>Link.Setup</code>, <code>Link.Set(Impairment)</code></td>
-</tr>
-<tr>
-<td align="left"><code>cudatest</code></td>
-<td align="left">CPU-only in-memory mock CUDA Driver API backend</td>
-<td align="left"><code>NewMockBackend</code>, <code>FailOp</code>, <code>NotReadyOp</code>, <code>PoisonOp</code>, <code>CheckClean</code></td>
-</tr>
-<tr>
-<td align="left"><code>nvbittest</code></td>
-<td align="left">GPU kernel basic-block &amp; CFG-edge coverage via external NVBit</td>
-<td align="left"><code>BuildTool</code>, <code>CoverageMap</code>, <code>EdgeIndex</code></td>
-</tr>
-</tbody>
-</table>
-<h2 id="shared-driver-conventions">Shared driver conventions</h2>
-<p>Every <code>*test</code> driver in <code>fuzztape-exp</code> follows four rules so shrunk failures look familiar across domains:</p>
-<ol>
-<li><strong>Determinism first.</strong> Randomness is drawn from <code>*fuzztape.T</code> up front (schedule-then-run) or inside deterministic ops—never from wall clocks or background callbacks—so <code>v0.6.0</code> verified <code>ft1_</code> replay tokens replay cleanly.</li>
-<li><strong>Settle, don&rsquo;t sleep.</strong> Interactive drivers (<code>browsertest</code>, <code>tuitest</code>, <code>macostest</code>) wait for quiet/idle states with bounded timeouts rather than fixed <code>time.Sleep</code> calls.</li>
-<li><strong>Readable failure states.</strong> Driver state types implement <code>String() string</code> (a normalized terminal screen, trimmed AX tree, or event timeline), so <code>fuzztape v0.6.0</code> populates <code>Record.State</code> and prints what happened after each shrunk op automatically.</li>
-<li><strong>Proved with planted bugs.</strong> Every driver is validated against planted bugs that fail first and shrink before trusting green runs.</li>
-</ol>
-<div class="admonition adm-note">
-<p><code>flaky</code> and <code>linearize</code> in <code>fuzztape-exp</code> complement core <code>fuzztape v0.6.0</code>&rsquo;s <code>Machine.Shrink</code>/confirmation replays and <code>linear</code>/<code>sched.Explore</code> (DPOR) packages.</p>
-</div>
-<h2 id="verify-the-lightweight-packages">Verify the lightweight packages</h2>
-<p>From a <code>fuzztape-exp</code> checkout whose <code>go.work</code> points at the candidate,
-run focused tests before choosing an API.</p>
+<h1 id="experimental-tools-and-drivers">Experimental tools and drivers</h1>
+<p>Inspect a failure byte by byte, check how often it repeats, or drive a browser, terminal or service from a Go test.</p>
+<p>The companion repository <code>github.com/tmc/fuzztape-exp</code> contains
+experimental tools for Fuzztape. APIs may change or disappear. Some tools
+use nested Go modules and local dependencies. Check the tool&rsquo;s <code>go.mod</code>
+and your workspace before running a command. The
+<a href="../quickstart.html">public quickstart</a> works without these tools.</p>
+<h2 id="inspect-a-failure-offline">Inspect a failure offline</h2>
+<p>From a local <code>fuzztape-exp</code> checkout with Go 1.26 and the project&rsquo;s
+dependencies available, write a new HTML file with the built-in examples.</p>
 <div class="md-code" data-language="Shell">
 <span class="md-code-lang" aria-hidden="true">Shell</span>
-<pre class="chroma"><code><span class="line"><span class="cl">go <span class="nb">test</span> -count<span class="o">=</span><span class="m">1</span> ./mutant ./schedule ./ltl
-</span></span><span class="line"><span class="cl"><span class="o">(</span><span class="nb">cd</span> cudatest <span class="o">&amp;&amp;</span> <span class="nv">GOWORK</span><span class="o">=</span>off go <span class="nb">test</span> -count<span class="o">=</span><span class="m">1</span> .<span class="o">)</span>
-</span></span><span class="line"><span class="cl"><span class="o">(</span><span class="nb">cd</span> machinegen <span class="o">&amp;&amp;</span> go <span class="nb">test</span> -count<span class="o">=</span><span class="m">1</span> -run <span class="s1">&#39;^TestGenerateRealStdlibTypes$&#39;</span> .<span class="o">)</span>
+<pre class="chroma"><code><span class="line"><span class="cl">go run ./cmd/fuzztape-view -o review.html
 </span></span></code></pre></div>
-<p>This docs pass verified <code>mutant.TestCatchDeterministic</code>,
-<code>schedule.TestDrawSlice</code>, <code>ltl.TestMonitor</code>,
-<code>cudatest.TestMockBackendDeviceAndContexts</code> and the three standard-library
-types in <code>machinegen.TestGenerateRealStdlibTypes</code>. Those checks establish the
-named paths only. The browser, Linux, cloud and GPU integrations require their
-own hosts or services.</p>
+<p>Open <code>review.html</code> and choose <strong>Cache expiry</strong>. Follow the two writes.
+The second moves the deadline to tick 2, but the old timer still fires
+at tick 1. Select an operation to see the bytes it consumed.</p>
+<p>For your own tests, <code>fuzztape-view</code> reads v1 JSONL reports. To inspect
+byte ranges, use <code>tapeview.Write</code> to save the input and the result of
+<code>Machine.Exec</code> together. These recordings can contain private data,
+including arguments, state and replay tokens. Review them before sharing.</p>
+<h2 id="drive-an-interface">Drive an interface</h2>
+<ul>
+<li><a href="../browser.html">Release browser replies out of order</a> with <code>browsertest.Gate</code>.</li>
+<li><a href="../terminal.html">Catch a stuck help dialog</a> with <code>tuitest</code> and a real terminal application.</li>
+<li><a href="../webcover.html">Trace a click to a Go handler</a> with <code>webcover</code> and a scripted checkout.</li>
+</ul>
+<p>A tape repeats the choices you put under test control. External clocks,
+browser scheduling and background work can still vary. Wait for an
+observable result, then replay the same input against the faulty and
+fixed versions.</p>
+<h2 id="strengthen-a-test">Strengthen a test</h2>
+<table>
+<thead>
+<tr>
+<th>Question</th>
+<th>Try</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Would my check notice a bug?</td>
+<td>Use <code>mutant.Catch</code> on a deliberately broken implementation.</td>
+</tr>
+<tr>
+<td>How often does it reproduce?</td>
+<td>Use <code>flaky.Replay</code> to count hits. Set a minimum hit rate when shrinking.</td>
+</tr>
+<tr>
+<td>Does each event match the spec?</td>
+<td>Use <code>statechart.Machine</code> to compare observations after each event. A missing transition fails the case.</td>
+</tr>
+<tr>
+<td>Where do I get a first model?</td>
+<td><a href="../statechart-learn-walkthrough.html">Learn a lock</a> or <a href="../bubbles-list-recovery.html">recover a Bubble Tea list</a> from observed behavior.</td>
+</tr>
+<tr>
+<td>Which inputs reach this block?</td>
+<td>Record coverage per seed and open the results with <code>covbridge.LoadCorpus</code>.</td>
+</tr>
+</tbody>
+</table>
+<p>For more options, see <a href="oracles-and-tools.html">oracles and core tools</a>,
+<a href="app-and-cloud-drivers.html">application and protocol drivers</a> and
+<a href="ui-net-and-gpu-drivers.html">UI, network and GPU drivers</a>.</p>
 
 
             
@@ -2593,8 +2557,16 @@ own hosts or services.</p>
 
 <nav class="page-nav" aria-label="Page navigation">
   
-  <span class="nav-prev-empty"></span>
+  <a href="../cli.html" class="nav-prev" rel="prev">
+    <span class="nav-label">Previous</span>
+    <span class="nav-title">Test flags and CLI</span>
+  </a>
   
+  
+  <a href="../cheat-sheet.html" class="nav-next" rel="next">
+    <span class="nav-label">Next</span>
+    <span class="nav-title">Agent cheat sheet</span>
+  </a>
   
 </nav>
 
@@ -3320,5 +3292,6 @@ own hosts or services.</p>
     })();
 </script>
 
+<script defer src="../../scripts/site.js" data-demo=""></script>
 </body>
 </html>

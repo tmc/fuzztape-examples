@@ -1,6 +1,6 @@
 ---
 title: Write your first test
-description: Build a two-operation cache test, see the seven bytes that break it, and replay the regression after a fix.
+description: Find a stale timer with Fuzztape v0.5.0 and replay one saved input in a Go test and a fuzz target.
 ---
 
 A cache gives a key one tick to live. Refresh it for two ticks.
@@ -9,18 +9,15 @@ without sleeping or relying on a wall clock.
 
 ## Set up a scratch module
 
-Use Go 1.26.3 or later. These pages target the v0.6.0 candidate at
-[080e686](https://github.com/tmc/fuzztape/tree/080e686).
-Start in a local checkout of `github.com/tmc/fuzztape` at that revision.
-The replacement lets you try the candidate before a release tag exists.
+Use Go 1.26.3 or later. This walkthrough uses the public v0.5.0 release.
+You can start in any directory. All the code you need is on this page.
 
 ```sh
-core=$(pwd -P)
 demo=$(mktemp -d)
 cd "$demo"
+export GOWORK=off
 go mod init example.com/cache-demo
-go mod edit -replace="github.com/tmc/fuzztape=$core"
-go get github.com/tmc/fuzztape
+go get github.com/tmc/fuzztape@v0.5.0
 ```
 
 ## Save the test
@@ -94,24 +91,32 @@ func TestCache(t *testing.T) { cacheMachine.Run(t, 500) }
 go test -v -run '^TestCache$' -fuzztape.seed=1
 ```
 
-Expect a failing exit status. Here are the key lines with source locations omitted.
+Expect the test to fail. Look for these excerpts from a v0.5.0 run.
 
 ```text
 key "a" evicted early at t=1
-fuzztape: shrunk 4 ops -> 3 ops
 fuzztape: shrunk failing input to 7 bytes: 00000000000101
+fuzztape: saved failing input to testdata/fuzz/FuzzCache/fuzztape-d4ce9aa2142381c
 ```
 
-Each choice consumes bytes from the input, called a *tape*. Read this
-one left to right. The first byte of each group picks an operation.
+Each choice consumes bytes from the input, called a *tape*. Run just the
+saved file against the faulty cache to see which calls survived shrinking.
+
+```sh
+go test -v -run '^FuzzCache$'
+```
+
+This also fails. The output includes the following sequence.
 
 ```text
-00 00 00   put   key a   lifetime 1
-00 00 01   put   key a   lifetime 2
-01         tick
+fuzztape: op sequence (3 ops):
+    put
+    put
+    tick
 ```
 
-Both timers mention `a`. The first timer blindly deletes the key,
+Both timers mention `a`. The second write extends its lifetime to tick 2.
+At tick 1 the first timer blindly deletes the key,
 even though `want["a"]` now says 2. The model remembers only the latest
 deadline, so it can catch a mistake in the timer queue.
 
@@ -141,29 +146,28 @@ Look for the same filename twice, then `PASS`.
 The seed number repeats a search. The file preserves one input.
 Keep the file with the fix. To search beyond those 500 cases, run
 `go test -run '^$' -fuzz '^FuzzCache$' -fuzztime 10s`.
-Go keeps extra coverage inputs in its local fuzz cache.
+Go keeps extra coverage inputs in its local fuzz cache. When you're done,
+keep a copy of the module if you want to revisit it. Close this shell or
+run `unset GOWORK` to restore normal workspace discovery.
+
+Next, [keep this regression in CI](ci.md).
 
 ## Use the examples checkout
 
-To try the examples directly, use Go 1.26.3 or later and local checkouts of
-[Fuzztape at 080e686](https://github.com/tmc/fuzztape/tree/080e686) and
-`fuzztape-examples` on `next-v060`. Set `core` to the absolute path of
-the first checkout if you skipped the scratch module above.
-
-From the examples root, override the machine-specific path in a temporary
-copy of `go.mod`. This command runs the [homepage demo](../README.md).
+To run the [full cache](../ttlcache/README.md), start at the root of
+`fuzztape-examples` on `next-v060`. The module pins published Fuzztape
+v0.5.0. The full example also draws values and variable time steps, so
+it uses a different tape from the scratch exercise.
 
 ```sh
-moddir=$(mktemp -d)
-cp go.mod "$moddir/examples.mod"
-go mod edit -modfile="$moddir/examples.mod" \
-  -replace="github.com/tmc/fuzztape=$core"
-go test -modfile="$moddir/examples.mod" -count=1 -v ./ttlcache \
+GOWORK=off go test -count=1 -v ./ttlcache \
   -run '^(TestShrinkRefresh|TestCache|FuzzCache)$' -fuzztape.seed=1
 ```
 
-Add the same `-modfile` flag to root commands if you need this override.
-Nested modules use their own `go.mod`. The [full cache](../ttlcache/README.md)
-also draws values and variable time steps, so its tapes have a different format.
+Look for `94 → 26 bytes`. Next, [verify the replay token](replay.md)
+or [follow a write through a crash](field-guide/01-four-op-bug.md).
 
-Next, [verify a replay in CI](replay.md) or [follow a write through a crash](field-guide/01-four-op-bug.md).
+Nested modules pin their own dependencies. The optional `browserexp`
+build tag needs a local browser driver. Go also looks for that driver
+during `go mod tidy`, so skip that command for the default examples.
+The [API preview](api-reference.md) covers unreleased v0.6.0 work.

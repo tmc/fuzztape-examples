@@ -2076,6 +2076,7 @@ html[data-theme="dark"] .ft-print-hero img {
     }
 </style>
 
+<link rel="stylesheet" href="../scripts/site.css">
 </head>
 <body>
     <a class="skip-link" href="#main-content">Skip to content</a>
@@ -2189,7 +2190,89 @@ html[data-theme="dark"] .ft-print-hero img {
     <li class="nav-item level-1">
       <a href="replay.html">
         
-        Replay a failure in CI
+        Shrink and replay a failure
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="ci.html">
+        
+        Keep a regression in CI
+      </a>
+      
+    </li>
+  
+
+</ul>
+
+    
+  
+
+  
+    <li class="nav-group">Interface walkthroughs</li>
+    
+      
+<ul class="nav-list">
+
+  
+    <li class="nav-item level-1">
+      <a href="browser.html">
+        
+        Why is Alice on Bob&#39;s page?
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="terminal.html">
+        
+        Close a stuck help dialog
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="webcover.html">
+        
+        Follow a click into Go
+      </a>
+      
+    </li>
+  
+
+</ul>
+
+    
+  
+
+  
+    <li class="nav-group">Statechart discovery</li>
+    
+      
+<ul class="nav-list">
+
+  
+    <li class="nav-item level-1">
+      <a href="statechart-learn-walkthrough.html">
+        
+        Learn a combination lock
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="bubbles-list-recovery.html">
+        
+        Recover a Bubble Tea list
       </a>
       
     </li>
@@ -2322,7 +2405,27 @@ html[data-theme="dark"] .ft-print-hero img {
     <li class="nav-item level-1">
       <a href="api-reference.html">
         
-        API reference
+        API preview (v0.6.0)
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="cli.html">
+        
+        Test flags and CLI
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="exp/README.html">
+        
+        Experimental tools and drivers
       </a>
       
     </li>
@@ -2365,7 +2468,7 @@ html[data-theme="dark"] .ft-print-hero img {
 <nav class="breadcrumb" aria-label="Breadcrumb">
   <ol>
     
-    <li><a href="">Reference</a></li>
+    <li><a href="api-reference.html">Reference</a></li>
     
     
     <li aria-current="page">Agent cheat sheet</li>
@@ -2381,7 +2484,9 @@ html[data-theme="dark"] .ft-print-hero img {
 dependency with <code>go list -m github.com/tmc/fuzztape</code>. Check for a local
 replacement. The <a href="api-reference.html">API reference</a> describes the v0.6.0 candidate.</p>
 <h2 id="start-with-a-check-you-can-falsify">Start with a check you can falsify</h2>
-<p>Save this as <code>set_test.go</code> in an empty module with the <a href="quickstart.html">quickstart setup</a>.
+<p>Use the <a href="quickstart.html#set-up-a-scratch-module">v0.5.0 setup</a> in a new
+directory. Save this as <code>set_test.go</code>. Keep it separate from the cache
+example because the two files use different package names.
 A map stores a set. A bit mask independently records which values should
 exist. Deletion candidates come from the mask in ascending order.</p>
 <div class="md-code" data-language="Go">
@@ -2442,6 +2547,8 @@ exist. Deletion candidates come from the mask in ascending order.</p>
 copy. The first successful removal should leave a stale member. Restore
 the line and rerun with the saved corpus.</p>
 <h2 id="review-a-harness">Review a harness</h2>
+<p>On v0.5.0, check the saved filename in
+both test runs as in the <a href="quickstart.html#fix-the-timer-and-replay">cache walkthrough</a>.</p>
 <table>
 <thead>
 <tr>
@@ -2492,9 +2599,9 @@ A bounded run says which cases ran. It cannot rule out every other sequence.</p>
 
 <nav class="page-nav" aria-label="Page navigation">
   
-  <a href="api-reference.html" class="nav-prev" rel="prev">
+  <a href="exp/README.html" class="nav-prev" rel="prev">
     <span class="nav-label">Previous</span>
-    <span class="nav-title">API reference</span>
+    <span class="nav-title">Experimental tools and drivers</span>
   </a>
   
   
@@ -3227,5 +3334,6 @@ A bounded run says which cases ran. It cannot rule out every other sequence.</p>
     })();
 </script>
 
+<script defer src="../scripts/site.js" data-demo=""></script>
 </body>
 </html>

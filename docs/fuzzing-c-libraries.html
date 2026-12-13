@@ -2076,6 +2076,7 @@ html[data-theme="dark"] .ft-print-hero img {
     }
 </style>
 
+<link rel="stylesheet" href="../scripts/site.css">
 </head>
 <body>
     <a class="skip-link" href="#main-content">Skip to content</a>
@@ -2189,7 +2190,89 @@ html[data-theme="dark"] .ft-print-hero img {
     <li class="nav-item level-1">
       <a href="replay.html">
         
-        Replay a failure in CI
+        Shrink and replay a failure
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="ci.html">
+        
+        Keep a regression in CI
+      </a>
+      
+    </li>
+  
+
+</ul>
+
+    
+  
+
+  
+    <li class="nav-group">Interface walkthroughs</li>
+    
+      
+<ul class="nav-list">
+
+  
+    <li class="nav-item level-1">
+      <a href="browser.html">
+        
+        Why is Alice on Bob&#39;s page?
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="terminal.html">
+        
+        Close a stuck help dialog
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="webcover.html">
+        
+        Follow a click into Go
+      </a>
+      
+    </li>
+  
+
+</ul>
+
+    
+  
+
+  
+    <li class="nav-group">Statechart discovery</li>
+    
+      
+<ul class="nav-list">
+
+  
+    <li class="nav-item level-1">
+      <a href="statechart-learn-walkthrough.html">
+        
+        Learn a combination lock
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="bubbles-list-recovery.html">
+        
+        Recover a Bubble Tea list
       </a>
       
     </li>
@@ -2322,7 +2405,27 @@ html[data-theme="dark"] .ft-print-hero img {
     <li class="nav-item level-1">
       <a href="api-reference.html">
         
-        API reference
+        API preview (v0.6.0)
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="cli.html">
+        
+        Test flags and CLI
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="exp/README.html">
+        
+        Experimental tools and drivers
       </a>
       
     </li>
@@ -2456,8 +2559,8 @@ minimizer shrinks decoded values and shortens operation sequences
 input decodes to a bounded op sequence applied to a fresh system
 under test (or a <code>model.Pair</code> comparing C against a Go reference),
 with an invariant checked after every step:</p>
-<p>This excerpt uses the helpers in
-<a href="https://github.com/tmc/fuzztape-examples/blob/main/ccoverexample/machine_test.go">ccoverexample/machine_test.go</a>.
+<p>This excerpt uses the <a href="../ccoverexample/README.html#run-the-deterministic-tests">C state machine</a>
+helpers in <code>ccoverexample/machine_test.go</code>.
 <code>stepOp</code> compares the resulting C and Go states and records the input
 byte with <code>NewRecordedOp</code>. The optional C-only oracle checks for a
 commit after revocation.</p>
@@ -2519,14 +2622,14 @@ management, <code>machine.Replay</code> for deterministic regression tests.</p>
 and <a href="../combined-libfuzzer/README.html">combined-libfuzzer</a>
 (<code>cd combined-libfuzzer &amp;&amp; go test -race ./...</code>) both run their
 <code>fuzztape.Machine</code> harnesses under stock <code>go test</code> without extra link
-flags. (The C-blind negative-control bug itself — gated behind
-<code>CCOVER_CANARY=1</code> so default runs stay green — lives in
-<a href="https://github.com/tmc/fuzztape-examples/blob/main/ccoverexample/machine_test.go">ccoverexample/machine_test.go</a>;
-because <code>ccoverexample</code> compiles its C target into a separate archive
-passed via <code>CGO_LDFLAGS</code>, run it with <code>./scripts/test-local.sh</code> rather
-than bare <code>go test</code>.)</p>
+flags.</p>
+<p>The <a href="../ccoverexample/README.html#run-the-deterministic-tests">C coverage example</a>
+builds a separate archive and passes it through <code>CGO_LDFLAGS</code>. Run
+<code>ccoverexample/scripts/test-local.sh</code> from the examples root. The check
+in <code>ccoverexample/machine_test.go</code> uses <code>CCOVER_CANARY=1</code> to enable the
+negative control.</p>
 <p>Stock Go also supports C resource-leak checking across cgo without any
-overlay or libFuzzer build: <a href="https://github.com/tmc/fuzztape-examples/blob/main/ccoverexample/budget_test.go">ccoverexample/budget_test.go</a>
+overlay or libFuzzer build. The test in <code>ccoverexample/budget_test.go</code>
 uses <code>budget.Ledger.Check</code> (alongside <code>budget.Alloc</code> and <code>OpOver</code>) to
 catch a C handle leak (<code>-DCCOVER_HANDLE_LEAK</code>) directly under
 <code>./scripts/test-local.sh</code>.</p>
@@ -2556,8 +2659,8 @@ native <code>go test</code> UX is gone — corpus and crashes are libFuzzer&rsqu
 <p>The <a href="../c-libfuzzer/README.html">packet parser example</a> also uses the
 same machine in Go tests. Its libFuzzer entry point calls
 <code>parserMachine.Exec</code> and panics if the result reports a failure.
-Four named <a href="https://github.com/tmc/fuzztape-examples/blob/main/c-libfuzzer/testdata/seeds">Go corpus seeds</a> pin the
-decoded operations across the two entry points.</p>
+Four named <a href="../c-libfuzzer/README.html#seeds">Go corpus seeds</a> in
+<code>c-libfuzzer/testdata/seeds</code> pin the decoded operations across both entry points.</p>
 <h2 id="arrangement-c-libfuzzer-drives-combined-go-+-c-coverage">Arrangement C: libFuzzer drives, combined Go + C coverage</h2>
 <div class="md-code" data-language="MERMAID">
 <span class="md-code-lang" aria-hidden="true">MERMAID</span>
@@ -2586,7 +2689,7 @@ the same tape format as <code>ccoverexample</code>. Each step consumes an
 <code>IntN(1)</code> selector followed by the input byte. Selectors 0 through 3
 consume one byte. Larger selectors also consume eight more, so only the
 small selectors give a two-byte step.</p>
-<p>This excerpt from <a href="https://github.com/tmc/fuzztape-examples/blob/main/combined-libfuzzer/harness.go">combined-libfuzzer/harness.go</a>
+<p>This excerpt from <code>combined-libfuzzer/harness.go</code>
 calls the shared machine decoder. The C oracle runs after every step.</p>
 <div class="md-code" data-language="Go">
 <span class="md-code-lang" aria-hidden="true">Go</span>
@@ -2617,8 +2720,8 @@ OSS-Fuzz-proven internals (<code>-d=libfuzzer</code>, the <code>libfuzzer</code>
 on a clang that ships libFuzzer&rsquo;s runtime (Apple&rsquo;s Xcode clang does
 not; use LLVM from Homebrew).</p>
 <p>The <a href="../combined-libfuzzer/README.html">combined libFuzzer example</a>
-walks through the build. <a href="https://github.com/tmc/fuzztape-examples/blob/main/combined-libfuzzer/harness_test.go">harness_test.go</a>
-checks replay and the C oracle.</p>
+walks through the build. The <a href="../combined-libfuzzer/README.html#tests">tests</a>
+in <code>combined-libfuzzer/harness_test.go</code> check replay and the C oracle.</p>
 <h2 id="arrangement-d-research-native-go-fuzzer-c-counters-appended">Arrangement D (research): native Go fuzzer, C counters appended</h2>
 <div class="md-code" data-language="MERMAID">
 <span class="md-code-lang" aria-hidden="true">MERMAID</span>
@@ -3468,5 +3571,6 @@ asserting linearizability across languages via <code>fuzztape/linear</code>.</p>
     })();
 </script>
 
+<script defer src="../scripts/site.js" data-demo=""></script>
 </body>
 </html>

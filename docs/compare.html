@@ -8,10 +8,10 @@
     <title>Choose a testing tool</title>
     
 <link rel="icon" href="../favicon.svg">
-<meta name="description" content="Decide who generates inputs, how to express a sequence, and what to keep after a failure.">
+<meta name="description" content="Decide who chooses the next action, how you check the result and what you keep when a test fails.">
 
 <meta property="og:title" content="Choose a testing tool">
-<meta property="og:description" content="Decide who generates inputs, how to express a sequence, and what to keep after a failure.">
+<meta property="og:description" content="Decide who chooses the next action, how you check the result and what you keep when a test fails.">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Fuzztape">
 
@@ -2076,6 +2076,7 @@ html[data-theme="dark"] .ft-print-hero img {
     }
 </style>
 
+<link rel="stylesheet" href="../scripts/site.css">
 </head>
 <body>
     <a class="skip-link" href="#main-content">Skip to content</a>
@@ -2189,7 +2190,89 @@ html[data-theme="dark"] .ft-print-hero img {
     <li class="nav-item level-1">
       <a href="replay.html">
         
-        Replay a failure in CI
+        Shrink and replay a failure
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="ci.html">
+        
+        Keep a regression in CI
+      </a>
+      
+    </li>
+  
+
+</ul>
+
+    
+  
+
+  
+    <li class="nav-group">Interface walkthroughs</li>
+    
+      
+<ul class="nav-list">
+
+  
+    <li class="nav-item level-1">
+      <a href="browser.html">
+        
+        Why is Alice on Bob&#39;s page?
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="terminal.html">
+        
+        Close a stuck help dialog
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="webcover.html">
+        
+        Follow a click into Go
+      </a>
+      
+    </li>
+  
+
+</ul>
+
+    
+  
+
+  
+    <li class="nav-group">Statechart discovery</li>
+    
+      
+<ul class="nav-list">
+
+  
+    <li class="nav-item level-1">
+      <a href="statechart-learn-walkthrough.html">
+        
+        Learn a combination lock
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="bubbles-list-recovery.html">
+        
+        Recover a Bubble Tea list
       </a>
       
     </li>
@@ -2322,7 +2405,27 @@ html[data-theme="dark"] .ft-print-hero img {
     <li class="nav-item level-1">
       <a href="api-reference.html">
         
-        API reference
+        API preview (v0.6.0)
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="cli.html">
+        
+        Test flags and CLI
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="exp/README.html">
+        
+        Experimental tools and drivers
       </a>
       
     </li>
@@ -2365,7 +2468,7 @@ html[data-theme="dark"] .ft-print-hero img {
 <nav class="breadcrumb" aria-label="Breadcrumb">
   <ol>
     
-    <li><a href="">Overview</a></li>
+    <li><a href="../README.html">Overview</a></li>
     
     
     <li aria-current="page">Choose a testing tool</li>
@@ -2376,70 +2479,66 @@ html[data-theme="dark"] .ft-print-hero img {
 
             
 <h1 id="choose-a-testing-tool">Choose a testing tool</h1>
-<p>Decide who generates inputs, how to express a sequence, and what to keep after a failure.</p>
-<p>Start with the smallest test that can express the failure. If you already
-know the three calls that break a cache, write a regression test. If you
-want to vary their order, arguments and timing, decide who should choose
-each of those things.</p>
-<table>
-<thead>
-<tr>
-<th>When you need…</th>
-<th>Try</th>
-<th>How to express the cache test</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Coverage feedback on an existing input format</td>
-<td><a href="https://go.dev/doc/security/fuzz/">Go fuzzing</a></td>
-<td>Accept bytes in <code>testing.F</code> and decode calls in the target. Go manages the corpus and minimizes failures.</td>
-</tr>
-<tr>
-<td>Generated Go values or a state machine</td>
-<td><a href="https://pkg.go.dev/pgregory.net/rapid">rapid</a></td>
-<td>Draw lifetimes and use <code>T.Repeat</code> to select actions.</td>
-</tr>
-<tr>
-<td>Explicit generator and shrinker combinations</td>
-<td><a href="https://pkg.go.dev/github.com/leanovate/gopter">gopter</a></td>
-<td>Define a generator for a sequence of calls and choose how to shrink it.</td>
-</tr>
-<tr>
-<td>A property testing engine with several language bindings</td>
-<td><a href="https://hegel.dev/">Hegel</a></td>
-<td>Use <code>hegel.Draw</code> in Go to generate a list of updates and check the cache after each.</td>
-</tr>
-<tr>
-<td>Automated exploration through a browser</td>
-<td><a href="https://antithesishq.github.io/bombadil/browser/1-introduction.html">Bombadil</a></td>
-<td>Exercise the UI and check what a user sees after a refresh.</td>
-</tr>
-<tr>
-<td>Fake time and a wait for blocked goroutines</td>
-<td><a href="https://pkg.go.dev/testing/synctest">testing/synctest</a></td>
-<td>Run the timer in a bubble. Supply the calls yourself.</td>
-</tr>
-<tr>
-<td>One saved sequence for random tests and Go fuzzing</td>
-<td><a href="quickstart.html">Fuzztape</a></td>
-<td>Define <code>put</code> and <code>tick</code> once. Give <code>Run</code> and <code>Fuzz</code> the same machine and corpus name.</td>
-</tr>
-</tbody>
-</table>
-<h2 id="what-does-a-tape-buy-you">What does a tape buy you?</h2>
-<p>A tape can drive a partial write, a clock tick and a queue operation in
-one test. Shrinking can remove entire operations. In return, you own the
-decoder. Reordering operations or changing how a lifetime is drawn can
-change what a saved file means. <a href="replay.html">Check the decoded arguments</a>
-when upgrading a harness.</p>
-<p>For concurrency, <code>synctest</code> and Fuzztape work together. A bubble controls
-time. <a href="field-guide/04-synctest-dpor.html">Explicit scheduling points</a> give
-the tape a choice of which worker to release.</p>
-<h2 id="can-i-keep-a-failure-without-fuzztape">Can I keep a failure without Fuzztape?</h2>
-<p>Yes. Translate the short trace into calls on the real API and assert the
-observable result. A test emitted by <code>repro.WriteFile</code> still calls the
-machine, so keep its harness if you choose that route.</p>
+<p>Decide who chooses the next action, how you check the result and what you keep when a test fails.</p>
+<p><strong>Choose Fuzztape when you want to vary a sequence of Go calls and keep
+the failure in Go&rsquo;s fuzz corpus.</strong> A normal test can replay the same input
+that a coverage-guided search found. <a href="quickstart.html">Try it with a cache</a>.</p>
+<p>If you already know the three calls that break the cache, a regression test
+may be enough. Write a key, refresh it, advance one tick and check that
+the value survives. What else do you want to vary?</p>
+<h2 id="i-want-to-vary-inputs">I want to vary inputs</h2>
+<p>For a parser that already takes bytes, start with
+<a href="https://go.dev/doc/security/fuzz/">Go fuzzing</a>. Go mutates the input,
+tracks coverage and minimizes a failure. For a cache, you&rsquo;d also need
+to decide how bytes select calls, keys and lifetimes.</p>
+<p>With Fuzztape, you give each call a name and tell it how to draw its
+arguments. You can limit deletion to keys that currently exist. During
+a bounded run Fuzztape can try deleting a whole call to simplify a failure.
+During a Go fuzz campaign Go handles minimization. Both use the
+<a href="how-it-works.html">same decoder</a>.</p>
+<p>The cost is maintaining that decoder. Changing the order of the operations
+can change the meaning of every saved input. Check the decoded arguments
+after a change, or turn an important trace into a direct Go regression test.</p>
+<h2 id="i-want-to-describe-rules">I want to describe rules</h2>
+<p><a href="https://hegel.dev/">Hegel</a> supports several languages and
+<a href="https://hegel.dev/antithesis/go">stateful rules in Go</a>.
+In a test with Hegel for Go v0.10.4, a locked account accepted a second deposit.
+The report showed the rule rounds, the expressions that drew the amounts
+and a reproduction blob. Here&rsquo;s a summary of the actions the test logged.</p>
+<div class="md-code">
+<pre class="chroma"><code><span class="line"><span class="cl">open → deposit(10) → lock → deposit(5)
+</span></span></code></pre></div>
+<p>Choose Hegel when you want that detail about the generated values.
+For a Go project already running <code>go test -fuzz</code>, Fuzztape lets you
+keep a failing input alongside the target in <code>testdata/fuzz/</code>.</p>
+<p>Two other Go options are <a href="https://pkg.go.dev/pgregory.net/rapid">rapid</a>
+for drawing values and repeating actions with <code>T.Repeat</code>, and
+<a href="https://pkg.go.dev/github.com/leanovate/gopter">gopter</a> for pairing
+generators with custom shrinkers.</p>
+<h2 id="i-want-to-test-what-a-user-sees">I want to test what a user sees</h2>
+<p><a href="https://antithesishq.github.io/bombadil/browser/1-introduction.html">Bombadil</a>
+can explore a browser UI from the outside. Its inspector lets you compare
+screens before and after a click. It also has an
+<a href="https://antithesishq.github.io/bombadil/terminal/1-introduction.html">experimental terminal driver</a>.</p>
+<p>Consider a cart that applies the same coupon twice. In a local trial
+Bombadil 0.8.1 produced a six-click trace with snapshots. An experimental
+Fuzztape harness produced an editable five-click script. Both reproduced
+the bug twice in two attempts. Only the Bombadil trace was also tried
+against the repair. The searches had different budgets and both reached
+their shrink limits, so the click counts tell us little about efficiency.</p>
+<p>Choose the test boundary that lets you express the mistake.</p>
+<ul>
+<li>To control which response arrives first, <a href="browser.html">hold two requests at a Go server</a>.</li>
+<li>To check that help closes after <code>?</code> and Esc, <a href="terminal.html">inspect the settled terminal screen</a>.</li>
+<li>To find which click reached a line of Go, <a href="webcover.html">trace a scripted checkout</a>.</li>
+</ul>
+<p>These three examples use experimental tools outside the core Go library.</p>
+<h2 id="i-want-to-vary-timing">I want to vary timing</h2>
+<p>Use <a href="https://pkg.go.dev/testing/synctest">testing/synctest</a> for virtual time
+and to wait for goroutines to block. If the failure depends on which worker
+runs next, add <a href="field-guide/04-synctest-dpor.html">explicit scheduling points</a>.
+The <a href="../workqueue/README.html">queue example</a> shows why checking the final
+queue length misses two callers claiming a single item.</p>
 
 
             
@@ -3189,5 +3288,6 @@ machine, so keep its harness if you choose that route.</p>
     })();
 </script>
 
+<script defer src="../scripts/site.js" data-demo=""></script>
 </body>
 </html>

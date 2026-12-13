@@ -2076,6 +2076,7 @@ html[data-theme="dark"] .ft-print-hero img {
     }
 </style>
 
+<link rel="stylesheet" href="scripts/site.css">
 </head>
 <body>
     <a class="skip-link" href="#main-content">Skip to content</a>
@@ -2189,7 +2190,89 @@ html[data-theme="dark"] .ft-print-hero img {
     <li class="nav-item level-1">
       <a href="docs/replay.html">
         
-        Replay a failure in CI
+        Shrink and replay a failure
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="docs/ci.html">
+        
+        Keep a regression in CI
+      </a>
+      
+    </li>
+  
+
+</ul>
+
+    
+  
+
+  
+    <li class="nav-group">Interface walkthroughs</li>
+    
+      
+<ul class="nav-list">
+
+  
+    <li class="nav-item level-1">
+      <a href="docs/browser.html">
+        
+        Why is Alice on Bob&#39;s page?
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="docs/terminal.html">
+        
+        Close a stuck help dialog
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="docs/webcover.html">
+        
+        Follow a click into Go
+      </a>
+      
+    </li>
+  
+
+</ul>
+
+    
+  
+
+  
+    <li class="nav-group">Statechart discovery</li>
+    
+      
+<ul class="nav-list">
+
+  
+    <li class="nav-item level-1">
+      <a href="docs/statechart-learn-walkthrough.html">
+        
+        Learn a combination lock
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="docs/bubbles-list-recovery.html">
+        
+        Recover a Bubble Tea list
       </a>
       
     </li>
@@ -2322,7 +2405,27 @@ html[data-theme="dark"] .ft-print-hero img {
     <li class="nav-item level-1">
       <a href="docs/api-reference.html">
         
-        API reference
+        API preview (v0.6.0)
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="docs/cli.html">
+        
+        Test flags and CLI
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="docs/exp/README.html">
+        
+        Experimental tools and drivers
       </a>
       
     </li>
@@ -2365,7 +2468,7 @@ html[data-theme="dark"] .ft-print-hero img {
 <nav class="breadcrumb" aria-label="Breadcrumb">
   <ol>
     
-    <li><a href="">Overview</a></li>
+    <li>Overview</li>
     
     
     <li aria-current="page">Stateful testing in Go</li>
@@ -2381,7 +2484,7 @@ html[data-theme="dark"] .ft-print-hero img {
 <p>Fuzztape is a Go library for testing what happens <strong>between calls</strong>.
 You write the operations and a rule they must preserve. Fuzztape tries
 different sequences and reduces a failure to a short example.</p>
-<p><strong><a href="docs/quickstart.html">Write your first test</a></strong> · <a href="docs/how-it-works.html">How it works</a> · <a href="docs/compare.html">Compare tools</a></p>
+<p><strong><a href="docs/quickstart.html">Write your first test with v0.5.0</a></strong> · <a href="docs/how-it-works.html">How it works</a> · <a href="docs/compare.html">Compare tools</a></p>
 <h2 id="why-did-the-cache-delete-a-fresh-entry">Why did the cache delete a fresh entry?</h2>
 <p>A key expires at tick 1. Refresh it until tick 2. At tick 1, the old
 timer fires and deletes the replacement. Here&rsquo;s the entire failure
@@ -2389,21 +2492,9 @@ after Fuzztape shrinks a 94-byte input.</p>
 <div class="md-code">
 <pre class="chroma"><code><span class="line"><span class="cl">94 → 26 bytes: put(&#34;a&#34;, &#34;&#34;, 1), put(&#34;a&#34;, &#34;&#34;, 2), advance(1)
 </span></span></code></pre></div>
-<p>Try it from the <a href="docs/quickstart.html#use-the-examples-checkout">configured examples checkout</a>.</p>
-<div class="md-code" data-language="Shell">
-<span class="md-code-lang" aria-hidden="true">Shell</span>
-<pre class="chroma"><code><span class="line"><span class="cl">go <span class="nb">test</span> -count<span class="o">=</span><span class="m">1</span> -v ./ttlcache -run <span class="s1">&#39;^(TestShrinkRefresh|TestCache|FuzzCache)$&#39;</span> -fuzztape.seed<span class="o">=</span><span class="m">1</span>
-</span></span></code></pre></div>
-<p>Look for these lines among the results.</p>
-<div class="md-code">
-<pre class="chroma"><code><span class="line"><span class="cl">=== RUN   TestCache/seed/refresh
-</span></span><span class="line"><span class="cl">--- PASS: TestShrinkRefresh
-</span></span><span class="line"><span class="cl">=== RUN   FuzzCache/refresh
-</span></span></code></pre></div>
-<p>The shrink test passes when the three calls break the faulty cache and
-the repaired cache keeps the key. Both <code>refresh</code> lines refer to the
-original file in <code>testdata/fuzz/FuzzCache/</code>. To run just the shorter
-case against the repair, <a href="docs/replay.html">replay the printed token</a>.</p>
+<p>The <a href="ttlcache/README.html">full cache example</a> and the smaller
+<a href="docs/quickstart.html">tutorial cache</a> both run on Fuzztape v0.5.0.
+Both expose the same mistake. Their input formats and byte counts differ.</p>
 <h2 id="one-test-two-ways-to-search">One test, two ways to search</h2>
 <p>The <a href="docs/quickstart.html">quickstart</a> builds a smaller version from scratch.
 These two functions share its operations, checks and saved inputs.</p>
@@ -2416,6 +2507,8 @@ These two functions share its operations, checks and saved inputs.</p>
 <code>go test -fuzz '^FuzzCache$'</code> to let Go use coverage to guide the search.
 Keep a failing input with the fix so the next ordinary test run checks it.</p>
 <h2 id="examples-by-problem">Examples by problem</h2>
+<p>The first four examples run from the <a href="docs/quickstart.html#use-the-examples-checkout">repository root</a>
+with published v0.5.0. The C parser has its own module and needs a C compiler.</p>
 <table>
 <thead>
 <tr>
@@ -2447,6 +2540,14 @@ Keep a failing input with the fix so the next ordinary test run checks it.</p>
 </tbody>
 </table>
 <p><a href="docs/more-examples.html">More examples</a> · <a href="docs/field-guide/01-four-op-bug.html">Field guide</a> · <a href="docs/api-reference.html">API reference</a></p>
+<h2 id="explore-an-interface">Explore an interface</h2>
+<ul>
+<li><a href="docs/browser.html">Deliver two browser responses out of order</a>.</li>
+<li><a href="docs/terminal.html">Press Escape and see why a terminal dialog stays open</a>.</li>
+<li><a href="docs/webcover.html">Follow a checkout click to a line of Go</a>.</li>
+</ul>
+<p>The site lets you step through recorded runs. Running the underlying
+tests requires <a href="docs/exp/README.html">experimental packages</a> from local checkouts.</p>
 <h2 id="contributing">Contributing</h2>
 <p>See the <a href="docs/style.html">writing guide</a> and
 <a href="https://github.com/tmc/fuzztape">Fuzztape source</a>.</p>
@@ -3196,5 +3297,6 @@ Keep a failing input with the fix so the next ordinary test run checks it.</p>
     })();
 </script>
 
+<script defer src="scripts/site.js" data-demo="cache"></script>
 </body>
 </html>

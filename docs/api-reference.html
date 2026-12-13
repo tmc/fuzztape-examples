@@ -5,12 +5,12 @@
     <!-- Font Awesome Free 7.2.0 by Fonticons, Inc. (https://fontawesome.com), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/) -->
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>API reference</title>
+    <title>API preview (v0.6.0)</title>
     
 <link rel="icon" href="../favicon.svg">
 <meta name="description" content="Choose an execution method, decode a tape, check outcomes, and look up the candidate&#39;s package and command interfaces.">
 
-<meta property="og:title" content="API reference">
+<meta property="og:title" content="API preview (v0.6.0)">
 <meta property="og:description" content="Choose an execution method, decode a tape, check outcomes, and look up the candidate&#39;s package and command interfaces.">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Fuzztape">
@@ -2076,6 +2076,7 @@ html[data-theme="dark"] .ft-print-hero img {
     }
 </style>
 
+<link rel="stylesheet" href="../scripts/site.css">
 </head>
 <body>
     <a class="skip-link" href="#main-content">Skip to content</a>
@@ -2189,7 +2190,89 @@ html[data-theme="dark"] .ft-print-hero img {
     <li class="nav-item level-1">
       <a href="replay.html">
         
-        Replay a failure in CI
+        Shrink and replay a failure
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="ci.html">
+        
+        Keep a regression in CI
+      </a>
+      
+    </li>
+  
+
+</ul>
+
+    
+  
+
+  
+    <li class="nav-group">Interface walkthroughs</li>
+    
+      
+<ul class="nav-list">
+
+  
+    <li class="nav-item level-1">
+      <a href="browser.html">
+        
+        Why is Alice on Bob&#39;s page?
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="terminal.html">
+        
+        Close a stuck help dialog
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="webcover.html">
+        
+        Follow a click into Go
+      </a>
+      
+    </li>
+  
+
+</ul>
+
+    
+  
+
+  
+    <li class="nav-group">Statechart discovery</li>
+    
+      
+<ul class="nav-list">
+
+  
+    <li class="nav-item level-1">
+      <a href="statechart-learn-walkthrough.html">
+        
+        Learn a combination lock
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="bubbles-list-recovery.html">
+        
+        Recover a Bubble Tea list
       </a>
       
     </li>
@@ -2322,7 +2405,27 @@ html[data-theme="dark"] .ft-print-hero img {
     <li class="nav-item level-1">
       <a href="api-reference.html" class="active" aria-current="page">
         
-        API reference
+        API preview (v0.6.0)
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="cli.html">
+        
+        Test flags and CLI
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="exp/README.html">
+        
+        Experimental tools and drivers
       </a>
       
     </li>
@@ -2365,22 +2468,22 @@ html[data-theme="dark"] .ft-print-hero img {
 <nav class="breadcrumb" aria-label="Breadcrumb">
   <ol>
     
-    <li><a href="">Reference</a></li>
+    <li>Reference</li>
     
     
-    <li aria-current="page">API reference</li>
+    <li aria-current="page">API preview (v0.6.0)</li>
     
   </ol>
 </nav>
 
 
             
-<h1 id="api-reference">API reference</h1>
+<h1 id="api-preview-v0-6-0">API preview (v0.6.0)</h1>
 <p>Choose an execution method, decode a tape, check outcomes, and look up the candidate&rsquo;s package and command interfaces.</p>
 <p>Use <code>Machine.Run</code> for a stateful test, <code>Machine.Fuzz</code> for a Go fuzz
 target, and <code>Prop</code> for a single property. See the <a href="quickstart.html">working test</a>
 or <a href="cheat-sheet.html">copy a paired model</a>.</p>
-<p>This reference uses Go 1.26.3 and the <a href="https://github.com/tmc/fuzztape/tree/080e686">v0.6.0 candidate</a>.
+<p>This reference uses Go 1.26.3 and the v0.6.0 candidate (local revision <code>080e686</code>).
 For all exported declarations in the version your module actually builds, run
 <code>go doc -all github.com/tmc/fuzztape</code>. Append a package path such as <code>/model</code>
 to inspect a subpackage.</p>
@@ -2597,81 +2700,7 @@ a user-defined feature.</p>
 </tr>
 </tbody>
 </table>
-<h2 id="test-flags">Test flags</h2>
-<p>Place the package before custom flags, as in
-<code>go test -count=1 -v ./walstore -run '^TestStore$' -fuzztape.seed=1</code>.</p>
-<table>
-<thead>
-<tr>
-<th>Flag</th>
-<th>Effect</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>-fuzztape.seed=1</code> or <code>-fuzztape.seed=name</code></td>
-<td>Repeat a search using an integer or a seed derived from the test name.</td>
-</tr>
-<tr>
-<td><code>-fuzztape.replay</code></td>
-<td>Supply a token for one test.</td>
-</tr>
-<tr>
-<td><code>-fuzztape.report</code></td>
-<td>Append JSONL records. For mixed packages, set <code>FUZZTAPE_REPORT</code> to an absolute path.</td>
-</tr>
-<tr>
-<td><code>-fuzztape.shrink=bytes</code></td>
-<td>Use byte shrinking.</td>
-</tr>
-<tr>
-<td><code>-fuzztape.subtests</code></td>
-<td>Expose individual random cases as subtests.</td>
-</tr>
-<tr>
-<td><code>-fuzztape.failures=all</code></td>
-<td>Continue after distinct failures where supported. Bubble and fail-fast runs stop early.</td>
-</tr>
-</tbody>
-</table>
-<h2 id="command-line">Command line</h2>
-<p>From a module using the candidate, run <code>go run github.com/tmc/fuzztape/cmd/fuzztape list</code>.
-Replace <code>list</code> with a command below. Discovery respects build constraints
-and skips nested modules.</p>
-<table>
-<thead>
-<tr>
-<th>Command</th>
-<th>Purpose</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>list</code></td>
-<td>Print package and target pairs.</td>
-</tr>
-<tr>
-<td><code>matrix</code></td>
-<td>Emit a JSON matrix for CI.</td>
-</tr>
-<tr>
-<td><code>run -time 60s</code></td>
-<td>Budget one minute per target.</td>
-</tr>
-<tr>
-<td><code>test ./...</code></td>
-<td>Run Go tests with the command&rsquo;s toolchain overlays.</td>
-</tr>
-<tr>
-<td><code>overlay dir</code></td>
-<td>Write overlay files to a directory.</td>
-</tr>
-<tr>
-<td><code>covgen</code></td>
-<td>Generate a Go coverage table for a foreign build.</td>
-</tr>
-</tbody>
-</table>
+<p>See <a href="cli.html">Test flags and CLI</a> for the published v0.5.0 commands.</p>
 
 
             
@@ -2692,9 +2721,9 @@ and skips nested modules.</p>
   </a>
   
   
-  <a href="cheat-sheet.html" class="nav-next" rel="next">
+  <a href="cli.html" class="nav-next" rel="next">
     <span class="nav-label">Next</span>
-    <span class="nav-title">Agent cheat sheet</span>
+    <span class="nav-title">Test flags and CLI</span>
   </a>
   
 </nav>
@@ -3421,5 +3450,6 @@ and skips nested modules.</p>
     })();
 </script>
 
+<script defer src="../scripts/site.js" data-demo=""></script>
 </body>
 </html>
