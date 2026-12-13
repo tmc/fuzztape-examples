@@ -9,7 +9,7 @@ sed 's|README"|index"|g' docs.json >"$site/docs.json"
 for page in README.md */README.md docs/*.md docs/*/*.md */EVIDENCE.md */design/*.md; do
     mkdir -p "$site/$(dirname "$page")"
     dest=$(echo "$page" | sed 's/README\.md$/index.md/')
-    sed 's/README\.md/index.md/g' "$page" >"$site/$dest"
+    sed -E 's|\]\(([-a-zA-Z0-9_./]*)README\.md([#)])|](\1index.md\2|g' "$page" >"$site/$dest"
 done
 rm "$site/docs/exp/README.md"
 cd "$site"

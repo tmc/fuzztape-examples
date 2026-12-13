@@ -10,9 +10,7 @@ in a generated sequence.
 ## The tape
 
 A **tape** is a byte slice with a read position. Here's a failing input
-from the [quickstart cache](quickstart.md) using the v0.6.0 candidate.
-The stable v0.4.0 run saved 48 bytes for the same bug. Each version
-has its own decoding rules.
+from the [quickstart cache](quickstart.md) on v0.5.0.
 
 ```text
 00 00 00   put("a", 1)
@@ -69,7 +67,7 @@ func FuzzCache(f *testing.F) { cacheMachine.Fuzz(f) }
 - **Bounded search.** In `TestCache`, `Run` checks saved inputs before
   trying up to 500 generated cases. On a generated failure, Fuzztape
   tries to remove whole operations and simplify individual draws.
-  In the candidate run it reduced four calls to the three above.
+  With seed 1 it reduced four calls to the three above.
 - **Coverage-guided search.** With `go test -fuzz '^FuzzCache$'`, Go
   mutates inputs, follows coverage and minimizes failures. Without
   `-fuzz`, Go still runs the fuzz target on its seeds.
@@ -89,5 +87,5 @@ same filename appears under both tests in the
 
 The file stores bytes. If you change the operation order or how a key
 is drawn, verify that the saved case still writes the same key twice
-and advances one tick. The [candidate replay guide](replay.md) shows
+and advances one tick. The [replay guide](replay.md) shows
 how to check a replay token and what the test still needs to assert.

@@ -1,11 +1,10 @@
 ---
 title: Test flags and CLI
-description: Repeat a search, replay a saved case or list fuzz targets in a local v0.6.0 candidate checkout.
+description: Repeat a search, replay a saved case or list fuzz targets on Fuzztape v0.5.0.
 ---
 
-These commands require the [candidate setup](quickstart.md#use-the-examples-checkout).
-For the public v0.4.0 release, follow the [first test](quickstart.md)
-and [replay its corpus in CI](ci.md).
+Run these commands from the [examples root](quickstart.md#use-the-examples-checkout)
+with Fuzztape v0.5.0.
 
 ## Test flags
 
@@ -23,7 +22,7 @@ Place the package before custom flags, as in
 
 ## Command line
 
-From a module using the candidate, run `go run github.com/tmc/fuzztape/cmd/fuzztape list`.
+Run `go run github.com/tmc/fuzztape/cmd/fuzztape list`.
 Replace `list` with a command below. Discovery respects build constraints
 and skips nested modules.
 
@@ -33,5 +32,6 @@ and skips nested modules.
 | `matrix` | Emit a JSON matrix for CI. |
 | `run -time 60s` | Budget one minute per target. |
 | `test ./...` | Run Go tests with the command's toolchain overlays. |
-| `overlay dir` | Write overlay files to a directory. |
-| `covgen` | Generate a Go coverage table for a foreign build. |
+
+The v0.5.0 command does not include the candidate’s `overlay` and
+`covgen` subcommands.

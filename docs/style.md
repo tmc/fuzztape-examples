@@ -19,6 +19,8 @@ description: House style and local checks for contributors to the Fuzztape examp
 ## Local checks
 
 Run from the repository root. Replace `HEAD` with the review base for committed changes.
+The interactive site uses md2html. Mintlify checks the static guides
+and links without the playback controls or navigation filter.
 The Mintlify check needs `mint` on the path. It maps README pages to index
 pages in a disposable copy because Mintlify skips README files.
 

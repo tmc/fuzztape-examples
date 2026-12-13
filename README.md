@@ -9,7 +9,7 @@ Fuzztape is a Go library for testing what happens **between calls**.
 You write the operations and a rule they must preserve. Fuzztape tries
 different sequences and reduces a failure to a short example.
 
-**[Write your first test with v0.4.0](docs/quickstart.md)** · [How it works](docs/how-it-works.md) · [Compare tools](docs/compare.md)
+**[Write your first test with v0.5.0](docs/quickstart.md)** · [How it works](docs/how-it-works.md) · [Compare tools](docs/compare.md)
 
 ## Why did the cache delete a fresh entry?
 
@@ -21,8 +21,8 @@ after Fuzztape shrinks a 94-byte input.
 94 → 26 bytes: put("a", "", 1), put("a", "", 2), advance(1)
 ```
 
-The [full cache example](ttlcache/README.md) uses the v0.6.0 candidate.
-The [public tutorial](docs/quickstart.md) uses a smaller cache on v0.4.0.
+The [full cache example](ttlcache/README.md) and the smaller
+[tutorial cache](docs/quickstart.md) both run on Fuzztape v0.5.0.
 Both expose the same mistake. Their input formats and byte counts differ.
 
 ## One test, two ways to search
@@ -41,9 +41,8 @@ Keep a failing input with the fix so the next ordinary test run checks it.
 
 ## Examples by problem
 
-The worked examples below use local checkouts. You can read the traces
-without installing anything. Start with the [setup notes](docs/quickstart.md#use-the-examples-checkout)
-before running a command.
+The first four examples run from the [repository root](docs/quickstart.md#use-the-examples-checkout)
+with published v0.5.0. The C parser has its own module and needs a C compiler.
 
 | What can go wrong? | What to look for |
 | --- | --- |
@@ -61,7 +60,8 @@ before running a command.
 - [Press Escape and see why a terminal dialog stays open](docs/terminal.md).
 - [Follow a checkout click to a line of Go](docs/webcover.md).
 
-These walkthroughs use [experimental packages](docs/exp/README.md).
+The site lets you step through recorded runs. Running the underlying
+tests requires [experimental packages](docs/exp/README.md) from local checkouts.
 
 ## Contributing
 

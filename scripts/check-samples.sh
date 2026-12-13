@@ -36,8 +36,8 @@ setup() {
         go mod edit -replace="github.com/tmc/fuzztape=$core"
         go mod edit -require=github.com/tmc/fuzztape@v0.0.0
     else
-        go get github.com/tmc/fuzztape@v0.4.0
-        test "$(go list -m github.com/tmc/fuzztape)" = "github.com/tmc/fuzztape v0.4.0"
+        go get github.com/tmc/fuzztape@v0.5.0
+        test "$(go list -m github.com/tmc/fuzztape)" = "github.com/tmc/fuzztape v0.5.0"
     fi
 }
 
@@ -97,8 +97,8 @@ check() {
 if [ -n "${FUZZTAPE_CORE:-}" ]; then
     core=$(cd "$FUZZTAPE_CORE" && pwd -P)
 fi
-grep -Fx 'go get github.com/tmc/fuzztape@v0.4.0' "$docs/quickstart.md"
-check v0.4.0 48 fuzztape-9c935f3aa425611
+grep -Fx 'go get github.com/tmc/fuzztape@v0.5.0' "$docs/quickstart.md"
+check v0.5.0 7 fuzztape-d4ce9aa2142381c
 if [ -n "${FUZZTAPE_CORE:-}" ]; then
     check candidate 7 fuzztape-d4ce9aa2142381c
 fi

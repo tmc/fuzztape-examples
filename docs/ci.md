@@ -1,6 +1,6 @@
 ---
 title: Keep a regression in CI
-description: Check that the repaired v0.4.0 cache replays a saved input through both Go entry points.
+description: Check that the repaired v0.5.0 cache replays a saved input through both Go entry points.
 ---
 
 Finish the [quickstart](quickstart.md) and keep the generated file under
@@ -41,4 +41,4 @@ go test -run '^$' -fuzz '^FuzzCache$' -fuzztime=10s
 
 If a new failure appears, keep the input, fix the bug and check that the
 saved case still reaches the intended operation. The
-[candidate replay guide](replay.md) also checks the operation sequence.
+[replay guide](replay.md) also checks the operation sequence.

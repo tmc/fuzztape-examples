@@ -19,7 +19,7 @@
     <input type="search" aria-label="Search navigation" placeholder="Find a guide…">
     <small hidden>No matching guides</small>
     <a href="https://github.com/tmc/fuzztape">GitHub ↗</a> ·
-    <a href="${new URL("docs/quickstart.html", root)}">v0.4.0 tutorial</a>`;
+    <a href="${new URL("docs/quickstart.html", root)}">v0.5.0 tutorial</a>`;
   nav.before(search);
   const items = [...nav.querySelectorAll(".nav-item")].map(item => {
     const url = item.querySelector("a").href;

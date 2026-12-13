@@ -1,5 +1,5 @@
 ---
-title: API reference
+title: API preview (v0.6.0)
 description: Choose an execution method, decode a tape, check outcomes, and look up the candidate's package and command interfaces.
 ---
 
@@ -157,4 +157,4 @@ func (t *T) TempDir() string
 | `regexgen` | Build a string generator with `Matching` | `go doc github.com/tmc/fuzztape/regexgen.Matching` |
 | `extcoverage` | Mark foreign counters in a generated table | [Native feedback](fuzzing-c-libraries.md) |
 
-See [Test flags and CLI](cli.md) for the candidate commands.
+See [Test flags and CLI](cli.md) for the published v0.5.0 commands.

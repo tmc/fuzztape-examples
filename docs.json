@@ -25,7 +25,7 @@
         ]
       },
       {
-        "group": "Interactive demos",
+        "group": "Interface walkthroughs",
         "pages": [
           "docs/browser",
           "docs/terminal",
