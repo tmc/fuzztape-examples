@@ -9,12 +9,18 @@
   "navigation": {
     "groups": [
       {
-        "group": "Start here",
+        "group": "Overview",
         "pages": [
           "README",
-          "docs/quickstart",
-          "docs/replay",
+          "docs/how-it-works",
           "docs/compare"
+        ]
+      },
+      {
+        "group": "Get started",
+        "pages": [
+          "docs/quickstart",
+          "docs/replay"
         ]
       },
       {

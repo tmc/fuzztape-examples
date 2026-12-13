@@ -8,6 +8,7 @@ const port = Number(process.env.CDP_PORT || 9336);
 const screenshot = process.env.DOCS_SCREENSHOT;
 const pages = [
   "/README.html",
+  "/docs/how-it-works.html",
   "/docs/quickstart.html",
   "/docs/api-reference.html",
   "/docs/field-guide/04-synctest-dpor.html",
