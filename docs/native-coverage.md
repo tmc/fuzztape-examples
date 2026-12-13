@@ -24,22 +24,45 @@ measures.
 ## Check the answer in Go
 
 From the [examples root](quickstart.md#use-the-examples-checkout) with
-cgo and a C compiler, run the checksum test.
+cgo and a C compiler, run the checksum test. The `c-libfuzzer` module
+uses Fuzztape v0.4.0.
 
 ```sh
 (cd c-libfuzzer && go test -count=1 -v . -run '^TestParserBugCanary$')
 ```
 
-The [recorded run](../c-libfuzzer/README.md) includes this line.
+The test builds a second parser that skips the checksum check. The
+`seed1` subtest requires the search to shrink to a single operation,
+`parse_corrupt(4601000001)`. Read the argument as five hex bytes.
 
 ```text
---- PASS: TestParserBugCanary (1.23s)
+46      01       00       00      01
+magic   version  length   flags   checksum
 ```
 
-The test builds a second parser that skips the checksum check. Fuzztape
-shrinks a disagreement with the Go reference to a tape whose last packet
-has a bad checksum. The test passes when the faulty parser accepts it and
-the correct parser rejects it.
+Length zero means there are no payload bytes to add. The checksum should
+be `00`, but the packet carries `01`. Even this empty packet distinguishes
+the parsers.
+
+To see the disagreement directly, replay the [two-byte seed](../c-libfuzzer/README.md#seeds)
+against the faulty build from inside `c-libfuzzer`.
+
+```sh
+CGO_CFLAGS=-DPARSER_BUG PARSER_BUG_CANARY=replay PARSER_BUG_TAPE=0201 \
+  PARSER_BUG_MINIMAL=1 go test -count=1 -v . -run '^TestParserBugCanary$'
+```
+
+The diagnostic shows both the tape and the packet it generates.
+
+```text
+0201: [parse_corrupt(4601000001)]: parser_parse(4601000001) = 1, reference says 0
+```
+
+The faulty C parser accepts the packet (`1`). The Go reference rejects
+it (`0`). The [full test](../c-libfuzzer/README.md#the-planted-bug)
+also checks that the correct C parser agrees with Go. Different tapes
+can generate this same packet, so compare decoded operations when
+reading the shrink log.
 
 ## Let C guide the search
 

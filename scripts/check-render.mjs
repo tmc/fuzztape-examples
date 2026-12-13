@@ -1,28 +1,20 @@
 import { spawn } from "node:child_process";
 import fs from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 
-const brave = process.env.BRAVE ||
+const chrome = process.env.CHROME || process.env.BRAVE ||
   "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser";
 const base = process.env.DOCS_BASE || "http://127.0.0.1:8787";
 const port = Number(process.env.CDP_PORT || 9336);
 const screenshot = process.env.DOCS_SCREENSHOT;
-const pages = [
-  "/README.html",
-  "/docs/how-it-works.html",
-  "/docs/quickstart.html",
-  "/docs/replay.html",
-  "/docs/compare.html",
-  "/ttlcache/README.html",
-  "/framedstream/README.html",
-  "/walstore/README.html",
-  "/workqueue/README.html",
-  "/docs/native-coverage.html",
-  "/docs/more-examples.html",
-  "/docs/api-reference.html",
-  "/docs/field-guide/04-synctest-dpor.html",
-  "/docs/exp/README.html",
-  "/fullstackshop/README.html",
-];
+const { navigation } = JSON.parse(fs.readFileSync(new URL("../docs.json", import.meta.url)));
+const pages = navigation.groups.flatMap(group => group.pages.map(page => "/" + page + ".html"));
+pages.push("/index.html");
+const demos = ["/README.html", "/index.html", "/docs/browser.html", "/docs/terminal.html", "/docs/webcover.html"];
+for (const demo of demos) {
+  if (!pages.includes(demo)) throw new Error("missing demo in navigation: " + demo);
+}
 const views = [
   { name: "light-desktop", width: 1440, height: 900, mobile: false, dark: false },
   { name: "dark-desktop", width: 1440, height: 900, mobile: false, dark: true },
@@ -30,8 +22,8 @@ const views = [
   { name: "dark-mobile", width: 390, height: 844, mobile: true, dark: true },
 ];
 
-const profile = fs.mkdtempSync("/tmp/fuzztape-brave-");
-const browser = spawn(brave, [
+const profile = fs.mkdtempSync(path.join(tmpdir(), "fuzztape-browser-"));
+const browser = spawn(chrome, [
   "--headless=new",
   "--disable-gpu",
   "--no-first-run",
@@ -49,11 +41,74 @@ async function endpoint() {
       const tab = tabs.find((entry) => entry.type === "page");
       if (tab) return tab.webSocketDebuggerUrl;
     } catch {
-      // Brave has not opened its debugging socket yet.
+      // The browser has not opened its debugging socket yet.
     }
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
-  throw new Error("Brave CDP endpoint did not open");
+  throw new Error("browser CDP endpoint did not open");
+}
+
+// Runs in the page. Exercise the same controls in desktop and mobile layouts.
+function inspectPage({ home, demo, mobile }) {
+  const errors = [];
+  const title = document.querySelector("main h1");
+  if (!title?.textContent.trim()) errors.push("missing heading");
+  if (home && title?.getBoundingClientRect().top >= 200) errors.push("heading below 200px");
+  if (document.documentElement.scrollWidth > innerWidth + 1) errors.push("page overflow");
+  for (const link of document.querySelectorAll(".breadcrumb a")) {
+    if (!link.getAttribute("href")?.trim()) errors.push("empty breadcrumb link");
+  }
+  if (mobile) {
+    for (const table of document.querySelectorAll("main table")) {
+      if (table.scrollWidth > table.clientWidth + 1 || table.getBoundingClientRect().right > innerWidth + 1) {
+        errors.push("clipped table: " + table.querySelector("th")?.textContent +
+          " (" + table.scrollWidth + "/" + table.clientWidth + ")");
+      }
+    }
+  }
+  if (home) {
+    for (const logo of document.querySelectorAll('main img[src*="signature-"]')) {
+      if (logo.offsetWidth) errors.push("duplicate logo");
+    }
+  }
+
+  const search = document.querySelector(".ft-search input, input.ft-search");
+  const items = [...document.querySelectorAll(".site-nav .nav-item")];
+  if (!search || !items.length) {
+    errors.push("missing search or navigation");
+  } else {
+    const query = value => {
+      search.value = value;
+      search.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+    query(items[0].textContent.trim());
+    if (items[0].hidden || !items.some(item => item.hidden)) errors.push("search did not filter");
+    query("");
+    if (items.some(item => item.hidden)) errors.push("search did not reset");
+  }
+
+  if (demo) {
+    const panel = document.querySelector(".ft-demo");
+    const live = panel?.querySelector("[aria-live]");
+    const next = panel?.querySelector("button[data-next]");
+    const reset = panel?.querySelector("button[data-reset]");
+    if (!live || !next?.offsetWidth || !reset?.offsetWidth) {
+      errors.push("missing demo controls");
+    } else {
+      const start = live.textContent;
+      next.click();
+      if (live.textContent === start) errors.push("demo did not advance");
+      for (let i = 0; i < 3 && !["Replay fix", "Replay"].includes(next.textContent); i++) next.click();
+      if (next.textContent === "Replay fix") {
+        if (!live.textContent.includes("FAIL")) errors.push("missing failure");
+        next.click();
+        if (!live.textContent.includes("PASS")) errors.push("missing repair");
+      } else if (!live.textContent.includes("Request 9 completes")) errors.push("incomplete walkthrough");
+      reset.click();
+      if (live.textContent !== start) errors.push("demo did not reset");
+    }
+  }
+  return { title: document.title, errors };
 }
 
 class CDP {
@@ -136,27 +191,23 @@ try {
       await cdp.send("Page.navigate", { url: base + page });
       await loaded;
       await new Promise((resolve) => setTimeout(resolve, 100));
+      const home = page === "/README.html" || page === "/index.html";
+      const options = { home, demo: demos.includes(page), mobile: view.mobile };
       const evaluated = await cdp.send("Runtime.evaluate", {
         returnByValue: true,
-        expression: `(() => ({
-          title: document.title,
-          h1: document.querySelector("main h1")?.textContent?.trim() || "",
-          overflow: document.documentElement.scrollWidth > innerWidth + 1,
-          scrollWidth: document.documentElement.scrollWidth,
-          innerWidth,
-          theme: getComputedStyle(document.documentElement).getPropertyValue("--accent").trim(),
-        }))()`,
+        expression: `(${inspectPage})(${JSON.stringify(options)})`,
       });
+      if (evaluated.exceptionDetails) throw new Error(page + ": " + evaluated.result.description);
       if (screenshot && page === pages[0] && view.name === "dark-desktop") {
         const proof = await cdp.send("Page.captureScreenshot", { format: "png" });
         fs.writeFileSync(screenshot, Buffer.from(proof.data, "base64"));
       }
-      results.push({ page, view: view.name, ...evaluated.result.value, errors: [...errors] });
+      const report = evaluated.result.value;
+      results.push({ page, view: view.name, title: report.title, errors: [...errors, ...report.errors] });
     }
   }
 
-  const failed = results.filter((result) =>
-    !result.h1 || result.overflow || result.errors.length > 0);
+  const failed = results.filter(result => result.errors.length > 0);
   console.log(JSON.stringify({ results, failed }, null, 2));
   if (failed.length) process.exitCode = 1;
 } finally {

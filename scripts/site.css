@@ -1,0 +1,78 @@
+/* Load after the renderer so desktop and mobile share the same spacing. */
+main.main-content { padding-top: 1.5rem; }
+main .breadcrumb { margin-bottom: .5rem; }
+main.main-content > h1:first-of-type { margin-top: 0; }
+.ft-search { padding: .5rem 1.25rem; font-size: .8rem; }
+.ft-search input {
+  display: block;
+  width: 100%;
+  font: inherit;
+  color: inherit;
+  padding: .6rem;
+  margin-bottom: .5rem;
+  background: transparent;
+  border: 1px solid var(--line-strong);
+  border-radius: .4rem;
+}
+.ft-search small { display: block; }
+.ft-search [hidden], .site-nav [hidden] { display: none; }
+.ft-demo {
+  border: 1px solid var(--line-strong);
+  background: var(--accent-soft);
+  padding: 1rem;
+  margin-block: 1.25rem;
+  border-radius: .75rem;
+  font-size: .94rem;
+  overflow-wrap: anywhere;
+}
+.ft-meta, .ft-buttons {
+  display: flex;
+  gap: .5rem;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.ft-meta {
+  color: var(--text-2);
+  justify-content: space-between;
+  font-size: .8rem;
+}
+.ft-demo [aria-live] {
+  white-space: pre-wrap;
+  font: .9rem/1.65 ui-monospace, monospace;
+  margin-block: 1rem;
+}
+.ft-demo strong { font-size: 1rem; }
+.ft-demo button {
+  border-radius: .45rem;
+  padding: .55rem .8rem;
+  font: inherit;
+  cursor: pointer;
+  border: 1px solid var(--line-strong);
+  background: var(--bg);
+  color: var(--text-1);
+  min-height: 44px;
+}
+.ft-demo button:disabled { opacity: .55; cursor: default; }
+.ft-demo [data-next] { background: #1845eb; color: white; }
+.ft-demo details { margin-top: .75rem; }
+.ft-demo summary { cursor: pointer; }
+.ft-fail, .ft-pass { font-weight: bold; }
+.ft-fail { border-inline-start: 4px solid #e56445; padding-left: .5rem; }
+.ft-pass { border-inline-start: 4px solid #299770; padding-left: .5rem; }
+@media (max-width: 700px) {
+  main.main-content table { display: table; table-layout: fixed; width: 100%; }
+  main.main-content table.ft-stack, .ft-stack :is(tbody, tr, td) { display: block; }
+  .ft-stack thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .ft-stack tr { margin-bottom: 1rem; border-top: 2px solid var(--line-strong); }
+  .ft-stack td::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--text-2);
+    font-size: .8rem;
+    font-weight: 600;
+  }
+  main.main-content :is(td, th) { padding: .5rem .25rem; overflow-wrap: anywhere; }
+  main.main-content :is(td, th) code { white-space: normal; }
+  .ft-demo { padding: .75rem; }
+  .ft-demo [aria-live] { font-size: .8rem; }
+}

@@ -35,10 +35,16 @@ jobs:
       - name: Configure Pages
         uses: actions/configure-pages@v5
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
       - name: Build static site
         run: |
-          mdvet .
-          md2html -nav -llms -vet -css docs/assets/brand/punch-print.css -html _site
+          sh scripts/check-samples.sh
+          sh scripts/build-site.sh _site
+          node scripts/check-links.mjs _site
+          CHROME=$(command -v google-chrome) DOCS_BASE="file://$PWD/_site" node scripts/check-render.mjs
           touch _site/.nojekyll
 
       - name: Upload Pages artifact

@@ -1,7 +1,10 @@
 ---
-title: "Replay a failure in CI"
+title: Shrink and replay a failure
 description: "Shrink a saved TTL cache regression with Machine.Shrink, replay its verified ft1_ token against a fix, and check the -fuzztape.report JSONL verdict."
 ---
+
+This walkthrough requires a local v0.6.0 candidate checkout. For v0.4.0,
+[run the saved input in CI](ci.md).
 
 A cache refresh should extend a key's lifetime. The [TTL cache example](../ttlcache/README.md)
 has a faulty implementation that lets the old timer evict the refreshed

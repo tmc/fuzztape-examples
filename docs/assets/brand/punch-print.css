@@ -35,12 +35,9 @@
 }
 
 @media (prefers-color-scheme: light) {
-  body {
+  :root:not([data-theme="dark"]) body {
     background-color: var(--ft-paper);
     color: var(--ft-carbon);
-  }
-  a {
-    color: var(--ft-cobalt);
   }
   .ft-brand-dark { display: none; }
   .ft-brand-light { display: inline-block; }
@@ -53,13 +50,10 @@
     --accent-soft: rgba(138, 167, 255, 0.14);
     --accent-line: rgba(138, 167, 255, 0.45);
   }
-  a {
-    color: var(--ft-periwinkle);
-  }
   .ft-brand-light { display: none; }
   .ft-brand-dark { display: inline-block; }
-  .top-nav-title,
-  .sidebar-header h1 {
+  :root:not([data-theme="light"]) .top-nav-title,
+  :root:not([data-theme="light"]) .sidebar-header h1 {
     filter: brightness(1.85) saturate(0.75);
   }
 }
@@ -94,39 +88,6 @@ img[src*="signature-"] {
   height: auto;
 }
 
-/* The renderer promotes frontmatter to the H1. Put the home illustration
- * between the breadcrumb and title so the page opens with the identity. */
-.main-content:has(> p > img[src*="signature-"]) {
-  display: flex !important;
-  flex-direction: column;
-}
-.main-content:has(> p > img[src*="signature-"]) > * {
-  order: 4 !important;
-}
-.main-content:has(> p > img[src*="signature-"]) > .breadcrumb {
-  order: 0 !important;
-}
-.main-content:has(> p > img[src*="signature-"]) > p:has(> img[src*="signature-"]) {
-  order: 1 !important;
-  margin: 1rem 0 1.5rem;
-}
-.main-content:has(> p > img[src*="signature-"]) > h1:first-of-type {
-  order: 2 !important;
-}
-.main-content:has(> p > img[src*="signature-"]) > h1:first-of-type + p {
-  order: 3 !important;
-}
-
-@media (prefers-color-scheme: dark) {
-  img[src*="signature-cobalt.svg"] {
-    filter: brightness(1.85) saturate(0.75);
-  }
-}
-
-html[data-theme="dark"] img[src*="signature-cobalt.svg"] {
-  filter: brightness(1.85) saturate(0.75);
-}
-
 img[src*="linux-beak.svg"] {
   height: 1.15em;
   width: auto;
@@ -153,3 +114,6 @@ img[src*="linux-beak.svg"] {
 html[data-theme="dark"] .ft-print-hero img {
   border-color: rgba(250, 250, 247, 0.16);
 }
+
+/* Retain the README logo on GitHub. The docs header already displays it. */
+.main-content > h1 + p + p:has(> img[src$="/brand/signature-cobalt.svg"]:only-child) { display: none; }

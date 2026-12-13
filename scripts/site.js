@@ -1,0 +1,116 @@
+// Offline walkthroughs of recorded examples. No test process runs in the page.
+(() => {
+  const script = document.currentScript;
+  const root = new URL("../", script.src);
+  for (const table of document.querySelectorAll("main table")) {
+    const headers = table.tHead?.rows[0]?.cells;
+    if (!headers || headers.length < 3) continue;
+    for (const row of table.tBodies[0].rows) {
+      for (const cell of row.cells) {
+        cell.dataset.label = headers[cell.cellIndex].textContent;
+      }
+    }
+    table.classList.add("ft-stack");
+  }
+  const nav = document.querySelector(".site-nav");
+  const search = document.createElement("div");
+  search.className = "ft-search";
+  search.innerHTML = `
+    <input type="search" aria-label="Search navigation" placeholder="Find a guide…">
+    <small hidden>No matching guides</small>
+    <a href="https://github.com/tmc/fuzztape">GitHub ↗</a> ·
+    <a href="${new URL("docs/quickstart.html", root)}">v0.4.0 tutorial</a>`;
+  nav.before(search);
+  const items = [...nav.querySelectorAll(".nav-item")].map(item => {
+    const url = item.querySelector("a").href;
+    const file = url.slice(root.href.length);
+    return [item, item.textContent.trim().toLowerCase() + " " + (keywords[file] || "")];
+  });
+  search.querySelector("input").oninput = event => {
+    const words = event.target.value.trim().toLowerCase().split(/\s+/);
+    for (const [item, text] of items) item.hidden = !words.every(word => text.includes(word));
+    for (const group of nav.querySelectorAll(".nav-group")) {
+      group.hidden = !group.nextElementSibling?.querySelector(".nav-item:not([hidden])");
+    }
+    search.querySelector("small").hidden = items.some(([item]) => !item.hidden);
+  };
+
+  const demo = script.dataset.demo;
+  if (!demo) return;
+  const original = [
+    'put("a", "x", 2)', 'advance(1)', 'update("a", "y", 3)', 'advance(1)',
+    'get("a")', 'advance(1)', 'get("a")', 'advance(1)', 'get("a")',
+    'put("b", "z", 2)', 'delete("b")', 'get("b")',
+  ];
+  const traces = {
+    cache: [
+      ["94 bytes · 12 calls", "The first timer fires after a refresh.", "A later write should survive."],
+      ['put("a", "", 1)', "Tick 0 · key a expires at tick 1", "The cache schedules a timer."],
+      ['put("a", "", 2)', "Tick 0 · key a now expires at tick 2", "The first timer is still queued."],
+      ["advance(1)", "Tick 1 · the old timer fires", "FAIL · key a is missing", "PASS · key a survives until tick 2"],
+    ],
+    browser: [
+      ["Open profiles", "Selected —    Profile —", "Both requests will pause at the server."],
+      ["Click Alice", "Selected Alice    Profile —", "Pending · Alice"],
+      ["Click Bob", "Selected Bob    Profile —", "Pending · Alice, Bob"],
+      ["Deliver Bob", "Selected Bob    Profile Bob", "Pending · Alice"],
+      ["Deliver Alice", "Selected Bob", "FAIL · profile Alice replaces Bob", "PASS · the page keeps Bob’s profile"],
+    ],
+    terminal: [
+      ["Items", "› alpha\n  beta\n  gamma\n  delta", "Tape 01 · one operation sends two keys."],
+      ["Press ?", "┌──────────────────────────┐\n│ HELP: press Esc to close │\n└──────────────────────────┘", "Help is open."],
+      ["Press Esc", "After the terminal settles", "FAIL · HELP: press Esc to close", "PASS · Items\n› alpha\n  beta\n  gamma\n  delta"],
+    ],
+    webcover: [
+      ["Step 11", "wait-visible '#place-order'", "The checkout button is ready."],
+      ["Step 12", "click '#place-order'", "Request 9 · POST /api/checkout"],
+      ["Server", "shop.go:257", "The handler appends an order."],
+      ["Step 13", "wait-visible '#new-order'", "Request 9 completes. The new order appears."],
+    ],
+  };
+  const steps = traces[demo];
+  const panel = document.createElement("section");
+  panel.className = "ft-demo";
+  panel.setAttribute("aria-label", "Interactive walkthrough");
+  panel.innerHTML = `
+    <div class="ft-meta">Recorded walkthrough <span></span></div>
+    <div aria-live="polite" aria-atomic="true"><strong></strong><div></div><div></div></div>
+    <div class="ft-buttons">
+      <button data-next></button><button data-back>Back</button>
+      <button data-reset>Reset</button>
+    </div>`;
+  const [next, back, reset] = panel.querySelectorAll("button");
+  const [action, state, result] = panel.querySelector("[aria-live]").children;
+  let index = 0;
+  let fixed = false;
+  function render() {
+    const [name, screen, observed, repaired] = steps[index];
+    const last = index === steps.length - 1;
+    panel.querySelector("span").textContent = demo === "cache" && index
+      ? "26 bytes · " + index + " / 3" : index + " / " + (steps.length - 1);
+    action.textContent = name;
+    state.textContent = screen;
+    result.textContent = fixed ? repaired : observed;
+    result.className = repaired ? (fixed ? "ft-pass" : "ft-fail") : "";
+    back.disabled = !index;
+    next.textContent = last ? (repaired ? (fixed ? "Show bug" : "Replay fix") : "Replay")
+      : demo === "cache" && !index ? "Shrink to 3 calls" : steps[index + 1][0];
+  }
+  next.onclick = () => {
+    if (index < steps.length - 1) index++;
+    else if (steps[index][3]) fixed = !fixed;
+    else index = 0;
+    render();
+  };
+  back.onclick = () => { fixed = false; index--; render(); };
+  reset.onclick = () => { fixed = false; index = 0; render(); };
+  if (demo === "cache") {
+    const details = document.createElement("details");
+    details.innerHTML = "<summary>Original 12 calls</summary><pre></pre>";
+    details.querySelector("pre").textContent = original.join("\n");
+    panel.append(details);
+  }
+  render();
+  const anchor = demo === "cache" ? document.querySelector("main h2 + p") : document.querySelector("main h1 + p");
+  anchor.after(panel);
+})();

@@ -20,7 +20,16 @@
         "group": "Get started",
         "pages": [
           "docs/quickstart",
-          "docs/replay"
+          "docs/replay",
+          "docs/ci"
+        ]
+      },
+      {
+        "group": "Interactive demos",
+        "pages": [
+          "docs/browser",
+          "docs/terminal",
+          "docs/webcover"
         ]
       },
       {
@@ -46,6 +55,8 @@
         "group": "Reference",
         "pages": [
           "docs/api-reference",
+          "docs/cli",
+          "docs/exp/README",
           "docs/cheat-sheet",
           "docs/more-examples"
         ]

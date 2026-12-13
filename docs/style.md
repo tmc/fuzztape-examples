@@ -24,7 +24,17 @@ pages in a disposable copy because Mintlify skips README files.
 
 ```sh
 scripts/style-gates.sh -since HEAD -width 112 -tabwidth 4 -forbid docs/style-forbid.txt .
-mdvet .
-md2html -nav -llms -vet -css docs/assets/brand/punch-print.css -html "$(mktemp -d)"
+sh scripts/check-samples.sh
+site=$(mktemp -d)
+sh scripts/build-site.sh "$site"
+node scripts/check-links.mjs "$site"
+DOCS_BASE="file://$site" node scripts/check-render.mjs
 scripts/check-mint.sh
 ```
+
+Use Node 22 or newer. Set `CHROME` to the browser executable if Brave
+isn't installed in the standard macOS location. Use a fresh output directory
+outside the source tree. The build adds the guide filter and recorded
+walkthroughs after rendering. Set `CI=true` to download the public module
+into an empty cache. Set `FUZZTAPE_CORE` to a local candidate checkout to
+exercise both versions. The sample checks use Bash and `jq`.

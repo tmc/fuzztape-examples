@@ -9,7 +9,9 @@ replacement. The [API reference](api-reference.md) describes the v0.6.0 candidat
 
 ## Start with a check you can falsify
 
-Save this as `set_test.go` in an empty module with the [quickstart setup](quickstart.md).
+Use the [v0.4.0 setup](quickstart.md#set-up-a-scratch-module) in a new
+directory. Save this as `set_test.go`. Keep it separate from the cache
+example because the two files use different package names.
 A map stores a set. A bit mask independently records which values should
 exist. Deletion candidates come from the mask in ascending order.
 
@@ -72,6 +74,10 @@ copy. The first successful removal should leave a stale member. Restore
 the line and rerun with the saved corpus.
 
 ## Review a harness
+
+Check the version first. The replay tokens and JSONL reports below
+require the v0.6.0 candidate. With v0.4.0, check the saved filename in
+both test runs as in the [cache walkthrough](quickstart.md#fix-the-timer-and-replay).
 
 | Symptom | Check first |
 | --- | --- |

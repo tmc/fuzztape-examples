@@ -11,12 +11,15 @@ These six nested modules bring `fuzztape`'s stateful shrinking and replay to int
 
 Its standout primitive is `Gate`, which wraps an `http.Handler` on a local `httptest.Server` so in-flight browser `fetch` requests pause on the server until a `fuzztape.Op` releases them in any tape-chosen order:
 
-- **Why it matters:** client-side async UI races (stale search responses overwriting newer ones, double-submit cart bugs) become 100% deterministic and replay identically under `-fuzztape.replay`.
-- **Standalone artifacts:** `ExportCDPScript` / `WriteCDPScriptFile` export shrunk runs as replayable CDP scripts.
+The tape controls the release order. The browser still schedules its own
+work. [Replay a stale profile](../browser.md) to see how to check the DOM
+after the replies settle. Use `ExportCDPScript` or `WriteCDPScriptFile`
+to export script steps. To see which code a click reached, try
+[the webcover checkout](../webcover.md).
 
 ## `tuitest` — headless PTY & VT100 terminal apps
 
-`github.com/tmc/fuzztape-exp/tuitest` launches interactive terminal applications (such as `bubbletea` or `tview` apps) inside a fresh PTY with a deterministic environment (`TERM=xterm-256color`, `NO_COLOR=1`) backed by a VT100 emulator.
+The `github.com/tmc/fuzztape-exp/tuitest` driver launches interactive applications in a fresh PTY with a terminal emulator. It sets defaults including `TERM=xterm-256color` and `NO_COLOR=1`.
 
 ```go
 term, err := tuitest.Start(ctx, cfg, "./myapp")
@@ -27,7 +30,10 @@ ops := []fuzztape.Op[*state]{
 }
 ```
 
-Every op waits until the terminal output stream goes quiet rather than sleeping, and `Term.String()` renders the normalized screen cells so `fuzztape` prints the exact visible screen after each shrunk step.
+After sending input or resizing, the driver waits for a quiet interval.
+The application can still have work pending. Use `Term.String()` to
+record the screen, and check for a visible result as in the
+[stuck help dialog](../terminal.md).
 
 ## `macostest` — native macOS Accessibility (AX) driver
 

@@ -14,8 +14,8 @@ Each driver below lives in its own nested Go module under `github.com/tmc/fuzzta
 Workflow engines, Kubernetes reconcilers, and authorization evaluators often execute an entire run inside a single framework call where callbacks cannot safely draw from a `*fuzztape.T` tape. `temporaltest`, `controllertest`, and `authztest` all solve this with **schedule-then-run** (built on `fuzztape-exp/schedule`):
 
 1. **Draw:** consume all randomness up front from `*fuzztape.T` into a plain data `Schedule` (timed events, faults, mutations, queries).
-2. **Run:** execute the target deterministically against that `Schedule`—callbacks and mocks never read from the tape.
-3. **Shrink:** `fuzztape` shrinks the tape, which shrinks the `Schedule` directly to the minimal failing timeline, and replays identically via `ft1_`.
+2. **Run the schedule.** Supply the choices to callbacks and mocks so they can run without reading the tape.
+3. **Shrink the tape.** Try a shorter schedule and verify the same failure. An `ft1_` token can repeat choices, but external timing may still vary.
 
 ## `temporaltest` — Temporal workflows
 
@@ -57,7 +57,7 @@ out := controllertest.Run(ctx, newReconciler, sched, opts)
 `github.com/tmc/fuzztape-exp/rafttest` runs an in-process cluster of `go.etcd.io/raft/v3` `RawNode` instances under `fuzztape` ops (`campaign`, `tick`, `deliver`, `drop`, `propose`, `restart`) and checks recorded cluster traces against a Raft TLA+ specification via `github.com/tmc/fuzztape/tlaplus`:
 
 - **Safety invariants verified per step:** `ElectionSafety`, `LogMatching`, `StateMachineSafety`, `LeaderCompleteness`, and `CommittedStability`.
-- **Determinism note:** `go.etcd.io/raft/v3` draws randomized election timeouts from an unseeded package-level `globalRand`; `Cluster.Campaign` triggers elections explicitly from the tape so `ft1_` tokens replay deterministically across processes.
+- **Election timing.** Use `Cluster.Campaign` to trigger elections explicitly. Randomized timeouts can still affect a run that advances the clock. Verify the observed history on replay.
 
 ## `clitest` — coverage-guided Go CLI fuzzing & script synthesis
 

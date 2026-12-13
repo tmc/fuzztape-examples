@@ -66,15 +66,19 @@ jobs:
         with:
           go-version-file: go.mod
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
       - name: Install mdvet and md2html
-        run: |
-          go install github.com/tmc/md2html/cmd/mdvet@v0.1.2
-          go install github.com/tmc/md2html/cmd/md2html@v0.1.2
+        run: go install github.com/tmc/md2html/cmd/...@v0.1.3-0.20261208070003-7aef4b615d52
 
       - name: Vet Markdown docs and verify static site build
         run: |
-          mdvet .
-          md2html -nav -llms -vet -html "$RUNNER_TEMP/site"
+          sh scripts/check-samples.sh
+          sh scripts/build-site.sh "$RUNNER_TEMP/site"
+          node scripts/check-links.mjs "$RUNNER_TEMP/site"
+          CHROME=$(command -v google-chrome) DOCS_BASE="file://$RUNNER_TEMP/site" node scripts/check-render.mjs
 
   swiftcover:
     runs-on: macos-latest
