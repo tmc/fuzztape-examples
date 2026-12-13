@@ -11,17 +11,17 @@ This page compares `fuzztape` against `go test -fuzz`, `pgregory.net/rapid`, and
 | --- | --- | --- | --- | --- |
 | **Primary model** | Stateful `Machine` over a flat byte tape | Coverage-guided byte/primitive fuzzing | Property-based testing & state machines | Cross-language Hypothesis-style structured choice engine |
 | **Shared `go test` / `-fuzz` corpus** | Yes — one `testdata/fuzz/` corpus drives `Machine.Run` and `Machine.Fuzz` | Built-in for raw `Fuzz*` targets only | Optional via `MakeFuzz` adapter | Separate engine/protocol lifecycle |
-| **Shrinking model** | Op-boundary + byte-tape shrinking (`Machine.Splits`) | Byte-level minimization only | Integrated bitstream shrinking | Structured choice-tree shrinking (Hypothesis heritage) |
-| **Concurrency determinism** | Built-in `sched` + `testing/synctest` `Bubble` + `linear.Assert` | None built in | None built in | None built in |
+| **Shrinking model** | Choice-level shrinking (ops, ints, lengths, spans, delete-and-repair) + byte-pass fallback | Byte-level minimization only | Integrated bitstream shrinking | Structured choice-tree shrinking (Hypothesis heritage) |
+| **Concurrency determinism** | Built-in `sched` + `sched.Explore` (DPOR) + `testing/synctest` `Bubble` + `linear.Assert` | None built in | None built in | None built in |
 | **Dependency footprint** | Zero third-party deps (Go stdlib only) | Built into Go toolchain | Pure Go, zero external deps | Requires Hegel backend/protocol runtime |
-| **Cross-language / engine bridge** | `Machine.Exec([]byte)` works under `go test`, libFuzzer, C, and Swift | Go-only (`-d=libfuzzer` for C) | Go-only | Multi-language by design (Python, Rust, Go, etc.) |
-| **Regression export & lock-in** | `repro.WriteFile` emits gofmt-formatted Go tests; minimal op traces transcribe to plain `testing.T` | Saved `testdata/fuzz/` seed files | `-rapid.seed` / `rapid.Check` replay | Replay via Hegel test runner |
+| **Cross-language / engine bridge** | `Machine.Exec([]byte)`, `Tape.Remaining`/`Advance`, and `extcoverage` (`fuzztape covgen`) across Go, libFuzzer, C, and Swift | Go-only (`-d=libfuzzer` for C) | Go-only | Multi-language by design (Python, Rust, Go, etc.) |
+| **Regression export & lock-in** | Verified `-fuzztape.replay=ft1_...` tokens, `-fuzztape.report` JSONL, `repro.WriteFile` gofmt-formatted Go tests | Saved `testdata/fuzz/` seed files | `-rapid.seed` / `rapid.Check` replay | Replay via Hegel test runner |
 
 ## Where `hegel-go` and `rapid` lead
 
 Be candid about the tradeoffs before picking a tool:
 
-- **Where `hegel-go` (`hegel.dev`) leads:** `hegel-go` inherits Hypothesis's structured choice-sequence engine and sophisticated shrinking passes over rich typed generators. For deeply nested algebraic data types, complex generator combinators, or teams sharing one property-testing model across multiple languages, `hegel-go`'s choice-node shrinking and search heuristics are stronger than raw byte-tape decoding.
+- **Where `hegel-go` (`hegel.dev`) leads:** `hegel-go` inherits Hypothesis's structured choice-sequence engine and sophisticated shrinking passes over rich typed generators. While `fuzztape` now includes choice-level shrinking, swarm testing, `T.Target` optimization, `T.Feature`, `Machine.Propose`, and coverage/comparison guidance via `fuzztape test`, `hegel-go` still leads for deeply nested algebraic data types, complex generator combinators, or teams sharing one property-testing model across multiple languages.
 - **Where `pgregory.net/rapid` leads:** `rapid` is battle-tested across the Go ecosystem with zero external dependencies, a concise `rapid.Check(t, ...)` API, and strong integrated shrinking for pure property-based tests where you do not need coverage-guided corpus persistence, `testing/synctest` scheduling, or libFuzzer interoperability.
 - **Where `fuzztape` fits:** `fuzztape` is built for stateful Go systems where you want coverage-guided `go test -fuzz` and fast deterministic `go test` sharing one corpus, built-in `testing/synctest` concurrency scheduling + linearizability checks, I/O fault and allocation budgets, and engine-agnostic `Machine.Exec([]byte)` replay (including C/libFuzzer).
 
@@ -41,7 +41,7 @@ If you want pure property-based testing with rich shrinking over typed generator
 
 ### 3. Doesn't byte-tape decoding break when I add an operation?
 
-Yes — a byte tape is a positional encoding, so changing the `Ops` slice or generator draws can change what an old seed decodes to. That is why `fuzztape` provides `corpus.Audit` and why every example in this repo pairs saved seeds with `TestCorpusAudit` and subprocess negative-control canaries (`TestCanary`). If a refactor silently changes what a seed means, `TestCorpusAudit` fails loudly instead of letting a stale seed pass vacuously.
+Yes — a byte tape is a positional encoding, so changing the `Ops` slice or generator draws can change what an old seed decodes to. That is why `fuzztape` provides both `corpus.Audit` and verified `ft1_` replay tokens (which record the test path, op-table hash, and selected op names and fail loudly on schema drift), and why every example in this repo pairs saved seeds with `TestCorpusAudit` and subprocess negative-control canaries (`TestCanary`). If a refactor silently changes what a seed means, `TestCorpusAudit` and `ft1_` replays fail loudly instead of letting a stale seed pass vacuously.
 
 ### 4. Are we locked into `fuzztape` if we ever want to drop the dependency?
 

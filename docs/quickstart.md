@@ -16,7 +16,7 @@ Start in a new directory so the failing example saves its input outside your pro
 mkdir cache-demo
 cd cache-demo
 go mod init example.com/cache-demo
-go get github.com/tmc/fuzztape@v0.4.0
+go get github.com/tmc/fuzztape@v0.6.0
 ```
 
 ## Step 1 — Paste & run the TTL cache hero
@@ -99,15 +99,22 @@ Run it with a fixed seed:
 go test -v -run '^TestCache$' -fuzztape.seed=1
 ```
 
-Expect this test to fail. With v0.4.0 and seed 1, the first case
-evicted a refreshed key. These lines are from that run, with file names
-and the raw bytes omitted.
+Expect this test to fail. With `v0.6.0` and seed 1, the first case
+evicts a refreshed key and choice-level shrinking reduces it to 3 ops
+(7 bytes). These lines are from that run, with file names and the
+choice breakdown omitted.
 
 ```text
 === RUN   TestCache/case0000
 key "a" evicted early at t=1
-fuzztape: shrunk failing input to 48 bytes
-fuzztape: saved failing input to testdata/fuzz/FuzzCache/fuzztape-9c935f3aa425611
+fuzztape: shrunk 4 ops -> 3 ops
+fuzztape: op sequence (3 ops):
+	0: put => &{0 map[a:1] map[a:1] map[1:[a]]}
+	1: put => &{0 map[a:2] map[a:2] map[1:[a] 2:[a]]}
+	2: tick => &{1 map[] map[a:2] map[1:[a] 2:[a]]}
+fuzztape: replay: go test example.com/cache-demo -run '^TestCache$' -fuzztape.replay=ft1_...
+fuzztape: shrunk failing input to 7 bytes: 00000000000101
+fuzztape: saved failing input to testdata/fuzz/FuzzCache/fuzztape-d4ce9aa2142381c
 ```
 
 The seed chooses a search. The file preserves one failing input.
@@ -129,7 +136,7 @@ Re-run the same command:
 go test -v -run '^TestCache$' -fuzztape.seed=1
 ```
 
-Look for `TestCache/seed/fuzztape-9c935f3aa425611` before the first
+Look for `TestCache/seed/fuzztape-d4ce9aa2142381c` before the first
 random case. The saved case and all 500 fresh cases should now pass.
 
 Commit `testdata/fuzz/FuzzCache/` with your fix so the bug stays a permanent regression test.
@@ -147,7 +154,7 @@ Setting `Name: "FuzzCache"` on `cacheMachine` matches the function name `func Fu
 - Failures shrunk by `go test` (`TestCache`) are saved to `testdata/fuzz/FuzzCache/` and immediately seed `go test -fuzz`.
 - Failing inputs saved by `go test -fuzz` become regression tests when you commit them. Coverage-increasing inputs kept only in the Go fuzz cache do not travel with your checkout.
 
-In v0.4.0, leaving `Machine.Name` empty disables saving from `Run`. Starting in v0.5.0, it defaults to the test name, which here would split the corpus. Set it explicitly to `FuzzCache` on both versions.
+Leaving `Machine.Name` empty defaults to the test name (`testdata/fuzz/TestCache/`), which would split the corpus from `FuzzCache`. Set `Name: "FuzzCache"` explicitly so `TestCache` and `FuzzCache` share one corpus directory.
 
 ## Step 3 — Upgrade to `model.Pair` and `OpOver`
 
@@ -291,8 +298,14 @@ Choosing the right precondition mechanism keeps the fuzzer from wasting tape byt
 Standard `go test -fuzz` runs only one target in one package per invocation. The `fuzztape` CLI discovers every `Fuzz*` target in your module — even before you add `fuzztape` to `go.mod` — and runs them sequentially with a separate time budget for each target. With two targets, the second command budgets about two minutes plus build time.
 
 ```sh
-go run github.com/tmc/fuzztape/cmd/fuzztape@v0.4.0 list
-go run github.com/tmc/fuzztape/cmd/fuzztape@v0.4.0 run -time 60s
+go run github.com/tmc/fuzztape/cmd/fuzztape@v0.6.0 list
+go run github.com/tmc/fuzztape/cmd/fuzztape@v0.6.0 run -time 60s
+```
+
+To run `Machine.Run` with edge-coverage and comparison guidance under `go test` (Go 1.26–1.27), use `fuzztape test`:
+
+```sh
+go run github.com/tmc/fuzztape/cmd/fuzztape@v0.6.0 test ./...
 ```
 
 ## Step 5 — Climb the 3-rung walkthrough
@@ -305,8 +318,8 @@ This repository organizes three progressively deeper examples. Climb them in ord
 
 ## Where to go next
 
-- [Preview v0.6.0](replay.md) — Replay a saved TTL regression and inspect the verdict.
+- [Replay & JSON Verdicts](replay.md) — Shrink a saved TTL regression, replay its verified `ft1_` token, and inspect the JSONL verdict.
 - [Field Guide 01: The 4-Op Bug](field-guide/01-four-op-bug.md) — why single-state unit tests miss multi-step sequences.
-- [API Cheat Sheet & Agent Guide](cheat-sheet.md) — exact `v0.4.0` signatures, copyable `model.Pair` + `OpOver` skeleton, and common traps.
-- [API Reference & Capability Tour](api-reference.md) — every package in `fuzztape v0.4.0`.
+- [API Cheat Sheet & Agent Guide](cheat-sheet.md) — exact `v0.6.0` signatures, copyable `model.Pair` + `OpOver` skeleton, and common traps.
+- [API Reference & Capability Tour](api-reference.md) — every package in `fuzztape v0.6.0`.
 - [Compare & FAQ](compare.md) — zero lock-in and how `fuzztape` compares with `rapid` and `testing/quick`.

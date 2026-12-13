@@ -58,7 +58,10 @@ description: Overview of the 22 experimental tools, oracles, and system drivers 
 
 Every `*test` driver in `fuzztape-exp` follows four rules so shrunk failures look familiar across domains:
 
-1. **Determinism first.** Randomness is drawn from `*fuzztape.T` up front (schedule-then-run) or inside deterministic ops—never from wall clocks or background callbacks—so `ft1_` tokens replay cleanly.
+1. **Determinism first.** Randomness is drawn from `*fuzztape.T` up front (schedule-then-run) or inside deterministic ops—never from wall clocks or background callbacks—so `v0.6.0` verified `ft1_` replay tokens replay cleanly.
 2. **Settle, don't sleep.** Interactive drivers (`browsertest`, `tuitest`, `macostest`) wait for quiet/idle states with bounded timeouts rather than fixed `time.Sleep` calls.
-3. **Readable failure states.** Driver state types implement `String() string` (a normalized terminal screen, trimmed AX tree, or event timeline), so `fuzztape` prints what happened after each shrunk op automatically.
+3. **Readable failure states.** Driver state types implement `String() string` (a normalized terminal screen, trimmed AX tree, or event timeline), so `fuzztape v0.6.0` populates `Record.State` and prints what happened after each shrunk op automatically.
 4. **Proved with planted bugs.** Every driver is validated against planted bugs that fail first and shrink before trusting green runs.
+
+> [!NOTE]
+> `flaky` and `linearize` in `fuzztape-exp` complement core `fuzztape v0.6.0`'s `Machine.Shrink`/confirmation replays and `linear`/`sched.Explore` (DPOR) packages.

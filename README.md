@@ -5,9 +5,9 @@ description: "Drive your Go system with random operation sequences, shrink failu
 
 Drive your Go system with random operation sequences, shrink failures to small reproducers, and share one corpus between `go test` and `go test -fuzz`.
 
-0 deps · Go 1.26+ · v0.4.0 · [GitHub](https://github.com/tmc/fuzztape) · [pkg.go.dev](https://pkg.go.dev/github.com/tmc/fuzztape) · [Agent Guide](docs/cheat-sheet.md)
+0 deps · Go 1.26+ · v0.6.0 · [GitHub](https://github.com/tmc/fuzztape) · [pkg.go.dev](https://pkg.go.dev/github.com/tmc/fuzztape) · [Agent Guide](docs/cheat-sheet.md)
 
-**[Preview v0.6.0](docs/replay.md)** — Shrink a saved failure, replay it against a fix, and read the JSON verdict. The default examples still use v0.4.0.
+**[Replay & JSON Verdicts](docs/replay.md)** — Shrink a saved failure with `Machine.Shrink`, replay its verified `ft1_` token against a fix, and read the `-fuzztape.report` JSONL verdict.
 
 Suppose a TTL cache schedules each key's expiration on a future tick, and forgets to cancel the old timer when a key is overwritten:
 
@@ -119,6 +119,6 @@ Crash-recovery WAL with a prefix oracle, TLA+ spec checking, allocation budgets,
 
 - **[Quickstart](docs/quickstart.md)** — Run, fix, and upgrade the TTL cache hero to `model.Pair` + `OpOver`.
 - **[Field Guide](docs/field-guide/01-four-op-bug.md)** — Sequence bugs, non-tautological models, negative-control canaries, concurrency (`sched`/`linear`), and C/Swift harnesses.
-- **[API Reference](docs/api-reference.md)** — Package-by-package catalog of `fuzztape v0.4.0`.
-- **[API Cheat Sheet & Agent Guide](docs/cheat-sheet.md)** — Exact `v0.4.0` signatures, copyable `model.Pair` + `OpOver` skeleton, and Wrong-vs-Right traps.
+- **[API Reference](docs/api-reference.md)** — Package-by-package catalog of `fuzztape v0.6.0`.
+- **[API Cheat Sheet & Agent Guide](docs/cheat-sheet.md)** — Exact `v0.6.0` signatures, copyable `model.Pair` + `OpOver` skeleton, and Wrong-vs-Right traps.
 - **[Compare & FAQ](docs/compare.md)** — Zero lock-in (`repro.WriteFile`) and architectural comparison with `go test -fuzz`, `rapid`, and `hegel-go`.
