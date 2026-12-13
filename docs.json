@@ -33,6 +33,13 @@
         ]
       },
       {
+        "group": "Statechart discovery",
+        "pages": [
+          "docs/statechart-learn-walkthrough",
+          "docs/bubbles-list-recovery"
+        ]
+      },
+      {
         "group": "Featured examples",
         "pages": [
           "ttlcache/README",

@@ -45,6 +45,7 @@ fixed versions.
 | Would my check notice a bug? | Use `mutant.Catch` on a deliberately broken implementation. |
 | How often does it reproduce? | Use `flaky.Replay` to count hits. Set a minimum hit rate when shrinking. |
 | Does each event match the spec? | Use `statechart.Machine` to compare observations after each event. A missing transition fails the case. |
+| Where do I get a first model? | [Learn a lock](../statechart-learn-walkthrough.md) or [recover a Bubble Tea list](../bubbles-list-recovery.md) from observed behavior. |
 | Which inputs reach this block? | Record coverage per seed and open the results with `covbridge.LoadCorpus`. |
 
 For more options, see [oracles and core tools](oracles-and-tools.md),

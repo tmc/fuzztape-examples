@@ -59,3 +59,7 @@ FUZZTAPE_TVIEW_SHRINK_BUG=clean go test -count=1 -v "$pkg" \
 A quiet terminal can still have work pending. If your app loads data in
 the background, wait for a visible completion signal before checking
 the result. The [browser race](browser.md) uses a count of finished requests.
+
+If you can call a Bubble Tea model directly, you can also
+[learn when the help key should work](bubbles-list-recovery.md)
+from changes to the model’s fields.

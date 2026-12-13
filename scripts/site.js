@@ -43,6 +43,18 @@
     'put("b", "z", 2)', 'delete("b")', 'get("b")',
   ];
   const traces = {
+    lock: [
+      ["Reset lock", "Matched 0 of 4", "Compare the lock with a chart that has one wrong output."],
+      ["Press a", "Matched a", "Lock closed · chart closed"],
+      ["Press a", "Matched a a", "Lock closed · chart closed"],
+      ["Press b", "Matched a a b", "Lock closed · chart closed"],
+      ["Press a", "Code a a b a · lock opens", "FAIL · chart predicts closed", "PASS · chart predicts open"],
+    ],
+    list: [
+      ["Open list", "Unfiltered · ShortHelp", "Help can expand while browsing."],
+      ["Press /", "Filtering · ShortHelp", "The filter now owns the keyboard."],
+      ["Press ?", "Filtering · chart expects ShortHelp", "FAIL · list shows FullHelp", "PASS · list keeps ShortHelp"],
+    ],
     cache: [
       ["94 bytes · 12 calls", "The first timer fires after a refresh.", "A later write should survive."],
       ['put("a", "", 1)', "Tick 0 · key a expires at tick 1", "The cache schedules a timer."],

@@ -11,7 +11,10 @@ const screenshot = process.env.DOCS_SCREENSHOT;
 const { navigation } = JSON.parse(fs.readFileSync(new URL("../docs.json", import.meta.url)));
 const pages = navigation.groups.flatMap(group => group.pages.map(page => "/" + page + ".html"));
 pages.push("/index.html");
-const demos = ["/README.html", "/index.html", "/docs/browser.html", "/docs/terminal.html", "/docs/webcover.html"];
+const demos = [
+  "/README.html", "/index.html", "/docs/browser.html", "/docs/terminal.html", "/docs/webcover.html",
+  "/docs/statechart-learn-walkthrough.html", "/docs/bubbles-list-recovery.html",
+];
 for (const demo of demos) {
   if (!pages.includes(demo)) throw new Error("missing demo in navigation: " + demo);
 }

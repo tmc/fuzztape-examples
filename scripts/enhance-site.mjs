@@ -17,6 +17,8 @@ for (const group of groups) {
 keywords["index.html"] = keywords["README.html"];
 const demos = new Map([
   ["index.html", "cache"], ["README.html", "cache"],
+  ["docs/statechart-learn-walkthrough.html", "lock"],
+  ["docs/bubbles-list-recovery.html", "list"],
   ...["browser", "terminal", "webcover"].map(name => ["docs/" + name + ".html", name]),
 ]);
 // md2html copies the stylesheet and script along with the other assets.
