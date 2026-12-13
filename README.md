@@ -3,6 +3,8 @@ title: "Stateful fuzzing in plain go test"
 description: "Drive your Go system with random operation sequences, shrink failures to small reproducers, and share one corpus between go test and go test -fuzz."
 ---
 
+![Fuzztape](docs/assets/brand/signature-cobalt.svg)
+
 Drive your Go system with random operation sequences, shrink failures to small reproducers, and share one corpus between `go test` and `go test -fuzz`.
 
 0 deps · Go 1.26+ · v0.6.0 · [GitHub](https://github.com/tmc/fuzztape) · [pkg.go.dev](https://pkg.go.dev/github.com/tmc/fuzztape) · [Agent Guide](docs/cheat-sheet.md)

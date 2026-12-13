@@ -1,0 +1,68 @@
+/* Fuzztape Punch + Print brand layer for md2html.
+ * Palette: warm paper #FAFAF7, cobalt #1845EB, carbon #13161B,
+ * sparse vermilion #C03818; dark mode uses periwinkle #8AA7FF and chalk #FAFAF7. */
+
+:root {
+  --ft-paper: #FAFAF7;
+  --ft-carbon: #13161B;
+  --ft-cobalt: #1845EB;
+  --ft-periwinkle: #8AA7FF;
+  --ft-vermilion: #C03818;
+}
+
+@media (prefers-color-scheme: light) {
+  body {
+    background-color: var(--ft-paper);
+    color: var(--ft-carbon);
+  }
+  a {
+    color: var(--ft-cobalt);
+  }
+  .ft-brand-dark { display: none; }
+  .ft-brand-light { display: inline-block; }
+}
+
+@media (prefers-color-scheme: dark) {
+  a {
+    color: var(--ft-periwinkle);
+  }
+  .ft-brand-light { display: none; }
+  .ft-brand-dark { display: inline-block; }
+}
+
+/* Explicit theme toggle support when md2html sets data-theme */
+html[data-theme="light"] body {
+  background-color: var(--ft-paper);
+  color: var(--ft-carbon);
+}
+html[data-theme="light"] .ft-brand-dark { display: none; }
+html[data-theme="light"] .ft-brand-light { display: inline-block; }
+
+html[data-theme="dark"] .ft-brand-light { display: none; }
+html[data-theme="dark"] .ft-brand-dark { display: inline-block; }
+
+blockquote, .callout-warning, [data-callout="warning"] {
+  border-left-color: var(--ft-vermilion);
+}
+
+img[src*="signature-"] {
+  max-width: 240px;
+  height: auto;
+}
+
+@media (prefers-color-scheme: dark) {
+  img[src*="signature-cobalt.svg"] {
+    filter: brightness(1.85) saturate(0.75);
+  }
+}
+
+html[data-theme="dark"] img[src*="signature-cobalt.svg"] {
+  filter: brightness(1.85) saturate(0.75);
+}
+
+img[src*="linux-beak.svg"] {
+  height: 1.15em;
+  width: auto;
+  vertical-align: -0.15em;
+  margin-right: 0.35em;
+}

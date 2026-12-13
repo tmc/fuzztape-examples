@@ -43,7 +43,7 @@ defer app.Close()
 
 Op helpers (`PressOp`, `KeyOp`, `SetValueOp`) target UI elements via `Selector{Role, Title, ...}` and print a trimmed AX tree on failure.
 
-## `netemtest` — Linux `tc netem` packet impairments
+## ![Linux Beak](../assets/brand/linux-beak.svg) `netemtest` — Linux `tc netem` packet impairments
 
 `github.com/tmc/fuzztape-exp/netemtest` applies real Linux kernel `tc netem` impairments (delay, loss, duplication, reordering, rate limits) to a network device from a `fuzztape` tape, so a shrunk failure names the exact impairment and op that broke a protocol (e.g., QUIC or custom UDP/TCP servers).
 

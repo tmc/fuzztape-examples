@@ -1,7 +1,10 @@
 {
   "name": "fuzztape-examples",
+  "favicon": "/docs/assets/brand/punch-cobalt.svg",
   "colors": {
-    "primary": "#007D9C"
+    "primary": "#1845EB",
+    "light": "#8AA7FF",
+    "dark": "#13161B"
   },
   "navigation": {
     "groups": [
