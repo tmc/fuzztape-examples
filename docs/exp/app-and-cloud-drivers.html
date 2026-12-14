@@ -8,10 +8,10 @@
     <title>Application, Protocol &amp; Cloud Drivers</title>
     
 <link rel="icon" href="../../favicon.svg">
-<meta name="description" content="Nested-module fuzztape-exp drivers for Temporal workflows, OpenFGA/ReBAC, Kubernetes controllers, etcd Raft &#43; TLA&#43;, Go CLIs, and Machine scaffolding.">
+<meta name="description" content="Nested-module fuzztape-ext drivers for Temporal workflows, OpenFGA/ReBAC, Kubernetes controllers, etcd Raft &#43; TLA&#43;, Go CLIs, and Machine scaffolding.">
 
 <meta property="og:title" content="Application, Protocol &amp; Cloud Drivers">
-<meta property="og:description" content="Nested-module fuzztape-exp drivers for Temporal workflows, OpenFGA/ReBAC, Kubernetes controllers, etcd Raft &#43; TLA&#43;, Go CLIs, and Machine scaffolding.">
+<meta property="og:description" content="Nested-module fuzztape-ext drivers for Temporal workflows, OpenFGA/ReBAC, Kubernetes controllers, etcd Raft &#43; TLA&#43;, Go CLIs, and Machine scaffolding.">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Fuzztape">
 
@@ -2212,78 +2212,6 @@ html[data-theme="dark"] .ft-print-hero img {
   
 
   
-    <li class="nav-group">Interface walkthroughs</li>
-    
-      
-<ul class="nav-list">
-
-  
-    <li class="nav-item level-1">
-      <a href="../browser.html">
-        
-        Why is Alice on Bob&#39;s page?
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../terminal.html">
-        
-        Close a stuck help dialog
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../webcover.html">
-        
-        Follow a click into Go
-      </a>
-      
-    </li>
-  
-
-</ul>
-
-    
-  
-
-  
-    <li class="nav-group">Statechart discovery</li>
-    
-      
-<ul class="nav-list">
-
-  
-    <li class="nav-item level-1">
-      <a href="../statechart-learn-walkthrough.html">
-        
-        Learn a combination lock
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../bubbles-list-recovery.html">
-        
-        Recover a Bubble Tea list
-      </a>
-      
-    </li>
-  
-
-</ul>
-
-    
-  
-
-  
     <li class="nav-group">Featured examples</li>
     
       
@@ -2334,6 +2262,16 @@ html[data-theme="dark"] .ft-print-hero img {
       <a href="../native-coverage.html">
         
         See inside a C parser
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="../fuzzing-c-libraries.html">
+        
+        Fuzzing C Libraries
       </a>
       
     </li>
@@ -2396,6 +2334,67 @@ html[data-theme="dark"] .ft-print-hero img {
   
 
   
+    <li class="nav-group">Extension walkthroughs</li>
+    
+      
+<ul class="nav-list">
+
+  
+    <li class="nav-item level-1">
+      <a href="../browser.html">
+        
+        Why is Alice on Bob&#39;s page?
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="../terminal.html">
+        
+        Close a stuck help dialog
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="../webcover.html">
+        
+        Follow a click into Go
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="../statechart-learn-walkthrough.html">
+        
+        Learn a combination lock
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="../bubbles-list-recovery.html">
+        
+        Recover a Bubble Tea list
+      </a>
+      
+    </li>
+  
+
+</ul>
+
+    
+  
+
+  
     <li class="nav-group">Reference</li>
     
       
@@ -2405,7 +2404,7 @@ html[data-theme="dark"] .ft-print-hero img {
     <li class="nav-item level-1">
       <a href="../api-reference.html">
         
-        API preview (v0.6.0)
+        API reference (v0.5.0)
       </a>
       
     </li>
@@ -2416,16 +2415,6 @@ html[data-theme="dark"] .ft-print-hero img {
       <a href="../cli.html">
         
         Test flags and CLI
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="README.html">
-        
-        Experimental tools and drivers
       </a>
       
     </li>
@@ -2451,6 +2440,46 @@ html[data-theme="dark"] .ft-print-hero img {
     </li>
   
 
+  
+    <li class="nav-item level-1">
+      <a href="README.html">
+        
+        Experimental tools and drivers
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="oracles-and-tools.html">
+        
+        Oracles, Linting &amp; Core Tools
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="app-and-cloud-drivers.html" class="active" aria-current="page">
+        
+        Application, Protocol &amp; Cloud Drivers
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="ui-net-and-gpu-drivers.html">
+        
+        UI, Network &amp; GPU Drivers
+      </a>
+      
+    </li>
+  
+
 </ul>
 
     
@@ -2465,23 +2494,35 @@ html[data-theme="dark"] .ft-print-hero img {
         <main class="main-content" id="main-content">
             
 
+<nav class="breadcrumb" aria-label="Breadcrumb">
+  <ol>
+    
+    <li><a href="../api-reference.html">Reference</a></li>
+    
+    
+    <li aria-current="page">Application, Protocol &amp; Cloud Drivers</li>
+    
+  </ol>
+</nav>
+
 
             
 <h1 id="application-protocol-&amp;-cloud-drivers">Application, Protocol &amp; Cloud Drivers</h1>
-<p>Nested-module fuzztape-exp drivers for Temporal workflows, OpenFGA/ReBAC, Kubernetes controllers, etcd Raft + TLA+, Go CLIs, and Machine scaffolding.</p>
-<p>Each driver is a separate Go module. Run commands from that driver&rsquo;s
-directory with <code>GOWORK=off</code> when you want to verify its declared module
-dependencies instead of a local workspace.</p>
-<p>Each driver below lives in its own nested Go module under <code>github.com/tmc/fuzztape-exp/&lt;driver&gt;</code> so its dependencies stay isolated.</p>
+<p>Nested-module fuzztape-ext drivers for Temporal workflows, OpenFGA/ReBAC, Kubernetes controllers, etcd Raft + TLA+, Go CLIs, and Machine scaffolding.</p>
+<p>Each driver is a separate Go module in <a href="https://github.com/tmc/fuzztape-ext"><code>github.com/tmc/fuzztape-ext</code></a>.
+Run commands from that driver&rsquo;s directory inside a <code>fuzztape-ext</code> checkout with
+<code>GOWORK=off</code> when you want to verify its declared module dependencies instead
+of a local workspace.</p>
+<p>Each driver below lives in its own nested Go module under <code>github.com/tmc/fuzztape-ext/&lt;driver&gt;</code> so its dependencies stay isolated.</p>
 <h2 id="the-schedule-then-run-pattern">The schedule-then-run pattern</h2>
-<p>Workflow engines, Kubernetes reconcilers, and authorization evaluators often execute an entire run inside a single framework call where callbacks cannot safely draw from a <code>*fuzztape.T</code> tape. <code>temporaltest</code>, <code>controllertest</code>, and <code>authztest</code> all solve this with <strong>schedule-then-run</strong> (built on <code>fuzztape-exp/schedule</code>):</p>
+<p>Workflow engines, Kubernetes reconcilers, and authorization evaluators often execute an entire run inside a single framework call where callbacks cannot safely draw from a <code>*fuzztape.T</code> tape. <code>temporaltest</code>, <code>controllertest</code>, and <code>authztest</code> all solve this with <strong>schedule-then-run</strong> (built on <code>fuzztape-ext/timeline</code>):</p>
 <ol>
 <li><strong>Draw:</strong> consume all randomness up front from <code>*fuzztape.T</code> into a plain data <code>Schedule</code> (timed events, faults, mutations, queries).</li>
 <li><strong>Run the schedule.</strong> Supply the choices to callbacks and mocks so they can run without reading the tape.</li>
 <li><strong>Shrink the tape.</strong> Try a shorter schedule and verify the same failure. An <code>ft1_</code> token can repeat choices, but external timing may still vary.</li>
 </ol>
-<h2 id="temporaltest-—-temporal-workflows"><code>temporaltest</code> — Temporal workflows</h2>
-<p><code>github.com/tmc/fuzztape-exp/temporaltest</code> drives <code>go.temporal.io/sdk</code> workflows using <code>testsuite.TestWorkflowEnvironment</code> (and optional real Temporal DevServer runs via <code>TEMPORAL_CLI</code> for <code>ReplayCompat</code> and <code>RunWithWorkerCrash</code>).</p>
+<h2 id="temporaltest-temporal-workflows"><code>temporaltest</code>: Temporal workflows</h2>
+<p><code>github.com/tmc/fuzztape-ext/temporaltest</code> drives <code>go.temporal.io/sdk</code> workflows using <code>testsuite.TestWorkflowEnvironment</code> (and optional real Temporal DevServer runs via <code>TEMPORAL_CLI</code> for <code>ReplayCompat</code> and <code>RunWithWorkerCrash</code>).</p>
 <div class="md-code" data-language="Go">
 <span class="md-code-lang" aria-hidden="true">Go</span>
 <pre class="chroma"><code><span class="line"><span class="cl"><span class="nx">sched</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">temporaltest</span><span class="p">.</span><span class="nf">Draw</span><span class="p">(</span><span class="nx">ft</span><span class="p">,</span><span class="w"> </span><span class="nx">spec</span><span class="p">)</span><span class="w">
@@ -2491,8 +2532,8 @@ dependencies instead of a local workspace.</p>
 <li><strong>What it draws:</strong> timed signals, updates, queries, workflow cancellation, and per-call <code>ActivityOutcome</code> sequences (success, transient error, timeout).</li>
 <li><strong>What it catches:</strong> missing <code>NewDisconnectedContext</code> in saga compensations on cancel, lost state across <code>ContinueAsNew</code>, infinite <code>workflow.Await</code> hangs when signals arrive out of order, and broken unlock/mutex protocols.</li>
 </ul>
-<h2 id="authztest-+-openfgatest-—-rebac-&amp;-openfga-models"><code>authztest</code> (+ <code>openfgatest</code>) — ReBAC &amp; OpenFGA models</h2>
-<p><code>github.com/tmc/fuzztape-exp/authztest</code> has zero external engine dependencies in its core module. It defines a ReBAC <code>Schema</code> subset (direct relations, wildcards, usersets, computed usersets, tuple-to-userset, union, intersection, exclusion), a minimal <code>Engine</code> interface, an in-memory <code>RefEngine</code> oracle, and <code>Verify</code>:</p>
+<h2 id="authztest-+-openfgatest-rebac-&amp;-openfga-models"><code>authztest</code> (+ <code>openfgatest</code>): ReBAC &amp; OpenFGA models</h2>
+<p><code>github.com/tmc/fuzztape-ext/authztest</code> has zero external engine dependencies in its core module. It defines a ReBAC <code>Schema</code> subset (direct relations, wildcards, usersets, computed usersets, tuple-to-userset, union, intersection, exclusion), a minimal <code>Engine</code> interface, an in-memory <code>RefEngine</code> oracle, and <code>Verify</code>:</p>
 <div class="md-code" data-language="Go">
 <span class="md-code-lang" aria-hidden="true">Go</span>
 <pre class="chroma"><code><span class="line"><span class="cl"><span class="nx">err</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">authztest</span><span class="p">.</span><span class="nf">Verify</span><span class="p">(</span><span class="nx">ctx</span><span class="p">,</span><span class="w"> </span><span class="nx">eng</span><span class="p">,</span><span class="w"> </span><span class="nx">schema</span><span class="p">,</span><span class="w"> </span><span class="nx">sched</span><span class="p">)</span><span class="w">
@@ -2501,8 +2542,8 @@ dependencies instead of a local workspace.</p>
 <li><strong>Engine properties checked automatically:</strong> agreement with <code>RefEngine</code>, <code>Check</code> vs <code>ListObjects</code> vs <code>ListUsers</code> consistency, monotonicity (without exclusion), termination under cycles, and post-delete revocation freshness.</li>
 <li><strong><code>authztest/openfgatest</code>:</strong> adapter for real OpenFGA <code>.fga</code> / <code>.fga.yaml</code> authorization models to fuzz application-specific security intents (enrollment boundaries, tenant isolation, role inheritance across nested folders/containers).</li>
 </ul>
-<h2 id="controllertest-—-kubernetes-controller-runtime-reconcilers"><code>controllertest</code> — Kubernetes <code>controller-runtime</code> reconcilers</h2>
-<p><code>github.com/tmc/fuzztape-exp/controllertest</code> tests <code>sigs.k8s.io/controller-runtime</code> reconcilers deterministically against a fake client with no manager and no goroutines (plus <code>RunManager</code> for full <code>envtest</code> runs):</p>
+<h2 id="controllertest-kubernetes-controller-runtime-reconcilers"><code>controllertest</code>: Kubernetes <code>controller-runtime</code> reconcilers</h2>
+<p><code>github.com/tmc/fuzztape-ext/controllertest</code> tests <code>sigs.k8s.io/controller-runtime</code> reconcilers deterministically against a fake client with no manager and no goroutines (plus <code>RunManager</code> for full <code>envtest</code> runs):</p>
 <div class="md-code" data-language="Go">
 <span class="md-code-lang" aria-hidden="true">Go</span>
 <pre class="chroma"><code><span class="line"><span class="cl"><span class="nx">sched</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">controllertest</span><span class="p">.</span><span class="nf">Draw</span><span class="p">(</span><span class="nx">ft</span><span class="p">,</span><span class="w"> </span><span class="nx">spec</span><span class="p">)</span><span class="w">
@@ -2510,22 +2551,22 @@ dependencies instead of a local workspace.</p>
 </span></span></span></code></pre></div>
 <ul>
 <li><strong>What it draws:</strong> external object mutations, deletions, coalesced reconcile triggers, stale-cache windows, fake-clock advances, and API faults (<code>409 Conflict</code>, <code>AlreadyExists</code>, <code>NotFound</code>, transient errors).</li>
-<li><strong>What it checks:</strong> convergence, fixed-point idempotency, finalizer cleanup, and custom model invariants—catching nil-pointer panics, stuck <code>Degraded</code> conditions, finalizer-on-deleting-object loops, and missed-schedule wedges.</li>
+<li><strong>What it checks:</strong> convergence, fixed-point idempotency, finalizer cleanup, and custom model invariants, catching nil-pointer panics, stuck <code>Degraded</code> conditions, finalizer-on-deleting-object loops, and missed-schedule wedges.</li>
 </ul>
-<h2 id="rafttest-—-etcd/raft-+-tla+-trace-validation"><code>rafttest</code> — <code>etcd/raft</code> + TLA+ trace validation</h2>
-<p><code>github.com/tmc/fuzztape-exp/rafttest</code> runs an in-process cluster of <code>go.etcd.io/raft/v3</code> <code>RawNode</code> instances under <code>fuzztape</code> ops (<code>campaign</code>, <code>tick</code>, <code>deliver</code>, <code>drop</code>, <code>propose</code>, <code>restart</code>) and checks recorded cluster traces against a Raft TLA+ specification via <code>github.com/tmc/fuzztape/tlaplus</code>:</p>
+<h2 id="rafttest-etcd/raft-+-tla+-trace-validation"><code>rafttest</code>: <code>etcd/raft</code> + TLA+ trace validation</h2>
+<p><code>github.com/tmc/fuzztape-ext/rafttest</code> runs an in-process cluster of <code>go.etcd.io/raft/v3</code> <code>RawNode</code> instances under <code>fuzztape</code> ops (<code>campaign</code>, <code>tick</code>, <code>deliver</code>, <code>drop</code>, <code>propose</code>, <code>restart</code>) and checks recorded cluster traces against a Raft TLA+ specification via <code>github.com/tmc/fuzztape/tlaplus</code>:</p>
 <ul>
 <li><strong>Safety invariants verified per step:</strong> <code>ElectionSafety</code>, <code>LogMatching</code>, <code>StateMachineSafety</code>, <code>LeaderCompleteness</code>, and <code>CommittedStability</code>.</li>
 <li><strong>Election timing.</strong> Use <code>Cluster.Campaign</code> to trigger elections explicitly. Randomized timeouts can still affect a run that advances the clock. Verify the observed history on replay.</li>
 </ul>
-<h2 id="clitest-—-coverage-guided-go-cli-fuzzing-&amp;-script-synthesis"><code>clitest</code> — coverage-guided Go CLI fuzzing &amp; script synthesis</h2>
-<p><code>github.com/tmc/fuzztape-exp/clitest</code> compiles Go CLIs with <code>go build -cover</code> (plus a counter-flushing overlay) and installs them into an <code>rsc.io/script</code> engine. Every command run through <code>Session.Run</code> reports its covered basic blocks back to <code>fuzztape.T.Target</code>.</p>
+<h2 id="clitest-coverage-guided-go-cli-fuzzing-&amp;-script-synthesis"><code>clitest</code>: coverage-guided Go CLI fuzzing &amp; script synthesis</h2>
+<p><code>github.com/tmc/fuzztape-ext/clitest</code> compiles Go CLIs with <code>go build -cover</code> (plus a counter-flushing overlay) and installs them into an <code>rsc.io/script</code> engine. Every command run through <code>Session.Run</code> reports its covered basic blocks back to <code>fuzztape.T.Target</code>.</p>
 <ul>
 <li><strong><code>Emit</code>:</strong> replays a tape twice and writes a standalone <code>txtar</code> script using only stock <code>rsc.io/script</code> commands (automatically omitting nondeterministic output that differs between the two replays).</li>
 <li><strong><code>Synthesize</code>:</strong> explores a <code>Machine</code>, selects a minimal set of tapes covering all stably reached blocks, shrinks each tape while preserving coverage, and emits one regression <code>txtar</code> script per tape.</li>
 </ul>
-<h2 id="machinegen-—-machine-scaffolding-from-go-types"><code>machinegen</code> — <code>Machine</code> scaffolding from Go types</h2>
-<p><code>github.com/tmc/fuzztape-exp/machinegen</code> inspects a Go type&rsquo;s exported methods via <code>golang.org/x/tools/go/packages</code> and generates a compilable <code>fuzztape.Machine</code> test skeleton:</p>
+<h2 id="machinegen-machine-scaffolding-from-go-types"><code>machinegen</code>: <code>Machine</code> scaffolding from Go types</h2>
+<p><code>github.com/tmc/fuzztape-ext/machinegen</code> inspects a Go type&rsquo;s exported methods via <code>golang.org/x/tools/go/packages</code> and generates a compilable <code>fuzztape.Machine</code> test skeleton:</p>
 <div class="md-code" data-language="Go">
 <span class="md-code-lang" aria-hidden="true">Go</span>
 <pre class="chroma"><code><span class="line"><span class="cl"><span class="nx">res</span><span class="p">,</span><span class="w"> </span><span class="nx">err</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">machinegen</span><span class="p">.</span><span class="nf">Generate</span><span class="p">(</span><span class="nx">machinegen</span><span class="p">.</span><span class="nx">Config</span><span class="p">{</span><span class="w">
@@ -2536,7 +2577,8 @@ dependencies instead of a local workspace.</p>
 <p>Each supported exported method becomes one <code>fuzztape.Op</code> with type-driven argument draws, a state struct holding the value under test (plus returned pointer handles), and <code>TODO</code> hooks for your reference model and <code>Check</code> invariants.</p>
 <h2 id="run-a-local-proof">Run a local proof</h2>
 <p>The <code>machinegen</code> package has a host-only proof that generates, compiles and runs machines
-for <code>container/list.List</code>, <code>sync.Map</code> and <code>strings.Builder</code>.</p>
+for <code>container/list.List</code>, <code>sync.Map</code> and <code>strings.Builder</code>. Run it from a
+<code>github.com/tmc/fuzztape-ext</code> checkout (not the <code>fuzztape-examples</code> root):</p>
 <div class="md-code" data-language="Shell">
 <span class="md-code-lang" aria-hidden="true">Shell</span>
 <pre class="chroma"><code><span class="line"><span class="cl"><span class="o">(</span><span class="nb">cd</span> machinegen <span class="o">&amp;&amp;</span> go <span class="nb">test</span> -count<span class="o">=</span><span class="m">1</span> -run <span class="s1">&#39;^TestGenerateRealStdlibTypes$&#39;</span> .<span class="o">)</span>
@@ -2556,7 +2598,7 @@ package tests in the exact driver module you plan to use.</p>
             
 
 <footer class="page-footer">
-    <div class="last-updated">Last updated: 2026-12-13</div>
+    <div class="last-updated">Last updated: 2026-12-14</div>
     
 </footer>
 
@@ -2565,8 +2607,16 @@ package tests in the exact driver module you plan to use.</p>
 
 <nav class="page-nav" aria-label="Page navigation">
   
-  <span class="nav-prev-empty"></span>
+  <a href="oracles-and-tools.html" class="nav-prev" rel="prev">
+    <span class="nav-label">Previous</span>
+    <span class="nav-title">Oracles, Linting &amp; Core Tools</span>
+  </a>
   
+  
+  <a href="ui-net-and-gpu-drivers.html" class="nav-next" rel="next">
+    <span class="nav-label">Next</span>
+    <span class="nav-title">UI, Network &amp; GPU Drivers</span>
+  </a>
   
 </nav>
 

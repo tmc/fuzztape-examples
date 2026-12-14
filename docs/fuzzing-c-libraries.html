@@ -2212,78 +2212,6 @@ html[data-theme="dark"] .ft-print-hero img {
   
 
   
-    <li class="nav-group">Interface walkthroughs</li>
-    
-      
-<ul class="nav-list">
-
-  
-    <li class="nav-item level-1">
-      <a href="browser.html">
-        
-        Why is Alice on Bob&#39;s page?
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="terminal.html">
-        
-        Close a stuck help dialog
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="webcover.html">
-        
-        Follow a click into Go
-      </a>
-      
-    </li>
-  
-
-</ul>
-
-    
-  
-
-  
-    <li class="nav-group">Statechart discovery</li>
-    
-      
-<ul class="nav-list">
-
-  
-    <li class="nav-item level-1">
-      <a href="statechart-learn-walkthrough.html">
-        
-        Learn a combination lock
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="bubbles-list-recovery.html">
-        
-        Recover a Bubble Tea list
-      </a>
-      
-    </li>
-  
-
-</ul>
-
-    
-  
-
-  
     <li class="nav-group">Featured examples</li>
     
       
@@ -2334,6 +2262,16 @@ html[data-theme="dark"] .ft-print-hero img {
       <a href="native-coverage.html">
         
         See inside a C parser
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="fuzzing-c-libraries.html" class="active" aria-current="page">
+        
+        Fuzzing C Libraries
       </a>
       
     </li>
@@ -2396,6 +2334,67 @@ html[data-theme="dark"] .ft-print-hero img {
   
 
   
+    <li class="nav-group">Extension walkthroughs</li>
+    
+      
+<ul class="nav-list">
+
+  
+    <li class="nav-item level-1">
+      <a href="browser.html">
+        
+        Why is Alice on Bob&#39;s page?
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="terminal.html">
+        
+        Close a stuck help dialog
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="webcover.html">
+        
+        Follow a click into Go
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="statechart-learn-walkthrough.html">
+        
+        Learn a combination lock
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="bubbles-list-recovery.html">
+        
+        Recover a Bubble Tea list
+      </a>
+      
+    </li>
+  
+
+</ul>
+
+    
+  
+
+  
     <li class="nav-group">Reference</li>
     
       
@@ -2405,7 +2404,7 @@ html[data-theme="dark"] .ft-print-hero img {
     <li class="nav-item level-1">
       <a href="api-reference.html">
         
-        API preview (v0.6.0)
+        API reference (v0.5.0)
       </a>
       
     </li>
@@ -2416,16 +2415,6 @@ html[data-theme="dark"] .ft-print-hero img {
       <a href="cli.html">
         
         Test flags and CLI
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="exp/README.html">
-        
-        Experimental tools and drivers
       </a>
       
     </li>
@@ -2451,6 +2440,46 @@ html[data-theme="dark"] .ft-print-hero img {
     </li>
   
 
+  
+    <li class="nav-item level-1">
+      <a href="exp/README.html">
+        
+        Experimental tools and drivers
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="exp/oracles-and-tools.html">
+        
+        Oracles, Linting &amp; Core Tools
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="exp/app-and-cloud-drivers.html">
+        
+        Application, Protocol &amp; Cloud Drivers
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="exp/ui-net-and-gpu-drivers.html">
+        
+        UI, Network &amp; GPU Drivers
+      </a>
+      
+    </li>
+  
+
 </ul>
 
     
@@ -2464,6 +2493,17 @@ html[data-theme="dark"] .ft-print-hero img {
         </aside>
         <main class="main-content" id="main-content">
             
+
+<nav class="breadcrumb" aria-label="Breadcrumb">
+  <ol>
+    
+    <li><a href="../ttlcache/README.html">Featured examples</a></li>
+    
+    
+    <li aria-current="page">Fuzzing C Libraries</li>
+    
+  </ol>
+</nav>
 
 
             
@@ -2533,7 +2573,7 @@ in a way that composes with every available answer to the first.</p>
 <td>macOS only</td>
 <td>Xcode Swift + pinned Go overlay (live feedback)</td>
 <td>No</td>
-<td>No (run <code>./scripts/check-controls.sh</code>)</td>
+<td>No (run <code>./scripts/test-local.sh</code>)</td>
 </tr>
 </tbody>
 </table>
@@ -2811,16 +2851,19 @@ another harness for the same machine. Start with A because it is
 free; move to B or C when the bug you&rsquo;re hunting lives behind C-only
 branches; watch D.</p>
 <h2 id="feature-coverage">Feature coverage</h2>
-<p>The full repository-wide <code>fuzztape v0.6.0</code> capability map lives in the
-<a href="api-reference.html">API Reference &amp; Capability Tour</a>. In <code>v0.6.0</code>, two
-additional primitives support foreign-language harnesses without a custom Go
-overlay:</p>
+<p>The published <code>fuzztape v0.5.0</code> capability map lives in the
+<a href="api-reference.html">API reference</a>. Two primitives support foreign-language
+harnesses without a custom Go overlay:</p>
 <ul>
-<li><code>github.com/tmc/fuzztape/extcoverage</code> (and <code>fuzztape covgen</code>) feeds foreign
+<li><code>Tape.Remaining()</code> and <code>Tape.Advance(n)</code> (published in <code>v0.5.0</code>) hand
+unread tape bytes directly to a C or subprocess consumer.</li>
+<li>Experimental <code>github.com/tmc/fuzztape/exp/extcoverage</code> and
+<code>github.com/tmc/fuzztape/exp/cmd/covgen</code> (planned as top-level
+<code>extcoverage</code> and <code>fuzztape covgen</code> in unreleased <code>v0.6.0</code>) feed foreign
 8-bit coverage counters into <code>go test -fuzz</code> using generated Go counter
-tables.</li>
-<li><code>Tape.Remaining()</code> and <code>Tape.Advance(n)</code> hand unread tape bytes directly to
-a C or subprocess consumer and record the consumed span as a <code>Draw{Kind: &quot;advance&quot;}</code>.</li>
+tables. On released Go and Fuzztape <code>v0.5.0</code>, use Arrangement B
+(<code>c-libfuzzer</code>) or Arrangement C (<code>combined-libfuzzer</code>) for live C
+coverage feedback.</li>
 </ul>
 <h2 id="out-of-scope-features-for-synchronous-c-targets">Out-of-scope features for synchronous C targets</h2>
 <p>Certain fuzztape concurrency features (<code>sched</code>, <code>linear</code>, <code>Bubble</code>, and <code>Stall</code>)
@@ -2835,7 +2878,7 @@ asserting linearizability across languages via <code>fuzztape/linear</code>.</p>
             
 
 <footer class="page-footer">
-    <div class="last-updated">Last updated: 2026-12-13</div>
+    <div class="last-updated">Last updated: 2026-12-14</div>
     
 </footer>
 
@@ -2844,8 +2887,16 @@ asserting linearizability across languages via <code>fuzztape/linear</code>.</p>
 
 <nav class="page-nav" aria-label="Page navigation">
   
-  <span class="nav-prev-empty"></span>
+  <a href="native-coverage.html" class="nav-prev" rel="prev">
+    <span class="nav-label">Previous</span>
+    <span class="nav-title">See inside a C parser</span>
+  </a>
   
+  
+  <a href="field-guide/01-four-op-bug.html" class="nav-next" rel="next">
+    <span class="nav-label">Next</span>
+    <span class="nav-title">1. Lose a write in four calls</span>
+  </a>
   
 </nav>
 

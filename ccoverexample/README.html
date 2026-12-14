@@ -2212,78 +2212,6 @@ html[data-theme="dark"] .ft-print-hero img {
   
 
   
-    <li class="nav-group">Interface walkthroughs</li>
-    
-      
-<ul class="nav-list">
-
-  
-    <li class="nav-item level-1">
-      <a href="../docs/browser.html">
-        
-        Why is Alice on Bob&#39;s page?
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../docs/terminal.html">
-        
-        Close a stuck help dialog
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../docs/webcover.html">
-        
-        Follow a click into Go
-      </a>
-      
-    </li>
-  
-
-</ul>
-
-    
-  
-
-  
-    <li class="nav-group">Statechart discovery</li>
-    
-      
-<ul class="nav-list">
-
-  
-    <li class="nav-item level-1">
-      <a href="../docs/statechart-learn-walkthrough.html">
-        
-        Learn a combination lock
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../docs/bubbles-list-recovery.html">
-        
-        Recover a Bubble Tea list
-      </a>
-      
-    </li>
-  
-
-</ul>
-
-    
-  
-
-  
     <li class="nav-group">Featured examples</li>
     
       
@@ -2334,6 +2262,16 @@ html[data-theme="dark"] .ft-print-hero img {
       <a href="../docs/native-coverage.html">
         
         See inside a C parser
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="../docs/fuzzing-c-libraries.html">
+        
+        Fuzzing C Libraries
       </a>
       
     </li>
@@ -2396,6 +2334,67 @@ html[data-theme="dark"] .ft-print-hero img {
   
 
   
+    <li class="nav-group">Extension walkthroughs</li>
+    
+      
+<ul class="nav-list">
+
+  
+    <li class="nav-item level-1">
+      <a href="../docs/browser.html">
+        
+        Why is Alice on Bob&#39;s page?
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="../docs/terminal.html">
+        
+        Close a stuck help dialog
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="../docs/webcover.html">
+        
+        Follow a click into Go
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="../docs/statechart-learn-walkthrough.html">
+        
+        Learn a combination lock
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="../docs/bubbles-list-recovery.html">
+        
+        Recover a Bubble Tea list
+      </a>
+      
+    </li>
+  
+
+</ul>
+
+    
+  
+
+  
     <li class="nav-group">Reference</li>
     
       
@@ -2405,7 +2404,7 @@ html[data-theme="dark"] .ft-print-hero img {
     <li class="nav-item level-1">
       <a href="../docs/api-reference.html">
         
-        API preview (v0.6.0)
+        API reference (v0.5.0)
       </a>
       
     </li>
@@ -2416,16 +2415,6 @@ html[data-theme="dark"] .ft-print-hero img {
       <a href="../docs/cli.html">
         
         Test flags and CLI
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../docs/exp/README.html">
-        
-        Experimental tools and drivers
       </a>
       
     </li>
@@ -2451,6 +2440,46 @@ html[data-theme="dark"] .ft-print-hero img {
     </li>
   
 
+  
+    <li class="nav-item level-1">
+      <a href="../docs/exp/README.html">
+        
+        Experimental tools and drivers
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="../docs/exp/oracles-and-tools.html">
+        
+        Oracles, Linting &amp; Core Tools
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="../docs/exp/app-and-cloud-drivers.html">
+        
+        Application, Protocol &amp; Cloud Drivers
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="../docs/exp/ui-net-and-gpu-drivers.html">
+        
+        UI, Network &amp; GPU Drivers
+      </a>
+      
+    </li>
+  
+
 </ul>
 
     
@@ -2471,8 +2500,12 @@ html[data-theme="dark"] .ft-print-hero img {
 <p>Build a C target for deterministic tests, then study the pinned-overlay prototype for native go test fuzzing.</p>
 <div class="admonition adm-warning">
 <p>This directory is a research prototype. Its live-feedback path patches a
-version-pinned copy of Go&rsquo;s internal fuzzing package. The supported stock
-toolchain path is the generated <code>extcoverage</code> table described in the
+version-pinned copy of Go&rsquo;s internal fuzzing package. On released Go and
+Fuzztape v0.5.0, use <a href="../c-libfuzzer/README.html">Arrangement B</a> or
+<a href="../combined-libfuzzer/README.html">Arrangement C</a> for live C coverage
+feedback. The generated <code>extcoverage</code> table (<code>exp/extcoverage</code> and
+<code>exp/cmd/covgen</code> in v0.5.0; planned top-level <code>extcoverage</code>/<code>covgen</code> in
+unreleased v0.6.0) is described in the
 <a href="../docs/fuzzing-c-libraries.html">C and native guide</a>.</p>
 </div>
 <p>The target is compiled outside the Go package. A bare <code>go test</code> cannot resolve
@@ -2541,7 +2574,7 @@ in <a href="EVIDENCE.html">EVIDENCE.md</a>.</p>
             
 
 <footer class="page-footer">
-    <div class="last-updated">Last updated: 2026-12-13</div>
+    <div class="last-updated">Last updated: 2026-12-14</div>
     
 </footer>
 

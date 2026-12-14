@@ -63,7 +63,8 @@ with published v0.5.0. The C parser has its own module and needs a C compiler.
 - [Follow a checkout click to a line of Go](docs/webcover.md).
 
 The site lets you step through recorded runs. Running the underlying
-tests requires [experimental packages](docs/exp/README.md) from local checkouts.
+tests requires companion packages from
+[`fuzztape-ext`](docs/exp/README.md).
 
 ## Contributing
 
@@ -239,7 +240,9 @@ Choose the test boundary that lets you express the mistake.
 - To check that help closes after `?` and Esc, [inspect the settled terminal screen](terminal.md).
 - To find which click reached a line of Go, [trace a scripted checkout](webcover.md).
 
-These three examples use experimental tools outside the core Go library.
+These three examples use companion drivers from
+[`github.com/tmc/fuzztape-ext`](https://github.com/tmc/fuzztape-ext) outside
+the core Go library.
 
 ## I want to vary timing
 
@@ -409,7 +412,7 @@ Next, [keep this regression in CI](ci.md).
 ## Use the examples checkout
 
 To run the [full cache](../ttlcache/README.md), start at the root of
-`fuzztape-examples` on `next-v060`. The module pins published Fuzztape
+`fuzztape-examples` on `main`. The module pins published Fuzztape
 v0.5.0. The full example also draws values and variable time steps, so
 it uses a different tape from the scratch exercise.
 
@@ -422,9 +425,10 @@ Look for `94 → 26 bytes`. Next, [verify the replay token](replay.md)
 or [follow a write through a crash](field-guide/01-four-op-bug.md).
 
 Nested modules pin their own dependencies. The optional `browserexp`
-build tag needs a local browser driver. Go also looks for that driver
-during `go mod tidy`, so skip that command for the default examples.
-The [API preview](api-reference.md) covers unreleased v0.6.0 work.
+build tag needs a local `github.com/tmc/fuzztape-ext` checkout. Go also
+looks for that driver during `go mod tidy`, so skip that command for the
+default examples. See the [API reference](api-reference.md) for published
+v0.5.0 declarations.
 
 
 --- docs/replay.html
@@ -498,10 +502,10 @@ names, so keep the argument assertions in `TestCacheRefreshReplay` too.
 | What you see | What to check |
 | --- | --- |
 | `pass` | The fixed machine accepted this input. Run the full suite for other cases. |
-| `failure` | Read the failing check and post-op states (`Record.State`). The input still exposes a bug. |
+| `failure` | Read the failing check and op trace (`Result.Failure` and `Result.Records`). The input still exposes a bug. |
 | `rejected` | Check the test name, op order, weights and selection rules before drawing conclusions. |
 | `health` | Inspect `failed`, `summary` and any `failures`. A healthy run can emit this record too. |
-| No new record | Confirm the test ran. `Run` and `Prop` report results. `Machine.Fuzz` does not write these records. |
+| No new record | Confirm the test ran. `Machine.Run` reports results. `Machine.Fuzz` does not write these records. |
 
 ## Require a verdict in CI
 
@@ -538,7 +542,7 @@ Finish the [quickstart](quickstart.md) and keep the generated file under
 Run this Bash step from the tutorial module. Choose the saved regression
 you want to protect. This example expects exactly one file.
 
-```sh
+```bash
 set -euo pipefail
 files=(testdata/fuzz/FuzzCache/fuzztape-*)
 test "${#files[@]}" -eq 1
@@ -568,403 +572,6 @@ go test -run '^$' -fuzz '^FuzzCache$' -fuzztime=10s
 If a new failure appears, keep the input, fix the bug and check that the
 saved case still reaches the intended operation. The
 [replay guide](replay.md) also checks the operation sequence.
-
-
---- docs/browser.html
-
----
-title: Why is Alice on Bob's page?
-description: Click two profiles and deliver the replies in reverse order. Once both requests finish, the profile should match the selection.
----
-
-The second click selects Bob immediately. His reply arrives first, so the
-page looks right. Then Alice's reply overwrites his profile.
-
-## Control the order of replies
-
-The experimental `browsertest` driver runs a real browser against a local
-Go server. A `Gate` holds profile requests at the server. The tape picks
-which request to release. The test waits for the page to process each reply
-before continuing.
-
-| Action | Selected | Profile shown |
-| --- | --- | --- |
-| Click Alice | Alice | Empty |
-| Click Bob | Bob | Empty |
-| Deliver Bob | Bob | Bob |
-| Deliver Alice | Bob | Alice |
-
-Checking after the first click would flag the ordinary delay while a
-profile loads. The test compares the two fields only once all pending
-requests have settled. The repair numbers each selection and discards a
-reply if its number no longer matches the latest one.
-
-## Replay the race
-
-These commands require a local `fuzztape-exp` workspace with the
-`browsertest` module, a replay-capable core and Brave, Chrome or Chromium.
-The recorded run used `fuzztape-exp` at `360af83` and core at `0f5ab129`.
-The [public quickstart](quickstart.md) needs neither checkout.
-
-From the workspace root, run the faulty page. Expect the test to fail.
-
-```sh
-unset FUZZTAPE_BROWSER_SEEDS
-FUZZTAPE_BROWSER_CHILD=buggy FUZZTAPE_BROWSER_CASES=25 \
-  go test -count=1 -v ./browsertest -run '^TestStaleResponseRace$' -fuzztape.seed=1
-```
-
-The original failure showed Carol with Alice selected. Shrinking reduced
-eight operations to the four above in seven bytes. The names changed, but
-the last response still overwrote a newer selection.
-
-Copy the value starting with `ft1_` from the printed replay flag. Paste
-it at the `read` prompt, then run both commands with the same token.
-
-```sh
-read -r token
-FUZZTAPE_BROWSER_CHILD=buggy go test -count=1 -v ./browsertest \
-  -run '^TestStaleResponseRace$' -fuzztape.replay="${token:?missing replay token}"
-FUZZTAPE_BROWSER_CHILD=fixed go test -count=1 -v ./browsertest \
-  -run '^TestStaleResponseRace$' -fuzztape.replay="${token:?missing replay token}"
-```
-
-In five separate faulty runs, each replay executed once and showed Alice
-with Bob selected. The fixed replay executed once and passed.
-
-## When replay runs zero cases
-
-A token requires the same full Go test name, including any subtest.
-The original wrapper recorded `seed-1` and tried to replay it under
-`replay-1`. The token check rejected the name before executing the case.
-The commands above use the same top-level test throughout. A local fix
-to the wrapper also passed five replays by preserving the original
-subtest name in fresh processes.
-
-The gate controls response order. It leaves browser scheduling and
-timeouts to the environment. For a different question about a click,
-[follow it into the Go handler](webcover.md).
-
-
---- docs/terminal.html
-
----
-title: Close a stuck help dialog
-description: Open help with ? and press Esc. A real terminal test catches the dialog that stays on screen.
----
-
-The list should be visible again after Esc. A planted bug in this
-`tview` application consumes the key but leaves the help dialog open.
-
-## Two keys, one operation
-
-The experimental `tuitest` driver starts the app in an 80 by 24
-pseudoterminal and reads the screen through a terminal emulator. After
-each key it waits for a quiet interval in the output. The machine checks
-the screen after each **operation**.
-
-The operation `help-roundtrip` sends both keys. After `?`, the text
-`HELP: press Esc to close` belongs on screen. After Esc, that text must
-be gone, and the list must contain `Items` and `alpha`. Grouping the keys
-puts the check at the point where the rule applies.
-
-## Find the failure
-
-From a local `fuzztape-exp` workspace with the `tuitest` and
-`tuitest/examples/tviewtest` modules, use a host with PTY support.
-The recorded run used macOS, `fuzztape-exp` at `360af83` and core at
-`0f5ab129`. For a test using the public release, see the
-[cache quickstart](quickstart.md).
-
-```sh
-pkg=./tuitest/examples/tviewtest
-go test -count=1 -v "$pkg" -run '^TestTview(Clean|PlantedBugShrinks)$'
-```
-
-Both tests should pass. The clean app passed 20 cases. In all five
-searches the wrapper detected the planted bug and the failure shrank to
-one operation. Seed 1 reduced two operations to a single byte, `01`,
-which selects `help-roundtrip`.
-
-## Inspect the screen yourself
-
-Run the child test directly to see the expected failure and the terminal
-screen. Without the environment variable this helper skips.
-
-```sh
-FUZZTAPE_TVIEW_SHRINK_BUG=help-stuck go test -count=1 -v "$pkg" \
-  -run '^TestTviewShrinkChild$' -fuzztape.seed=1
-```
-
-Look for `help modal stuck on screen`. Copy the printed `ft1_` token
-and paste it when `read` waits for input. The same test should pass
-against the clean app.
-
-```sh
-read -r token
-FUZZTAPE_TVIEW_SHRINK_BUG=clean go test -count=1 -v "$pkg" \
-  -run '^TestTviewShrinkChild$' -fuzztape.replay="${token:?missing replay token}"
-```
-
-A quiet terminal can still have work pending. If your app loads data in
-the background, wait for a visible completion signal before checking
-the result. The [browser race](browser.md) uses a count of finished requests.
-
-If you can call a Bubble Tea model directly, you can also
-[learn when the help key should work](bubbles-list-recovery.md)
-from changes to the model’s fields.
-
-
---- docs/webcover.html
-
----
-title: Follow a click into Go
-description: Trace the Place order button through an HTTP request to the line that records the order, then look up that line in reverse.
----
-
-Which action covered the checkout handler? The browser saw a confirmation
-at step 13. The action that started the request happened one step earlier.
-
-## Read the timeline
-
-These lines come from `testdata/checkout.txt` in the experimental
-`webcover` module, starting at line 11.
-
-```text
-wait-visible '#place-order'
-click '#place-order'
-wait-visible '#new-order'
-```
-
-In the recorded run, step 12 sent request 9, `POST /api/checkout`.
-The handler appended an order at `shop.go:257`. The response arrived
-during the wait at step 13. Looking up the Go line points back to the
-click at step 12.
-
-All 15 checkout steps completed and all eight assertions passed. The
-promotion callback at `app.js:57` remained uncovered. Registering a
-callback can run its enclosing code without executing its body.
-
-## Generate a report
-
-This is a local workspace example. The recorded run used Go 1.26.3,
-Brave on macOS, `fuzztape-examples` at `1609069`, core at `080e686f`,
-`cdp` at `65358b4` and `covutil` at `b963cc6b02`. It also required
-local `webcover` and `covbridge` modules. If you have those checkouts,
-start in `fuzztape-exp/webcover` and check the paths in `go.work.example`.
-Use only trusted scripts.
-
-```sh
-test -f go.work || cp go.work.example go.work
-browser='/Applications/Brave Browser.app/Contents/MacOS/Brave Browser'
-tmp=$(mktemp -d)
-go build -o "$tmp/webcover" ./cmd/webcover
-go build -cover -covermode=atomic \
-  -coverpkg=./testdata/shop,github.com/tmc/fuzztape-examples/fullstackshop \
-  -o "$tmp/shop" ./testdata/shop
-"$tmp/webcover" -server "$tmp/shop" -browser "$browser" \
-  -assets testdata/shop -dir "$tmp/run" \
-  testdata/browse.txt testdata/add.txt testdata/checkout.txt
-report="$tmp/run/report.json"
-"$tmp/webcover" -report "$report" -html > "$tmp/timeline.html"
-```
-
-Open `timeline.html` in the temporary directory, or query both directions
-in the same shell. Line numbers can move between revisions.
-
-```sh
-"$tmp/webcover" -report "$report" -step testdata/checkout.txt:12
-"$tmp/webcover" -report "$report" -who-hits shop.go:257
-"$tmp/webcover" -report "$report" -who-hits app.js:57
-```
-
-Across the three scripts, 39 of 40 commands ran and all 21 assertions
-passed. A headless run skips the command gated by `[!headless]`.
-The browser never loaded `unloaded.js`, and worker coverage began
-at attachment. Those gaps limit what the report can tell you.
-
-This report describes a scripted journey. To generate different orders
-of events and shrink a failure, [try the profile race](browser.md).
-
-
---- docs/statechart-learn-walkthrough.html
-
----
-title: Learn a combination lock
-description: Use Mealy L* to learn a statechart from a Go system. See which inputs expose a wrong prediction.
----
-
-The lock opens on `a a b a`. A deliberately broken chart predicts
-“closed” on the final key. Try the same four keys after correcting
-that one output.
-
-## Why the learner needs four states
-
-The lock gives the same answer after `a`, `a a` and `a a b`.
-Each time it says “closed.” What separates those states is what
-opens the lock **next**.
-
-| Keys so far | Keys to open |
-| --- | --- |
-| None | `a a b a` |
-| `a` | `a b a` |
-| `a a` | `b a` |
-| `a a b` | `a` |
-
-Opening is an output on the last key. The next key starts a new
-attempt. The chart needs no fifth state for “open.”
-
-## How the learner checks a guess
-
-1. Give `statechart/learn` a fresh system for each sequence. Its
-   `Step` method takes one key and returns the lock’s answer.
-2. Mealy L* groups prefixes that give the same answers to the
-   continuations it has tried.
-3. `RunOracle` converts the guess to an `sc` chart. In a child test,
-   `Machine.Run` drives the chart and lock with the same keys. It
-   can start by replaying a prefix that reaches a particular state.
-4. A disagreement gives the learner a sequence it can use to refine
-   the chart. If the search budget runs out without a disagreement,
-   review the candidate against independent examples.
-
-In three rounds, `TestLearnLock` found four states.
-The control `TestOracleSeesFlippedOutput` changed the final answer on purpose.
-The checker returned `[a a b a]`, the sequence above.
-
-## What a passing chart can miss
-
-In `TestCalcControl`, an 11-state chart agreed with a simplified
-calculator on all 2,000 held-out sequences. The checker caught all
-four deliberate changes and accepted the unchanged control.
-
-Then the test used the **real calculator** with the same observation
-function. Only **967 of 2,000** sequences agreed. An arithmetic
-result can change what the next key does. If two displays look
-identical to the learner but only one represents zero, expose that
-distinction and test again.
-
-## Reproduce the local experiment
-
-These tests use the prototype `statechart` module in the Fuzztape
-checkout at `45023fb2` and `sc` at `f83c2841`. They require local
-code from the unreleased v0.6.0 work. The published v0.5.0 module
-alone cannot run them.
-
-From the prototype’s `statechart` directory, set `SC_ROOT` to the
-absolute path of the matching `sc` checkout. Check that the module’s
-local `replace` directives point to that checkout and the parent
-Fuzztape directory.
-
-```sh
-export GOWORK=off
-bin=$(mktemp -d)
-go -C "${SC_ROOT:?set SC_ROOT}" build -o "$bin/sc" ./cmd/sc
-SC="$bin/sc" go test -v -count=1 ./learn \
-  -run '^(TestLearnLock|TestOracleSeesFlippedOutput|TestCalcCommaGuidance|TestCalcControl)$'
-```
-
-The test `TestCalcCommaGuidance` compares two searches on a formatting
-task. At seed 1 both found nine states. Feature guidance took four
-rounds and 32,913 oracle steps. The unguided search took five rounds
-and 37,782 steps. This comparison covers one seed.
-
-Next, [recover a list’s keyboard rules](bubbles-list-recovery.md)
-when two parts of the interface change independently.
-
-
---- docs/bubbles-list-recovery.html
-
----
-title: Recover a Bubble Tea list
-description: Discover when help can open in bubbles/list, check a broken rule and try autoproj on a four-page paginator.
----
-
-Press `?` while browsing a list and help expands. Press `/` first
-and the same key goes to the filter. A planted bug lets help expand
-while you type.
-
-## Read two parts of the model
-
-The local `tuisclearn` experiment calls `list.Model.Update` directly.
-The adapter reads `FilterState().String()` and `Help.ShowAll` after
-each key. The chart tracks both at once.
-
-```text
-Active
-  Filter    Unfiltered ── / ──▶ Filtering ── Enter with matches ──▶ FilterApplied
-  Help      ShortHelp  ◀────── ? outside Filtering ──────▶ FullHelp
-```
-
-A **guard** is a condition on a transition. Here the filter state
-guards the help key. It also changes what Esc does.
-
-| Starting state | Key | Expected result |
-| --- | --- | --- |
-| Filtering | `?` | Keep the current help display |
-| Filtering | Esc | Return to Unfiltered |
-| FilterApplied | Esc | Clear the filter |
-| Unfiltered | Esc | Quit |
-
-With seed `20261212`, the learner observed 86,341 transitions in
-1,500 cases and found ten combined modes. Separating filter and help produced
-a chart with 17 transitions, including the exits to Quit.
-
-## Check the rules against a changed implementation
-
-The original list passed. The checker caught all three planted
-changes, covering an empty result, Esc handling and help during
-filtering. With the same seed, Fuzztape found the help bug in
-seven cases and shrank the failing tape from 29 bytes to six.
-
-**Try an empty list before trusting the chart.** On the 12-item
-fixture an empty query always showed 12 items. On an empty list,
-`filterLen == 0` and `visibleCount == 0` can both hold. The learned
-rules for Enter disagree there. Even 2,000 fresh cases on the
-original fixture missed that question.
-
-## Try automatic discovery with autoproj
-
-For a smaller example, start with a four-page paginator.
-`autoproj` takes functions to create and update the model. It reads
-key bindings, boolean fields, string-valued modes and numeric
-context by reflection. You can skip writing a key map or a function
-to name each state.
-
-Pages 1 and 2 both look like “middle” on a zero-based paginator.
-Pressing Left on page 1 reaches the first page. On page 2 it stays
-in the middle. The learner recovers the guard `Page <= 1` for
-moving from the middle to the first page.
-
-Run these tests from the `autoproj` module in the local
-`fuzztape-exp` checkout at `6823728`. That revision uses published
-Fuzztape v0.5.0 without a workspace or local replacements.
-
-```sh
-GOWORK=off go test -v -count=1 . \
-  -run '^(ExampleProject|ExampleExtractKeyAlphabet|TestAutoLearnBubblesPaginatorStatechart)$'
-GOWORK=off go test -v -count=1 . -run '^TestFailFirstDetectsBrokenGuard$' \
-  -fuzztape.seed=20261212
-```
-
-The second test should pass because it detects deliberately
-corrupted guards in both the list and viewport models.
-
-## Reproduce the local list experiment
-
-The two-region list chart uses a separate `tuisclearn` prototype
-with unreleased Fuzztape v0.6.0 code (`080e686fa`). From the
-prototype root, point `SC` at the `sc` executable built in the
-[lock walkthrough](statechart-learn-walkthrough.md).
-
-```sh
-go test -v -count=1 . ./ortho ./oracle ./scjson -fuzztape.seed=20261212
-"${SC:?set SC}" validate out/bubbles_list_ortho.scjson
-"$SC" mermaid out/bubbles_list_ortho.scjson
-```
-
-The validator prints `VALID` when the chart passes the format checks.
-Use the mutation tests to check behavior. To check what a user
-actually sees, [drive a terminal](terminal.md) and read its screen.
 
 
 --- ttlcache/README.html
@@ -1392,6 +999,328 @@ To keep `go test -fuzz` as the engine, see the
 overlay for live feedback and measures source regions separately.
 
 
+--- docs/fuzzing-c-libraries.html
+
+---
+title: Fuzzing C Libraries
+description: Compare four arrangements for fuzzing stateful C libraries from Go with fuzztape, from native go test -fuzz to combined libFuzzer and pinned-overlay C coverage.
+---
+
+Go programs lean on C libraries constantly — parsers, codecs,
+storage engines, crypto. Testing that C from Go is attractive: Go has
+the better test harness, the reference implementations to compare
+against, and `go test`. But two things get in the way:
+
+1. **Coverage stops at the cgo boundary.** `go test -fuzz` guides
+   itself by Go branch counters. The moment execution enters C, the
+   fuzzer flies blind: it cannot tell an input that penetrated five
+   states deep into the C library from one the C code rejected
+   immediately.
+
+2. **Interesting C bugs are stateful.** A single `Parse(bytes)` call
+   is easy to fuzz. Real bugs live in *sequences* — open, then
+   authenticate, then stage, then revoke, then commit — and raw fuzz
+   bytes don't naturally encode "a sequence of typed operations."
+
+[fuzztape](https://github.com/tmc/fuzztape) solves the second problem
+in a way that composes with every available answer to the first.
+
+## Module status & requirements
+
+| Module | Tier | OS | Toolchain | ASan/UBSan | Bare `go test`? |
+| --- | --- | --- | --- | --- | --- |
+| [c-libfuzzer](../c-libfuzzer/README.md) | Practical (Arrangement B) | Linux, macOS | Stock Go + LLVM clang | Yes (C side) | Yes (`go test -race ./...`) |
+| [combined-libfuzzer](../combined-libfuzzer/README.md) | Practical (Arrangement C) | Linux, macOS | Stock Go (`-d=libfuzzer`) + LLVM clang | No | Yes (`go test -race ./...`) |
+| [ccoverexample](../ccoverexample/README.md) | Research Prototype (Arrangement D) | Linux, macOS | Stock Go (deterministic tests & `budget.Ledger`) or pinned Go overlay (live C feedback) | No | No (run `./scripts/test-local.sh`) |
+| [swiftcoverexample](../swiftcoverexample/README.md) | Research Prototype (Arrangement D) | macOS only | Xcode Swift + pinned Go overlay (live feedback) | No | No (run `./scripts/test-local.sh`) |
+
+## The tape: bytes in, operation sequences out
+
+A `fuzztape.Tape` reads a flat fuzz input as a sequence of typed
+decisions — bytes, bools, bounded ints, choices. Reads are strictly
+front-to-back and reads past the end return zero values, so *every*
+input decodes to a valid operation sequence, and truncating the input
+truncates the behavior:
+
+```text
+fuzz input:   [ 00 | 01 | 00 | 02 | 00 | 03 ]
+                │    │    │    │    │    │
+tape reads:   IntN(1)│  IntN(1)│  IntN(1)│
+                     Byte()    Byte()    Byte()
+decoded ops:  step(1)   step(2)   step(3)
+```
+
+The engine mutating those bytes — whether Go's native fuzzer or
+libFuzzer — knows nothing about the decoding. It doesn't need to:
+because consumption is front-to-back, the engine's byte-level
+minimizer shrinks decoded values and shortens operation sequences
+"for free," and its corpus files remain replayable tapes.
+
+For stateful testing, `fuzztape.Machine` packages the loop: each
+input decodes to a bounded op sequence applied to a fresh system
+under test (or a `model.Pair` comparing C against a Go reference),
+with an invariant checked after every step:
+
+This excerpt uses the [C state machine](../ccoverexample/README.md#run-the-deterministic-tests)
+helpers in `ccoverexample/machine_test.go`.
+`stepOp` compares the resulting C and Go states and records the input
+byte with `NewRecordedOp`. The optional C-only oracle checks for a
+commit after revocation.
+
+```go
+var machine = fuzztape.Machine[pair]{
+	Name: "FuzzMachine",
+	Init: initPair,
+	Ops:  []fuzztape.Op[pair]{stepOp(func(t *fuzztape.Tape) byte { return t.Byte() })},
+	Check: func(t *fuzztape.T, p pair) {
+		if canaryEnabled {
+			checkRevokedCommit(t, p)
+		}
+	},
+	MaxOps: 8,
+}
+
+func FuzzMachine(f *testing.F) {
+	// The canary needs five operations: open, authenticate, stage, revoke,
+	// commit. The seed opens the transaction only. C feedback must retain
+	// the four remaining C-only prefixes before it can reach the canary.
+	f.Add([]byte{0, 1})
+	machine.Fuzz(f)
+}
+```
+
+Nothing about the ops being cgo calls is special. The machine drives
+the C library exactly as it would a Go type, and the oracle is
+whatever the C API can answer: an exported state predicate, a
+checksum, or a Go reference implementation run alongside and compared
+after every op.
+
+That leaves problem 1 — who sees which coverage. There are three
+working arrangements plus one research direction, and the tape is the
+same in all of them.
+
+## Arrangement A: native `go test -fuzz`, Go-side coverage only
+
+```mermaid
+flowchart LR
+    E[go test -fuzz\nengine] -- mutates bytes --> T[fuzztape.Tape]
+    T -- decoded ops --> H[Go harness\ninstrumented ✓]
+    H -- cgo --> C[C library\nnot instrumented ✗]
+    H -. Go branch feedback .-> E
+    C -. no feedback .-> E
+```
+
+This is the machine above, unmodified: plain `go test -fuzz`, C
+linked in via cgo. The fuzzer is guided only by branches in the Go
+harness and the tape decoding. It still finds C bugs whose triggers
+are *structurally* encoded on the Go side — wrong op orders, boundary
+sizes, `IntN`'s deliberate skew toward 0, 1, n−1, and powers of two —
+and every crash is a replayable, shrinkable tape in `testdata/fuzz`.
+
+What it cannot do is *learn* C-internal state. A bug guarded by five
+C-only transitions gives the engine no reason to retain the four-deep
+prefix. Use this arrangement when the C surface is thin or when the
+oracle (a Go reference model) is the point; it is the cheapest to set
+up and keeps the full native UX: `testing.F`, seeds, corpus
+management, `machine.Replay` for deterministic regression tests.
+
+Worked examples you can run directly with bare `go test -race ./...`:
+[c-libfuzzer](../c-libfuzzer/README.md) (`cd c-libfuzzer && go test -race ./...`)
+and [combined-libfuzzer](../combined-libfuzzer/README.md)
+(`cd combined-libfuzzer && go test -race ./...`) both run their
+`fuzztape.Machine` harnesses under stock `go test` without extra link
+flags.
+
+The [C coverage example](../ccoverexample/README.md#run-the-deterministic-tests)
+builds a separate archive and passes it through `CGO_LDFLAGS`. Run
+`ccoverexample/scripts/test-local.sh` from the examples root. The check
+in `ccoverexample/machine_test.go` uses `CCOVER_CANARY=1` to enable the
+negative control.
+
+Stock Go also supports C resource-leak checking across cgo without any
+overlay or libFuzzer build. The test in `ccoverexample/budget_test.go`
+uses `budget.Ledger.Check` (alongside `budget.Alloc` and `OpOver`) to
+catch a C handle leak (`-DCCOVER_HANDLE_LEAK`) directly under
+`./scripts/test-local.sh`.
+
+## Arrangement B: libFuzzer drives, C coverage only
+
+```mermaid
+flowchart LR
+    L[libFuzzer\nengine] -- bytes --> D[C driver\nLLVMFuzzerTestOneInput]
+    D --> T[fuzztape.Tape\nin Go c-archive]
+    T -- decoded ops --> H[Go harness\nnot instrumented ✗]
+    H -- cgo --> C[C library\n-fsanitize=fuzzer ✓ + ASan/UBSan]
+    C -. C edge feedback .-> L
+    H -. no feedback .-> L
+```
+
+Invert the ownership: build the Go harness as a
+`-buildmode=c-archive` library, let libFuzzer own the input loop, and
+compile only the C under test with `-fsanitize=fuzzer,address,undefined`.
+The tape still turns each libFuzzer input into an operation sequence —
+one mutation can change both the parser bytes and the state
+transitions that deliver them — but now the engine is guided by real
+C edge coverage and gets AddressSanitizer/UBSan crash reports, which
+Arrangement A cannot offer (Go's runtime and ASan don't compose in a
+default build).
+
+The cost: coverage of the *Go* decode logic is now invisible, and the
+native `go test` UX is gone — corpus and crashes are libFuzzer's.
+
+The [packet parser example](../c-libfuzzer/README.md) also uses the
+same machine in Go tests. Its libFuzzer entry point calls
+`parserMachine.Exec` and panics if the result reports a failure.
+Four named [Go corpus seeds](../c-libfuzzer/README.md#seeds) in
+`c-libfuzzer/testdata/seeds` pin the decoded operations across both entry points.
+
+## Arrangement C: libFuzzer drives, combined Go + C coverage
+
+```mermaid
+flowchart LR
+    L[libFuzzer\nengine] -- bytes --> H["Go harness (c-archive)\n-d=libfuzzer ✓"]
+    H --> T[fuzztape.Tape ✓]
+    T -- decoded ops --> C[C library\n-fsanitize=fuzzer ✓]
+    C -. C counters .-> L
+    H -. Go counters .-> L
+```
+
+The Go compiler has a libFuzzer mode: built with
+`-tags=libfuzzer,libfuzzer_carchive -gcflags=all=-d=libfuzzer`, Go code
+carries the same inline 8-bit counters clang emits, and both modules
+register with the one engine at startup.
+
+<Accordion title="Historical v0.3.0 notes">
+
+Historical `v0.3.0` build output:
+
+```text
+INFO: Loaded 2 modules   (6005 inline 8-bit counters): 21 [...], 5984 [...]
+```
+
+</Accordion>
+
+The counter totals vary with the Go/fuzztape version and build. Progress in *either* language is retained: the tape decode
+branches, the harness logic, and C edges all guide
+the same corpus. The harness exports both `LLVMFuzzerInitialize` (so
+the async c-archive Go runtime finishes registering its counters before
+libFuzzer starts) and `LLVMFuzzerTestOneInput` directly from Go, using
+the same tape format as `ccoverexample`. Each step consumes an
+`IntN(1)` selector followed by the input byte. Selectors 0 through 3
+consume one byte. Larger selectors also consume eight more, so only the
+small selectors give a two-byte step.
+
+This excerpt from `combined-libfuzzer/harness.go`
+calls the shared machine decoder. The C oracle runs after every step.
+
+```go
+//export LLVMFuzzerTestOneInput
+func LLVMFuzzerTestOneInput(data *C.uint8_t, size C.size_t) C.int {
+	var input []byte
+	if size > 0 {
+		input = unsafe.Slice((*byte)(unsafe.Pointer(data)), int(size))
+	}
+	if f := fuzzMachine.Exec(input).Failure; f != nil {
+		panic(f.Message)
+	}
+	return 0
+}
+```
+
+Arrangement C omits ASan/UBSan because the Go runtime manages its own
+heap, goroutine stacks, and signal handlers, which conflict with
+AddressSanitizer's shadow memory and interceptors when `-d=libfuzzer`
+Go code is linked into an ASan-instrumented binary. When C
+memory-safety sanitizers are required, use Arrangement B (where Go
+remains uninstrumented and C owns the sanitizer runtime) or run ASan
+against the C library standalone.
+
+Against the same planted five-transition C bug that defeats
+Arrangement A, this finds and minimizes a crashing tape in seconds on
+a stock released toolchain. The trade-offs are Arrangement B's (no
+`testing.F`, libFuzzer corpus) plus a reliance on undocumented but
+OSS-Fuzz-proven internals (`-d=libfuzzer`, the `libfuzzer` tag), and
+on a clang that ships libFuzzer's runtime (Apple's Xcode clang does
+not; use LLVM from Homebrew).
+
+The [combined libFuzzer example](../combined-libfuzzer/README.md)
+walks through the build. The [tests](../combined-libfuzzer/README.md#tests)
+in `combined-libfuzzer/harness_test.go` check replay and the C oracle.
+
+## Arrangement D (research): native Go fuzzer, C counters appended
+
+```mermaid
+flowchart LR
+    E[go test -fuzz\nengine] -- bytes --> T[fuzztape.Tape ✓]
+    T -- ops --> H[Go harness ✓]
+    H -- cgo --> C[C library\ntrace-pc-guard ✓]
+    C --> R[C recorder\nfixed 256-byte vector]
+    R -. appended to Go\ncoverage vector .-> E
+    H -. Go feedback .-> E
+    style R stroke-dasharray: 5 5
+```
+
+The missing quadrant — keep the full native `go test -fuzz` UX *and*
+see C coverage — is not supported by any released toolchain. The
+`ccoverexample/` experiment shows it needs only a ~40-line seam in
+`internal/fuzz` (register an external provider; append its bucketized
+counters to the coverage vector), demonstrated via a source overlay
+on a pinned Go commit, with controls. Treat it as the evidence base
+for an upstream proposal, not as something to deploy: for combined
+feedback today, use Arrangement C.
+
+## Choosing
+
+```mermaid
+flowchart TD
+    Q1{Need the engine to learn\nC-internal state?} -- no --> A[Arrangement A\nnative go test -fuzz]
+    Q1 -- yes --> Q2{Need ASan/UBSan\non the C side?}
+    Q2 -- yes, and Go harness\nis a thin shim --> B[Arrangement B\nlibFuzzer, C-only coverage]
+    Q2 -- no, and Go-side\ndecode logic matters --> Cc[Arrangement C\nlibFuzzer, combined coverage]
+```
+
+| | Engine | Sees Go | Sees C | ASan/UBSan | `testing.F` UX | Toolchain |
+|---|---|---|---|---|---|---|
+| A | `go test -fuzz` | ✓ | ✗ | ✗ | ✓ | released |
+| B | libFuzzer | ✗ | ✓ | ✓ | ✗ | released + LLVM |
+| C | libFuzzer | ✓ | ✓ | ✗ | ✗ | released + LLVM |
+| D | `go test -fuzz` | ✓ | ✓ | ✗ | ✓ | pinned overlay (research) |
+
+Whichever row you pick, the fuzztape layer is identical: the same
+tape decode, the same machine, the same oracles, and — because tapes
+are just bytes — a crash found under one engine replays under
+another harness for the same machine. Start with A because it is
+free; move to B or C when the bug you're hunting lives behind C-only
+branches; watch D.
+
+## Feature coverage
+
+The published `fuzztape v0.5.0` capability map lives in the
+[API reference](api-reference.md). Two primitives support foreign-language
+harnesses without a custom Go overlay:
+
+- `Tape.Remaining()` and `Tape.Advance(n)` (published in `v0.5.0`) hand
+  unread tape bytes directly to a C or subprocess consumer.
+- Experimental `github.com/tmc/fuzztape/exp/extcoverage` and
+  `github.com/tmc/fuzztape/exp/cmd/covgen` (planned as top-level
+  `extcoverage` and `fuzztape covgen` in unreleased `v0.6.0`) feed foreign
+  8-bit coverage counters into `go test -fuzz` using generated Go counter
+  tables. On released Go and Fuzztape `v0.5.0`, use Arrangement B
+  (`c-libfuzzer`) or Arrangement C (`combined-libfuzzer`) for live C
+  coverage feedback.
+
+## Out-of-scope features for synchronous C targets
+
+Certain fuzztape concurrency features (`sched`, `linear`, `Bubble`, and `Stall`)
+do not appear in the C examples by design: the C targets showcased here
+(`target.c`, `parser.c`, `machine.c`) are intentionally synchronous single-threaded
+state machines.
+
+A future showcase arc will address multi-threaded C libraries: driving concurrent C
+worker threads through cgo yield points managed by a `fuzztape/sched` scheduler,
+asserting linearizability across languages via `fuzztape/linear`.
+
+
 --- docs/field-guide/01-four-op-bug.html
 
 ---
@@ -1633,19 +1562,449 @@ synchronize the instrumented code and can hide a data race.
 [Previous, test the test](03-negative-controls.md) · [Try a log reset](../../walreset/README.md)
 
 
+--- docs/browser.html
+
+---
+title: Why is Alice on Bob's page?
+description: Click two profiles and deliver the replies in reverse order. Once both requests finish, the profile should match the selection.
+---
+
+> [!NOTE]
+> **Extension walkthrough:** This page uses `browsertest` from the companion
+> [`github.com/tmc/fuzztape-ext`](https://github.com/tmc/fuzztape-ext)
+> repository and a local Chromium-family browser (Brave, Chrome, or Chromium).
+> For a standalone Go test using only published `fuzztape v0.5.0`, start with
+> the [quickstart](quickstart.md).
+
+The second click selects Bob immediately. His reply arrives first, so the
+page looks right. Then Alice's reply overwrites his profile.
+
+## Control the order of replies
+
+The experimental `browsertest` driver runs a real browser against a local
+Go server. A `Gate` holds profile requests at the server. The tape picks
+which request to release. The test waits for the page to process each reply
+before continuing.
+
+| Action | Selected | Profile shown |
+| --- | --- | --- |
+| Click Alice | Alice | Empty |
+| Click Bob | Bob | Empty |
+| Deliver Bob | Bob | Bob |
+| Deliver Alice | Bob | Alice |
+
+Checking after the first click would flag the ordinary delay while a
+profile loads. The test compares the two fields only once all pending
+requests have settled. The repair numbers each selection and discards a
+reply if its number no longer matches the latest one.
+
+## Replay the race
+
+These commands require a [`github.com/tmc/fuzztape-ext`](https://github.com/tmc/fuzztape-ext)
+checkout with the `browsertest` module and Brave, Chrome, or Chromium.
+The [public quickstart](quickstart.md) needs neither checkout.
+
+From the `fuzztape-ext` root, run the faulty page. Expect the test to fail.
+
+```sh
+unset FUZZTAPE_BROWSER_SEEDS
+FUZZTAPE_BROWSER_CHILD=buggy FUZZTAPE_BROWSER_CASES=25 \
+  go test -count=1 -v ./browsertest -run '^TestStaleResponseRace$' -fuzztape.seed=1
+```
+
+The original failure showed Carol with Alice selected. Shrinking reduced
+eight operations to the four above in seven bytes. The names changed, but
+the last response still overwrote a newer selection.
+
+Copy the value starting with `ft1_` from the printed replay flag. Paste
+it at the `read` prompt, then run both commands with the same token.
+
+```sh
+read -r token
+FUZZTAPE_BROWSER_CHILD=buggy go test -count=1 -v ./browsertest \
+  -run '^TestStaleResponseRace$' -fuzztape.replay="${token:?missing replay token}"
+FUZZTAPE_BROWSER_CHILD=fixed go test -count=1 -v ./browsertest \
+  -run '^TestStaleResponseRace$' -fuzztape.replay="${token:?missing replay token}"
+```
+
+In five separate faulty runs, each replay executed once and showed Alice
+with Bob selected. The fixed replay executed once and passed.
+
+## When replay runs zero cases
+
+A replay token encodes the full Go test name, including any subtest path,
+and rejects a replay invoked under a different test or subtest name before
+executing the case. Keep the `-run` target identical between the recording
+and replay commands so the token matches.
+
+The gate controls response order. It leaves browser scheduling and
+timeouts to the environment. For a different question about a click,
+[follow it into the Go handler](webcover.md).
+
+
+--- docs/terminal.html
+
+---
+title: Close a stuck help dialog
+description: Open help with ? and press Esc. A real terminal test catches the dialog that stays on screen.
+---
+
+> [!NOTE]
+> **Extension walkthrough:** This page uses `tuitest` from the companion
+> [`github.com/tmc/fuzztape-ext`](https://github.com/tmc/fuzztape-ext)
+> repository on a host with PTY support. For a standalone Go test using only
+> published `fuzztape v0.5.0`, start with the [quickstart](quickstart.md).
+
+The list should be visible again after Esc. A planted bug in this
+`tview` application consumes the key but leaves the help dialog open.
+
+## Two keys, one operation
+
+The experimental `tuitest` driver starts the app in an 80 by 24
+pseudoterminal and reads the screen through a terminal emulator. After
+each key it waits for a quiet interval in the output. The machine checks
+the screen after each **operation**.
+
+The operation `help-roundtrip` sends both keys. After `?`, the text
+`HELP: press Esc to close` belongs on screen. After Esc, that text must
+be gone, and the list must contain `Items` and `alpha`. Grouping the keys
+puts the check at the point where the rule applies.
+
+## Find the failure
+
+From a [`github.com/tmc/fuzztape-ext`](https://github.com/tmc/fuzztape-ext)
+checkout with the `tuitest` and `tuitest/examples/tviewtest` modules, use a
+host with PTY support. For a test using the public release alone, see the
+[cache quickstart](quickstart.md).
+
+```sh
+pkg=./tuitest/examples/tviewtest
+go test -count=1 -v "$pkg" -run '^TestTview(Clean|PlantedBugShrinks)$'
+```
+
+Both tests should pass. The clean app passed 20 cases. In all five
+searches the wrapper detected the planted bug and the failure shrank to
+one operation. Seed 1 reduced two operations to a single byte, `01`,
+which selects `help-roundtrip`.
+
+## Inspect the screen yourself
+
+Run the child test directly to see the expected failure and the terminal
+screen. Without the environment variable this helper skips.
+
+```sh
+FUZZTAPE_TVIEW_SHRINK_BUG=help-stuck go test -count=1 -v "$pkg" \
+  -run '^TestTviewShrinkChild$' -fuzztape.seed=1
+```
+
+Look for `help modal stuck on screen`. Copy the printed `ft1_` token
+and paste it when `read` waits for input. The same test should pass
+against the clean app.
+
+```sh
+read -r token
+FUZZTAPE_TVIEW_SHRINK_BUG=clean go test -count=1 -v "$pkg" \
+  -run '^TestTviewShrinkChild$' -fuzztape.replay="${token:?missing replay token}"
+```
+
+A quiet terminal can still have work pending. If your app loads data in
+the background, wait for a visible completion signal before checking
+the result. The [browser race](browser.md) uses a count of finished requests.
+
+If you can call a Bubble Tea model directly, you can also
+[learn when the help key should work](bubbles-list-recovery.md)
+from changes to the model’s fields.
+
+
+--- docs/webcover.html
+
+---
+title: Follow a click into Go
+description: Trace the Place order button through an HTTP request to the line that records the order, then look up that line in reverse.
+---
+
+> [!NOTE]
+> **Recorded walkthrough (local workspace prerequisites):** Reproducing this
+> run requires [`github.com/tmc/fuzztape-ext`](https://github.com/tmc/fuzztape-ext)
+> (`webcover` and `seedcover`), a local browser binary, and unpublished local
+> `cdp`/`covutil` checkouts. For a runnable standalone Go test on published
+> `fuzztape v0.5.0`, start with the [quickstart](quickstart.md).
+
+Which action covered the checkout handler? The browser saw a confirmation
+at step 13. The action that started the request happened one step earlier.
+
+## Read the timeline
+
+These lines come from `testdata/checkout.txt` in the experimental
+`webcover` module, starting at line 11.
+
+```text
+wait-visible '#place-order'
+click '#place-order'
+wait-visible '#new-order'
+```
+
+In the recorded run, step 12 sent request 9, `POST /api/checkout`.
+The handler appended an order at `shop.go:257`. The response arrived
+during the wait at step 13. Looking up the Go line points back to the
+click at step 12.
+
+All 15 checkout steps completed and all eight assertions passed. The
+promotion callback at `app.js:57` remained uncovered. Registering a
+callback can run its enclosing code without executing its body.
+
+## Generate a report
+
+This is a local workspace example. The recorded run used Go 1.26.3,
+Brave on macOS, `fuzztape-examples` at `1609069`, unreleased core at
+`080e686f`, and local `cdp` and `covutil` checkouts alongside the
+`webcover` and `seedcover` modules in
+[`github.com/tmc/fuzztape-ext`](https://github.com/tmc/fuzztape-ext).
+If you have those checkouts, start in `fuzztape-ext/webcover` and check
+the paths in `go.work.example`. Use only trusted scripts.
+
+```sh
+test -f go.work || cp go.work.example go.work
+browser='/Applications/Brave Browser.app/Contents/MacOS/Brave Browser'
+tmp=$(mktemp -d)
+go build -o "$tmp/webcover" ./cmd/webcover
+go build -cover -covermode=atomic \
+  -coverpkg=./testdata/shop,github.com/tmc/fuzztape-examples/fullstackshop \
+  -o "$tmp/shop" ./testdata/shop
+"$tmp/webcover" -server "$tmp/shop" -browser "$browser" \
+  -assets testdata/shop -dir "$tmp/run" \
+  testdata/browse.txt testdata/add.txt testdata/checkout.txt
+report="$tmp/run/report.json"
+"$tmp/webcover" -report "$report" -html > "$tmp/timeline.html"
+```
+
+Open `timeline.html` in the temporary directory, or query both directions
+in the same shell. Line numbers can move between revisions.
+
+```sh
+"$tmp/webcover" -report "$report" -step testdata/checkout.txt:12
+"$tmp/webcover" -report "$report" -who-hits shop.go:257
+"$tmp/webcover" -report "$report" -who-hits app.js:57
+```
+
+Across the three scripts, 39 of 40 commands ran and all 21 assertions
+passed. A headless run skips the command gated by `[!headless]`.
+The browser never loaded `unloaded.js`, and worker coverage began
+at attachment. Those gaps limit what the report can tell you.
+
+This report describes a scripted journey. To generate different orders
+of events and shrink a failure, [try the profile race](browser.md).
+
+
+--- docs/statechart-learn-walkthrough.html
+
+---
+title: Learn a combination lock
+description: Use Mealy L* to learn a statechart from a Go system. See which inputs expose a wrong prediction.
+---
+
+> [!NOTE]
+> **Recorded walkthrough (local/extension prerequisites):** Reproducing these
+> experiments requires the `statechart` module in
+> [`github.com/tmc/fuzztape-ext`](https://github.com/tmc/fuzztape-ext) plus an
+> external `sc` CLI checkout (not bundled with published `fuzztape v0.5.0`).
+> For a standalone Go test on `v0.5.0`, start with the [quickstart](quickstart.md).
+
+The lock opens on `a a b a`. A deliberately broken chart predicts
+“closed” on the final key. Try the same four keys after correcting
+that one output.
+
+## Why the learner needs four states
+
+The lock gives the same answer after `a`, `a a` and `a a b`.
+Each time it says “closed.” What separates those states is what
+opens the lock **next**.
+
+| Keys so far | Keys to open |
+| --- | --- |
+| None | `a a b a` |
+| `a` | `a b a` |
+| `a a` | `b a` |
+| `a a b` | `a` |
+
+Opening is an output on the last key. The next key starts a new
+attempt. The chart needs no fifth state for “open.”
+
+## How the learner checks a guess
+
+1. Give `statechart/learn` a fresh system for each sequence. Its
+   `Step` method takes one key and returns the lock’s answer.
+2. Mealy L* groups prefixes that give the same answers to the
+   continuations it has tried.
+3. `RunOracle` converts the guess to an `sc` chart. In a child test,
+   `Machine.Run` drives the chart and lock with the same keys. It
+   can start by replaying a prefix that reaches a particular state.
+4. A disagreement gives the learner a sequence it can use to refine
+   the chart. If the search budget runs out without a disagreement,
+   review the candidate against independent examples.
+
+In three rounds, `TestLearnLock` found four states.
+The control `TestOracleSeesFlippedOutput` changed the final answer on purpose.
+The checker returned `[a a b a]`, the sequence above.
+
+## What a passing chart can miss
+
+In `TestCalcControl`, an 11-state chart agreed with a simplified
+calculator on all 2,000 held-out sequences. The checker caught all
+four deliberate changes and accepted the unchanged control.
+
+Then the test used the **real calculator** with the same observation
+function. Only **967 of 2,000** sequences agreed. An arithmetic
+result can change what the next key does. If two displays look
+identical to the learner but only one represents zero, expose that
+distinction and test again.
+
+## Reproduce the local experiment
+
+The `statechart` module now lives in
+[`github.com/tmc/fuzztape-ext`](https://github.com/tmc/fuzztape-ext)
+(`statechart/learn`). Reproducing the original recorded run also requires a
+local `sc` CLI checkout and cannot be run with published `fuzztape v0.5.0`
+alone.
+
+From the `statechart` directory in a `fuzztape-ext` checkout, set `SC_ROOT`
+to the absolute path of a matching `sc` checkout. Check that any local
+`replace` directives point to your checkouts.
+
+```sh
+export GOWORK=off
+bin=$(mktemp -d)
+go -C "${SC_ROOT:?set SC_ROOT}" build -o "$bin/sc" ./cmd/sc
+SC="$bin/sc" go test -v -count=1 ./learn \
+  -run '^(TestLearnLock|TestOracleSeesFlippedOutput|TestCalcCommaGuidance|TestCalcControl)$'
+```
+
+The test `TestCalcCommaGuidance` compares two searches on a formatting
+task. At seed 1 both found nine states. Feature guidance took four
+rounds and 32,913 oracle steps. The unguided search took five rounds
+and 37,782 steps. This comparison covers one seed.
+
+Next, [recover a list’s keyboard rules](bubbles-list-recovery.md)
+when two parts of the interface change independently.
+
+
+--- docs/bubbles-list-recovery.html
+
+---
+title: Recover a Bubble Tea list
+description: Discover when help can open in bubbles/list, check a broken rule and try autoproj on a four-page paginator.
+---
+
+> [!NOTE]
+> **Recorded walkthrough (extension + local prototype prerequisites):** The
+> `autoproj` paginator tests run from the `autoproj` module in
+> [`github.com/tmc/fuzztape-ext`](https://github.com/tmc/fuzztape-ext) on
+> published `fuzztape v0.5.0`. The two-region `bubbles/list` experiment uses
+> an unpublished local `tuisclearn` prototype and `sc` CLI. For a standalone
+> `v0.5.0` test, start with the [quickstart](quickstart.md).
+
+Press `?` while browsing a list and help expands. Press `/` first
+and the same key goes to the filter. A planted bug lets help expand
+while you type.
+
+## Read two parts of the model
+
+The local `tuisclearn` experiment calls `list.Model.Update` directly.
+The adapter reads `FilterState().String()` and `Help.ShowAll` after
+each key. The chart tracks both at once.
+
+```text
+Active
+  Filter    Unfiltered ── / ──▶ Filtering ── Enter with matches ──▶ FilterApplied
+  Help      ShortHelp  ◀────── ? outside Filtering ──────▶ FullHelp
+```
+
+A **guard** is a condition on a transition. Here the filter state
+guards the help key. It also changes what Esc does.
+
+| Starting state | Key | Expected result |
+| --- | --- | --- |
+| Filtering | `?` | Keep the current help display |
+| Filtering | Esc | Return to Unfiltered |
+| FilterApplied | Esc | Clear the filter |
+| Unfiltered | Esc | Quit |
+
+With seed `20261212`, the learner observed 86,341 transitions in
+1,500 cases and found ten combined modes. Separating filter and help produced
+a chart with 17 transitions, including the exits to Quit.
+
+## Check the rules against a changed implementation
+
+The original list passed. The checker caught all three planted
+changes, covering an empty result, Esc handling and help during
+filtering. With the same seed, Fuzztape found the help bug in
+seven cases and shrank the failing tape from 29 bytes to six.
+
+**Try an empty list before trusting the chart.** On the 12-item
+fixture an empty query always showed 12 items. On an empty list,
+`filterLen == 0` and `visibleCount == 0` can both hold. The learned
+rules for Enter disagree there. Even 2,000 fresh cases on the
+original fixture missed that question.
+
+## Try automatic discovery with autoproj
+
+For a smaller example, start with a four-page paginator.
+`autoproj` takes functions to create and update the model. It reads
+key bindings, boolean fields, string-valued modes and numeric
+context by reflection. You can skip writing a key map or a function
+to name each state.
+
+Pages 1 and 2 both look like “middle” on a zero-based paginator.
+Pressing Left on page 1 reaches the first page. On page 2 it stays
+in the middle. The learner recovers the guard `Page <= 1` for
+moving from the middle to the first page.
+
+Run these tests from the `autoproj` module in a
+[`github.com/tmc/fuzztape-ext`](https://github.com/tmc/fuzztape-ext)
+checkout. That module uses published Fuzztape v0.5.0 without a workspace or
+local replacements.
+
+```sh
+GOWORK=off go test -v -count=1 . \
+  -run '^(ExampleProject|ExampleExtractKeyAlphabet|TestAutoLearnBubblesPaginatorStatechart)$'
+GOWORK=off go test -v -count=1 . -run '^TestFailFirstDetectsBrokenGuard$' \
+  -fuzztape.seed=20261212
+```
+
+The second test should pass because it detects deliberately
+corrupted guards in both the list and viewport models.
+
+## Reproduce the local list experiment
+
+The two-region list chart uses an unpublished local `tuisclearn` prototype
+with unreleased Fuzztape v0.6.0 code (`080e686fa`). From the
+prototype root, point `SC` at the `sc` executable built in the
+[lock walkthrough](statechart-learn-walkthrough.md).
+
+```sh
+go test -v -count=1 . ./ortho ./oracle ./scjson -fuzztape.seed=20261212
+"${SC:?set SC}" validate out/bubbles_list_ortho.scjson
+"$SC" mermaid out/bubbles_list_ortho.scjson
+```
+
+The validator prints `VALID` when the chart passes the format checks.
+Use the mutation tests to check behavior. To check what a user
+actually sees, [drive a terminal](terminal.md) and read its screen.
+
+
 --- docs/api-reference.html
 
 ---
-title: API preview (v0.6.0)
-description: Choose an execution method, decode a tape, check outcomes, and look up the candidate's package and command interfaces.
+title: API reference (v0.5.0)
+description: Choose an execution method, decode a tape, check outcomes, and look up Fuzztape v0.5.0 packages and commands.
 ---
 
-Use `Machine.Run` for a stateful test, `Machine.Fuzz` for a Go fuzz
-target, and `Prop` for a single property. See the [working test](quickstart.md)
-or [copy a paired model](cheat-sheet.md).
+Use `Machine.Run` for a stateful test and `Machine.Fuzz` for a Go fuzz
+target. For a single-input property, see `github.com/tmc/fuzztape/exp/prop`.
+See the [working test](quickstart.md) or [copy a paired model](cheat-sheet.md).
 
-This reference uses Go 1.26.3 and the v0.6.0 candidate (local revision `080e686`).
-For all exported declarations in the version your module actually builds, run
+This reference matches published `github.com/tmc/fuzztape` `v0.5.0` on Go 1.26.3.
+For all exported declarations in the version your module builds, run
 `go doc -all github.com/tmc/fuzztape`. Append a package path such as `/model`
 to inspect a subpackage.
 
@@ -1653,10 +2012,8 @@ to inspect a subpackage.
 
 ```go
 func DecodeReplayToken(tok string) (test string, data []byte, err error)
-func Prop(t *testing.T, iters int, f func(*T))
 func (m Machine[S]) EncodeReplayToken(test string, data []byte) string
 func (m Machine[S]) Exec(data []byte) Result
-func (m Machine[S]) ExecTest(t *testing.T, data []byte) Result
 func (m Machine[S]) Fuzz(f *testing.F)
 func (m Machine[S]) Replay(t *testing.T, data []byte) bool
 func (m Machine[S]) Run(t *testing.T, iters int)
@@ -1670,8 +2027,7 @@ func (m Machine[S]) Trace(t *testing.T, data []byte) []string
 | `Run` | Replays saved seeds before random cases. Can shrink and save failures. `Health` checks the random cases. |
 | `Fuzz` | Registers a byte target with Go. Go controls the fuzz workers and minimization. |
 | `Replay` | Reports through a `replay` subtest and returns its success. |
-| `Exec` | Returns a `Result` with records and the first failure. A machine with `Bubble` set needs an existing bubble. |
-| `ExecTest` | Returns a result and supplies the bubble when required. Inspect `Result.Failure` yourself. |
+| `Exec` | Returns a `Result` with records and the first failure. A machine with `Bubble` set needs an existing `synctest.Test` bubble. |
 | `Shrink` | Tries smaller tapes against the predicate. With `nil`, matches the original failure. No confirmation runs or deadline. For a bubble machine, call inside a bubble. |
 | `Trace` and `Splits` | Decode names with rejection markers or operation offsets for [splicing](../walstore/README.md). |
 | `EncodeReplayToken` | Names the destination test. Decoding alone does not verify that the machine followed the same path. [Verify a replay](replay.md). |
@@ -1707,7 +2063,6 @@ func Const[V any](v V) Gen[V]
 func Duration(lo, hi time.Duration) Gen[time.Duration]
 func Float32() Gen[float32]
 func Float64() Gen[float64]
-func Float64Range(lo, hi float64) Gen[float64]
 func Int16() Gen[int16]
 func Int32() Gen[int32]
 func Int64() Gen[int64]
@@ -1715,7 +2070,6 @@ func Int8() Gen[int8]
 func IntRange(lo, hi int) Gen[int]
 func Map[A, B any](g Gen[A], f func(A) B) Gen[B]
 func OneOf[V any](gens ...Gen[V]) Gen[V]
-func Rune(tables ...*unicode.RangeTable) Gen[rune]
 func SliceOf[V any](g Gen[V], max int) Gen[[]V]
 func StringASCII(max int) Gen[string]
 func StringUTF8(max int) Gen[string]
@@ -1755,15 +2109,11 @@ before a complete first operation could be decoded. Check the counts before
 adjusting thresholds. [Measure individual operations](field-guide/03-negative-controls.md)
 when a rare path matters.
 
-The `Machine.Propose` hook offers new inputs during search. Use `Input.Patch` or
-`PatchBytes` to edit draws. Keep decoding independent of the proposal
-strategy. `T.Target` supplies a score to maximize and `T.Feature` marks
+During search, `T.Target` supplies a score to maximize and `T.Feature` marks
 a user-defined feature.
 
 ```go
 func (f *Failure) Error() string
-func (in Input) Patch(i int, v uint64) ([]byte, bool)
-func (in Input) PatchBytes(i int, b []byte) ([]byte, bool)
 func (o Outcome) String() string
 func NewT(tb testing.TB, data []byte) *T
 func (t *T) Cleanup(f func())
@@ -1784,15 +2134,17 @@ func (t *T) TempDir() string
 | Package | Use | Example |
 | --- | --- | --- |
 | `model` | Draw once, apply to two states with `Op` or `Do`, compare projections with `EqualFunc` | [Ledger](../transferledger/README.md) |
-| `faults` | Interpose a `ReadWriter` or `Conn` | [Frames](../framedstream/README.md) · [RPC](../netframe/README.md) |
+| `faults` | Interpose a `ReadWriter`, `Conn`, or `FS` | [Frames](../framedstream/README.md) · [RPC](../netframe/README.md) |
+| `crashfs` | Model a writable filesystem subject to tape-driven power cuts | [Log](../walstore/README.md) |
 | `budget` | Check allocations with `Alloc` or balance acquisition and release with `Ledger` | [Decoder](../boundedrecord/README.md) · [Pool](../leasepool/README.md) |
 | `stats` | Count applied and rejected operations with `Wrap` | [Cache](../ttlcache/README.md) |
 | `corpus` | Read, save or audit Go corpus files | [Seed checks](field-guide/03-negative-controls.md) |
 | `repro` and `splice` | Write a Go replay test or cross two tapes at operation boundaries | [Log](../walstore/README.md) |
 | `sched` and `linear` | Release workers and check histories against a sequential rule | [Queue](../workqueue/README.md) |
 | `tlaplus` and `history` | Check a trace against a spec or write and read JSONL events | [Log spec](../walstore/README.md) |
-| `regexgen` | Build a string generator with `Matching` | `go doc github.com/tmc/fuzztape/regexgen.Matching` |
-| `extcoverage` | Mark foreign counters in a generated table | [Native feedback](fuzzing-c-libraries.md) |
+| `exp/prop` | Check single-input properties with `Check` | `go doc github.com/tmc/fuzztape/exp/prop.Check` |
+| `exp/regexgen` | Build a string generator with `Matching` | `go doc github.com/tmc/fuzztape/exp/regexgen.Matching` |
+| `exp/extcoverage` | Experimental foreign-counter coverage table | [Native feedback](fuzzing-c-libraries.md) |
 
 See [Test flags and CLI](cli.md) for the published v0.5.0 commands.
 
@@ -1816,10 +2168,10 @@ Place the package before custom flags, as in
 | --- | --- |
 | `-fuzztape.seed=1` or `-fuzztape.seed=name` | Repeat a search using an integer or a seed derived from the test name. |
 | `-fuzztape.replay` | Supply a token for one test. |
-| `-fuzztape.report` | Append JSONL records. For mixed packages, set `FUZZTAPE_REPORT` to an absolute path. |
+| `-fuzztape.report` | Append [JSONL records](replay.md). For mixed packages, set `FUZZTAPE_REPORT` to an absolute path. |
 | `-fuzztape.shrink=bytes` | Use byte shrinking. |
 | `-fuzztape.subtests` | Expose individual random cases as subtests. |
-| `-fuzztape.failures=all` | Continue after distinct failures where supported. Bubble and fail-fast runs stop early. |
+| `-fuzztape.failures=all` | Continue after distinct failures where supported. [Bubble](field-guide/04-synctest-dpor.md) and fail-fast runs stop early. |
 
 ## Command line
 
@@ -1834,65 +2186,9 @@ and skips nested modules.
 | `run -time 60s` | Budget one minute per target. |
 | `test ./...` | Run Go tests with the command's toolchain overlays. |
 
-The v0.5.0 command does not include the candidate’s `overlay` and
-`covgen` subcommands.
-
-
---- docs/exp/README.html
-
----
-title: Experimental tools and drivers
-description: Inspect a failure byte by byte, check how often it repeats, or drive a browser, terminal or service from a Go test.
----
-
-The companion repository `github.com/tmc/fuzztape-exp` contains
-experimental tools for Fuzztape. APIs may change or disappear. Some tools
-use nested Go modules and local dependencies. Check the tool's `go.mod`
-and your workspace before running a command. The
-[public quickstart](../quickstart.md) works without these tools.
-
-## Inspect a failure offline
-
-From a local `fuzztape-exp` checkout with Go 1.26 and the project's
-dependencies available, write a new HTML file with the built-in examples.
-
-```sh
-go run ./cmd/fuzztape-view -o review.html
-```
-
-Open `review.html` and choose **Cache expiry**. Follow the two writes.
-The second moves the deadline to tick 2, but the old timer still fires
-at tick 1. Select an operation to see the bytes it consumed.
-
-For your own tests, `fuzztape-view` reads v1 JSONL reports. To inspect
-byte ranges, use `tapeview.Write` to save the input and the result of
-`Machine.Exec` together. These recordings can contain private data,
-including arguments, state and replay tokens. Review them before sharing.
-
-## Drive an interface
-
-- [Release browser replies out of order](../browser.md) with `browsertest.Gate`.
-- [Catch a stuck help dialog](../terminal.md) with `tuitest` and a real terminal application.
-- [Trace a click to a Go handler](../webcover.md) with `webcover` and a scripted checkout.
-
-A tape repeats the choices you put under test control. External clocks,
-browser scheduling and background work can still vary. Wait for an
-observable result, then replay the same input against the faulty and
-fixed versions.
-
-## Strengthen a test
-
-| Question | Try |
-| --- | --- |
-| Would my check notice a bug? | Use `mutant.Catch` on a deliberately broken implementation. |
-| How often does it reproduce? | Use `flaky.Replay` to count hits. Set a minimum hit rate when shrinking. |
-| Does each event match the spec? | Use `statechart.Machine` to compare observations after each event. A missing transition fails the case. |
-| Where do I get a first model? | [Learn a lock](../statechart-learn-walkthrough.md) or [recover a Bubble Tea list](../bubbles-list-recovery.md) from observed behavior. |
-| Which inputs reach this block? | Record coverage per seed and open the results with `covbridge.LoadCorpus`. |
-
-For more options, see [oracles and core tools](oracles-and-tools.md),
-[application and protocol drivers](app-and-cloud-drivers.md) and
-[UI, network and GPU drivers](ui-net-and-gpu-drivers.md).
+In v0.5.0, the `fuzztape` command does not include unreleased v0.6.0
+`overlay` or `covgen` subcommands (an experimental standalone `covgen`
+exists at `github.com/tmc/fuzztape/exp/cmd/covgen`).
 
 
 --- docs/cheat-sheet.html
@@ -1904,7 +2200,7 @@ description: Copy a model-based test, keep candidate order deterministic, and ve
 
 **Before editing**, identify the module with `go env GOMOD` and the
 dependency with `go list -m github.com/tmc/fuzztape`. Check for a local
-replacement. The [API reference](api-reference.md) describes the v0.6.0 candidate.
+replacement. The [API reference](api-reference.md) covers published v0.5.0.
 
 ## Start with a check you can falsify
 
@@ -1983,7 +2279,7 @@ both test runs as in the [cache walkthrough](quickstart.md#fix-the-timer-and-rep
 | Same bytes, different calls | Sort candidates, reset state in `Init`, draw time and faults from the tape. |
 | Both sides agree on a wrong answer | Draw once. Give the model a different representation. [Plant a fault](field-guide/03-negative-controls.md). |
 | Trace lacks arguments | Use `NewRecordedOp` or `T.RecordArgs`. |
-| Bubble fails in `Exec` | Use `ExecTest` and inspect the result. |
+| Bubble fails in `Exec` | Call `Exec` inside a `synctest.Test` bubble, or use `Machine.Run` with `Bubble: true`. |
 | Green CI, no replay | Require a matching token and [JSONL verdict](replay.md). |
 
 Record the exact command, module revision, seed or token, and any skips.
@@ -2014,16 +2310,20 @@ contract below.
 
 ## When the test needs a Linux guest
 
-Use `faults.CrashFS` or `faults.Conn` when your Go code accepts a
+Use `crashfs.FS`, `faults.FS`, or `faults.Conn` when your Go code accepts a
 filesystem or a connection. If the behavior depends on what a compiled
 program does after a restart, try
-[fuzztape-linux](https://github.com/tmc/fuzztape-linux).
+[fuzztape-linux](https://tmc.github.io/fuzztape-linux/)
+([source](https://github.com/tmc/fuzztape-linux)).
 
 Its write-ahead log example runs a shell program in a Linux guest.
 Append a record, tear the last write and restart the guest on the same
 mounted files. A single read reveals whether recovery accepted the
-incomplete record. The repository includes a two-command quickstart,
-guest requirements and a note on distributing test binaries.
+incomplete record. Release `v0.4.1` installs with a single command
+(`go get github.com/tmc/fuzztape-linux/linuxtest@v0.4.1`) with no
+`go-linux` `replace` directive required; see the
+[fuzztape-linux docs](https://tmc.github.io/fuzztape-linux/) for guest
+requirements and examples.
 
 ## Drivers and coverage
 
@@ -2031,6 +2331,404 @@ Browse [experimental drivers](exp/README.md) for interfaces outside the
 core library. For native code, [choose a coverage setup](fuzzing-c-libraries.md)
 or inspect the recorded results for [C with libFuzzer](../c-libfuzzer/EVIDENCE.md),
 [C with Go](../ccoverexample/EVIDENCE.md) and [Swift](../swiftcoverexample/EVIDENCE.md).
+
+
+--- docs/exp/README.html
+
+---
+title: Experimental tools and drivers
+description: Inspect a failure byte by byte, check how often it repeats, or drive a browser, terminal or service from a Go test.
+---
+
+The companion repository [`github.com/tmc/fuzztape-ext`](https://github.com/tmc/fuzztape-ext) contains
+experimental tools and drivers for Fuzztape. APIs may change or disappear.
+Some tools use nested Go modules so heavier dependencies stay isolated.
+Check the tool's `go.mod` before running a command. The
+[public quickstart](../quickstart.md) works without these tools.
+
+## Inspect a failure offline
+
+From a `github.com/tmc/fuzztape-ext` checkout with Go 1.26, write a new
+HTML file with the built-in examples.
+
+```sh
+go run ./cmd/fuzztape-view -o review.html
+```
+
+Open `review.html` and choose **Cache expiry**. Follow the two writes.
+The second moves the deadline to tick 2, but the old timer still fires
+at tick 1. Select an operation to see the bytes it consumed.
+
+For your own tests, `fuzztape-view` reads v1 JSONL reports. To inspect
+byte ranges, use `tapeview.Write` to save the input and the result of
+`Machine.Exec` together. These recordings can contain private data,
+including arguments, state and replay tokens. Review them before sharing.
+
+## Drive an interface
+
+- [Release browser replies out of order](../browser.md) with `browsertest.Gate`.
+- [Catch a stuck help dialog](../terminal.md) with `tuitest` and a real terminal application.
+- [Trace a click to a Go handler](../webcover.md) with `webcover` and a scripted checkout.
+
+A tape repeats the choices you put under test control. External clocks,
+browser scheduling and background work can still vary. Wait for an
+observable result, then replay the same input against the faulty and
+fixed versions.
+
+## Strengthen a test
+
+| Question | Try |
+| --- | --- |
+| Would my check notice a bug? | Use `mutant.Catch` on a deliberately broken implementation. |
+| How often does it reproduce? | Use `flaky.Replay` to count hits. Set a minimum hit rate when shrinking. |
+| Does each event match the spec? | Use `statechart.Machine` to compare observations after each event. A missing transition fails the case. |
+| Where do I get a first model? | [Learn a lock](../statechart-learn-walkthrough.md) or [recover a Bubble Tea list](../bubbles-list-recovery.md) from observed behavior. |
+| Which inputs reach this block? | Record coverage per seed and open the results with `seedcover.LoadCorpus`. |
+
+For more options, see [oracles and core tools](oracles-and-tools.md),
+[application and protocol drivers](app-and-cloud-drivers.md) and
+[UI, network and GPU drivers](ui-net-and-gpu-drivers.md).
+
+
+--- docs/exp/oracles-and-tools.html
+
+---
+title: Oracles, Linting & Core Tools
+description: Pure-Go root packages in fuzztape-ext for anti-vacuity, temporal properties, linearizability, flakiness, and synctest networking.
+---
+
+These packages live in the root [`github.com/tmc/fuzztape-ext`](https://github.com/tmc/fuzztape-ext) module.
+Check that module's current dependency list before adopting one.
+
+## `mutant`: anti-vacuity mutation checks
+
+A green property test can mean the system is right, or that the invariant is too weak to fail. `mutant` runs your `fuzztape.Machine` against both the real system and one or more planted bugs over the same pseudo-random inputs, reporting kill rate, surviving plants, and the shortest failing prefix tape for each kill.
+
+```go
+rep := mutant.Score(m, 200, 1,
+	mutant.Plant[state]{Name: "skip-dedup", Machine: buggyMachine},
+)
+mutant.Require(t, m, 200, 1, plants...)
+```
+
+- **Use when:** writing any new `Machine` or tightening an existing `Check` function.
+- **Pairs with:** [Negative Controls](../field-guide/03-negative-controls.md).
+
+## `ltl`: linear temporal properties
+
+`ltl` checks temporal formulas over the sequence of state snapshots observed after each op in `Machine.Check`. Build formulas from state predicates (`Now`) and operators (`Always`, `Eventually`, `Next`, `Implies`), then step a `Monitor` by formula progression:
+
+```go
+busy := ltl.Now("busy", func(s state) bool { return s.Busy })
+idle := ltl.Now("idle", func(s state) bool { return !s.Busy })
+mon := ltl.NewMonitor(ltl.Always(
+	ltl.Implies(busy, ltl.Eventually(idle).Within(2)),
+))
+
+// Inside Machine.Check:
+if err := mon.Observe(extract(s)); err != nil {
+	t.Fatalf("%v", err)
+}
+```
+
+Because a fuzz case observes a finite prefix that the shrinker can cut shorter, `Monitor` fails only on a **bad prefix** (no continuation could satisfy the formula). Pending obligations do not false-fail short prefixes.
+
+## `linearize`: concurrent history linearizability
+
+`linearize` checks whether a recorded concurrent history of `(Call, Return)` operations is linearizable with respect to a sequential `Model[S, In, Out]`, using a stdlib-only Porcupine / Wing-and-Gong memoized search over linearized bitsets.
+
+```go
+ok, order := linearize.CheckWithOrder(model, ops)
+// Or with a timeout/cancellation context:
+ok, order, err := linearize.CheckContext(ctx, model, ops)
+```
+
+- **Use when:** testing lock-free structures, concurrent caches, or replicated services where multiple goroutines overlap.
+
+## `distribution`: generator distribution checks
+
+A single draw cannot reveal that a weighted choice is off by one or never picks its rarest arm. `distribution` runs Pearson's chi-squared test on observed outcome counts against exact expected probabilities, refusing samples with any expected count below 5 so it never emits a p-value it cannot stand behind.
+
+```go
+res := distribution.Check(t, counts, wantProbs, 0.01)
+```
+
+Each `Outcome[K]` records its observed frequency, target probability, and standard error over the sample size, stating how fine a skew the test could detect.
+
+## `flaky`: nondeterministic replay & shrinking
+
+When a failure does not reproduce 100% of the time, `flaky` runs a failing input or `ft1_` token across repeated trials (`Replay`, `ReplayToken`) to measure its reproduction `Rate` (`N/M`), and shrinks candidates only when they keep meeting a minimum hit rate (default 3 of 5 trials, with early stopping):
+
+```go
+rate, err := flaky.ReplayToken(m, token, 10)
+res := flaky.Shrink(m, input, flaky.ShrinkOptions{Trials: 5, MinHits: 3})
+```
+
+## `decay`: static suite-decay linting
+
+`decay` scans Go test files with `go/ast` (without compiling or running tests) to flag three classes of silent test rot:
+
+- `UncheckedMachine`: a `fuzztape.Machine` literal with no `Check` field.
+- `ZombieSuspect`: a `Test*` function with no reachable failure path (`testing.TB` error/fatal call, local assertion helper, or delegated `TB`).
+- `DeletedTest`: a `Test*` function removed in a git commit (`ScanCommit`) whose target symbol was not also removed.
+
+## `suitehealth`: coverage stability & overlap
+
+`suitehealth` uses Go's `-covermode=set` to run selected or git-changed tests (`ChangedTests`) `R` times (default `DefaultRuns = 3`):
+
+1. **Flake detection:** flags any test whose covered basic-block set changes across runs.
+2. **Overlap summary:** reports covered, unique, and shared blocks per test (strictly informational; never recommends deleting a test without `mutant`-kill evidence).
+
+## `pipenet`: virtual-time HTTP inside `testing/synctest`
+
+A real TCP listener blocks in the OS network poller outside a `testing/synctest` bubble, so virtual time never advances. `pipenet.Listener` serves HTTP over `net.Pipe` connections whose reads, writes, and deadlines are channel/timer operations inside the bubble. `DrawFault` draws mid-stream disconnects, small chunks, and delays from a `*fuzztape.Tape`, and `EventReader` parses SSE streams.
+
+```go
+fault := pipenet.DrawFault(t.Tape, 256, 32, 5*time.Second)
+```
+
+## `timeline`: generic schedule-then-run primitive
+
+`timeline` factors out the up-front schedule drawing shared by `temporaltest`, `controllertest`, and `authztest`. `Draw` and `DrawSlice` consume all tape randomness up front into a shrink-friendly schedule with optional monotonic virtual timestamps and readable timeline formatting.
+
+## `difftest`, `runreport`, and `tapeview`
+
+- `difftest`: compares a candidate implementation against a reference on generated inputs, distinguishing a genuine mismatch from an unstable reference.
+- `runreport`: reads the `-fuzztape.report` JSONL file into typed records and health counts.
+- `tapeview`: records executions with byte offsets and operation outcomes for inspection in `fuzztape-view`.
+
+## `shims/hegel`: drop-in `hegel-go` compatibility shim
+
+Swap `hegel.dev/go/hegel` for `github.com/tmc/fuzztape-ext/shims/hegel` to run existing `hegel-go` (`v0.10.x`) property and stateful tests on `fuzztape`'s pure-Go engine with choice-level shrinking, corpus persistence, and zero native FFI. For new Go tests, prefer `github.com/tmc/fuzztape` directly.
+
+## Run focused checks
+
+From a `github.com/tmc/fuzztape-ext` checkout (not the `fuzztape-examples` root):
+
+```sh
+go test -count=1 ./mutant ./timeline ./ltl
+```
+
+Expected passing packages on Go 1.26:
+
+```text
+ok  github.com/tmc/fuzztape-ext/mutant
+ok  github.com/tmc/fuzztape-ext/timeline
+ok  github.com/tmc/fuzztape-ext/ltl
+```
+
+The package tests are the executable contract. The snippets on this page show
+shape and intent. Confirm signatures against the checkout you import because
+experimental APIs can move between commits.
+
+
+--- docs/exp/app-and-cloud-drivers.html
+
+---
+title: Application, Protocol & Cloud Drivers
+description: Nested-module fuzztape-ext drivers for Temporal workflows, OpenFGA/ReBAC, Kubernetes controllers, etcd Raft + TLA+, Go CLIs, and Machine scaffolding.
+---
+
+Each driver is a separate Go module in [`github.com/tmc/fuzztape-ext`](https://github.com/tmc/fuzztape-ext).
+Run commands from that driver's directory inside a `fuzztape-ext` checkout with
+`GOWORK=off` when you want to verify its declared module dependencies instead
+of a local workspace.
+
+Each driver below lives in its own nested Go module under `github.com/tmc/fuzztape-ext/<driver>` so its dependencies stay isolated.
+
+## The schedule-then-run pattern
+
+Workflow engines, Kubernetes reconcilers, and authorization evaluators often execute an entire run inside a single framework call where callbacks cannot safely draw from a `*fuzztape.T` tape. `temporaltest`, `controllertest`, and `authztest` all solve this with **schedule-then-run** (built on `fuzztape-ext/timeline`):
+
+1. **Draw:** consume all randomness up front from `*fuzztape.T` into a plain data `Schedule` (timed events, faults, mutations, queries).
+2. **Run the schedule.** Supply the choices to callbacks and mocks so they can run without reading the tape.
+3. **Shrink the tape.** Try a shorter schedule and verify the same failure. An `ft1_` token can repeat choices, but external timing may still vary.
+
+## `temporaltest`: Temporal workflows
+
+`github.com/tmc/fuzztape-ext/temporaltest` drives `go.temporal.io/sdk` workflows using `testsuite.TestWorkflowEnvironment` (and optional real Temporal DevServer runs via `TEMPORAL_CLI` for `ReplayCompat` and `RunWithWorkerCrash`).
+
+```go
+sched := temporaltest.Draw(ft, spec)
+out := temporaltest.Run(MyWorkflow, sched, opts)
+```
+
+- **What it draws:** timed signals, updates, queries, workflow cancellation, and per-call `ActivityOutcome` sequences (success, transient error, timeout).
+- **What it catches:** missing `NewDisconnectedContext` in saga compensations on cancel, lost state across `ContinueAsNew`, infinite `workflow.Await` hangs when signals arrive out of order, and broken unlock/mutex protocols.
+
+## `authztest` (+ `openfgatest`): ReBAC & OpenFGA models
+
+`github.com/tmc/fuzztape-ext/authztest` has zero external engine dependencies in its core module. It defines a ReBAC `Schema` subset (direct relations, wildcards, usersets, computed usersets, tuple-to-userset, union, intersection, exclusion), a minimal `Engine` interface, an in-memory `RefEngine` oracle, and `Verify`:
+
+```go
+err := authztest.Verify(ctx, eng, schema, sched)
+```
+
+- **Engine properties checked automatically:** agreement with `RefEngine`, `Check` vs `ListObjects` vs `ListUsers` consistency, monotonicity (without exclusion), termination under cycles, and post-delete revocation freshness.
+- **`authztest/openfgatest`:** adapter for real OpenFGA `.fga` / `.fga.yaml` authorization models to fuzz application-specific security intents (enrollment boundaries, tenant isolation, role inheritance across nested folders/containers).
+
+## `controllertest`: Kubernetes `controller-runtime` reconcilers
+
+`github.com/tmc/fuzztape-ext/controllertest` tests `sigs.k8s.io/controller-runtime` reconcilers deterministically against a fake client with no manager and no goroutines (plus `RunManager` for full `envtest` runs):
+
+```go
+sched := controllertest.Draw(ft, spec)
+out := controllertest.Run(ctx, newReconciler, sched, opts)
+```
+
+- **What it draws:** external object mutations, deletions, coalesced reconcile triggers, stale-cache windows, fake-clock advances, and API faults (`409 Conflict`, `AlreadyExists`, `NotFound`, transient errors).
+- **What it checks:** convergence, fixed-point idempotency, finalizer cleanup, and custom model invariants, catching nil-pointer panics, stuck `Degraded` conditions, finalizer-on-deleting-object loops, and missed-schedule wedges.
+
+## `rafttest`: `etcd/raft` + TLA+ trace validation
+
+`github.com/tmc/fuzztape-ext/rafttest` runs an in-process cluster of `go.etcd.io/raft/v3` `RawNode` instances under `fuzztape` ops (`campaign`, `tick`, `deliver`, `drop`, `propose`, `restart`) and checks recorded cluster traces against a Raft TLA+ specification via `github.com/tmc/fuzztape/tlaplus`:
+
+- **Safety invariants verified per step:** `ElectionSafety`, `LogMatching`, `StateMachineSafety`, `LeaderCompleteness`, and `CommittedStability`.
+- **Election timing.** Use `Cluster.Campaign` to trigger elections explicitly. Randomized timeouts can still affect a run that advances the clock. Verify the observed history on replay.
+
+## `clitest`: coverage-guided Go CLI fuzzing & script synthesis
+
+`github.com/tmc/fuzztape-ext/clitest` compiles Go CLIs with `go build -cover` (plus a counter-flushing overlay) and installs them into an `rsc.io/script` engine. Every command run through `Session.Run` reports its covered basic blocks back to `fuzztape.T.Target`.
+
+- **`Emit`:** replays a tape twice and writes a standalone `txtar` script using only stock `rsc.io/script` commands (automatically omitting nondeterministic output that differs between the two replays).
+- **`Synthesize`:** explores a `Machine`, selects a minimal set of tapes covering all stably reached blocks, shrinks each tape while preserving coverage, and emits one regression `txtar` script per tape.
+
+## `machinegen`: `Machine` scaffolding from Go types
+
+`github.com/tmc/fuzztape-ext/machinegen` inspects a Go type's exported methods via `golang.org/x/tools/go/packages` and generates a compilable `fuzztape.Machine` test skeleton:
+
+```go
+res, err := machinegen.Generate(machinegen.Config{
+	Package:  "container/list",
+	TypeName: "List",
+})
+```
+
+Each supported exported method becomes one `fuzztape.Op` with type-driven argument draws, a state struct holding the value under test (plus returned pointer handles), and `TODO` hooks for your reference model and `Check` invariants.
+
+## Run a local proof
+
+The `machinegen` package has a host-only proof that generates, compiles and runs machines
+for `container/list.List`, `sync.Map` and `strings.Builder`. Run it from a
+`github.com/tmc/fuzztape-ext` checkout (not the `fuzztape-examples` root):
+
+```sh
+(cd machinegen && go test -count=1 -run '^TestGenerateRealStdlibTypes$' .)
+```
+
+Verified output on Go 1.26.3 and macOS arm64:
+
+```text
+--- PASS: TestGenerateRealStdlibTypes (1.38s)
+    --- PASS: TestGenerateRealStdlibTypes/container/list.List (0.41s)
+    --- PASS: TestGenerateRealStdlibTypes/sync.Map (0.50s)
+    --- PASS: TestGenerateRealStdlibTypes/strings.Builder (0.47s)
+```
+
+The Temporal, Kubernetes, OpenFGA
+and Raft drivers need their own dependency and service fixtures. Run the
+package tests in the exact driver module you plan to use.
+
+
+--- docs/exp/ui-net-and-gpu-drivers.html
+
+---
+title: UI, Network & GPU Drivers
+description: Nested-module fuzztape-ext drivers for headless browsers, terminal TUIs, macOS Accessibility, Linux netem, CPU-only CUDA mocks, and NVBit GPU coverage.
+---
+
+These six nested modules in [`github.com/tmc/fuzztape-ext`](https://github.com/tmc/fuzztape-ext) bring `fuzztape`'s stateful shrinking and replay to interactive UIs, real kernel packet shapers, and GPU runtimes.
+
+## `browsertest`: headless Chromium/Brave + fetch reordering
+
+`github.com/tmc/fuzztape-ext/browsertest` manages a single headless Chromium-family browser (preferring Brave on macOS, falling back to Chrome/Chromium on `PATH`) via `chromedp`, calling `Browser.Reset` between cases to clear storage and reload the target page.
+
+Its standout primitive is `Gate`, which wraps an `http.Handler` on a local `httptest.Server` so in-flight browser `fetch` requests pause on the server until a `fuzztape.Op` releases them in any tape-chosen order:
+
+The tape controls the release order. The browser still schedules its own
+work. [Replay a stale profile](../browser.md) to see how to check the DOM
+after the replies settle. Use `ExportCDPScript` or `WriteCDPScriptFile`
+to export script steps. To see which code a click reached, try
+[the webcover checkout](../webcover.md).
+
+## `tuitest`: headless PTY & VT100 terminal apps
+
+The `github.com/tmc/fuzztape-ext/tuitest` driver launches interactive applications in a fresh PTY with a terminal emulator. It sets defaults including `TERM=xterm-256color` and `NO_COLOR=1`.
+
+```go
+term, err := tuitest.Start(ctx, cfg, "./myapp")
+ops := []fuzztape.Op[*state]{
+	tuitest.KeyOp("nav", getTerm, "down", "up", "enter", "esc"),
+	tuitest.TypeOp("type", getTerm, genText),
+	tuitest.ResizeOp("resize", getTerm, [][2]int{{80, 24}, {120, 40}}),
+}
+```
+
+After sending input or resizing, the driver waits for a quiet interval.
+The application can still have work pending. Use `Term.String()` to
+record the screen, and check for a visible result as in the
+[stuck help dialog](../terminal.md).
+
+## `macostest`: native macOS Accessibility (AX) driver
+
+`github.com/tmc/fuzztape-ext/macostest` drives native macOS desktop applications through the Accessibility (AX) API on `darwin` (compiling cleanly to an `ErrUnsupported` stub on non-darwin platforms).
+
+```go
+if !macostest.Trusted() {
+	t.Skip("accessibility permission not granted")
+}
+app, err := macostest.Launch(ctx, macostest.Config{Path: binaryPath})
+defer app.Close()
+```
+
+Op helpers (`PressOp`, `KeyOp`, `SetValueOp`) target UI elements via `Selector{Role, Title, ...}` and print a trimmed AX tree on failure.
+
+## `netemtest`: Linux `tc netem` packet impairments
+
+`github.com/tmc/fuzztape-ext/netemtest` applies real Linux kernel `tc netem` impairments (delay, loss, duplication, reordering, rate limits) to a network device from a `fuzztape` tape, so a shrunk failure names the exact impairment and op that broke a protocol (e.g., QUIC or custom UDP/TCP servers).
+
+```go
+link := &netemtest.Link{Dev: "lo", Seed: 1}
+// Call link.Setup() once per isolated netns; reset with link.Set per case.
+```
+
+> [!WARNING]
+> Never point `netemtest.Link` at a host network namespace device. Run only inside a dedicated container (`--network=none --cap-add=NET_ADMIN`) or test-owned network namespace, with Linux and `iproute2 >= 6.15` (required for deterministic netem PRNG seeds).
+
+## `cudatest`: CPU-only in-memory mock CUDA Driver API
+
+`github.com/tmc/fuzztape-ext/cudatest` provides a deterministic, zero-GPU `MockBackend` implementing synthetic 64-bit device addresses, VRAM caps, leak and double-free tracking, one-shot `CUResult` fault injection, async-copy poisoning, and optional Go `KernelFunc` stubs.
+
+- **Op helpers:** `FailOp` (inject errors on the Nth CUDA call), `NotReadyOp` (return `CUDAErrorNotReady` on stream/event queries), `PoisonOp` (poison un-synchronized async DtoH copies), and `CheckClean` (assert zero leaked allocations on teardown).
+- **Reset speed:** `MockBackend.Reset()` clears per-case state in place in microseconds, enabling high-throughput stateful fuzzing of CUDA wrappers on laptops and CPU-only CI.
+
+## `nvbitcover`: GPU kernel coverage via external NVBit
+
+`github.com/tmc/fuzztape-ext/nvbitcover` collects real GPU kernel basic-block and CFG-edge coverage using an external NVIDIA NVBit installation (`NVBIT_PATH`) and clean-room C++/CUDA instrumentation glue. NVBit itself is never vendored or redistributed.
+
+- `BuildTool` compiles `libnvbit_bb_cov.so` into a caller-supplied output directory (skipping cleanly when `NVBIT_PATH` or `nvcc` is absent).
+- Parsed `CoverageMap` values expose a deterministic `Digest`, hit-bucketed counters (`Counters`, `FoldCounters` into `DefaultExtCovSlots = 4096`), and fail-closed liveness checks for steering GPU fuzzers.
+
+## Run without special hardware
+
+The CUDA mock is the host-only starting point. Run it from a
+`github.com/tmc/fuzztape-ext` checkout (not the `fuzztape-examples` root):
+
+```sh
+(cd cudatest && GOWORK=off go test -count=1 .)
+```
+
+Expected passing output on Go 1.26:
+
+```text
+--- PASS: TestMockBackendDeviceAndContexts (0.00s)
+ok  github.com/tmc/fuzztape-ext/cudatest
+```
+
+That test needs no GPU. This docs pass did not run the Linux network
+namespace, Accessibility, browser, PTY or NVBit integrations. Those results
+remain host-specific until their own module tests execute on the required
+platform.
 
 
 --- boundedrecord/README.html
@@ -2699,12 +3397,15 @@ title: Feed C coverage to Go
 description: Build a C target for deterministic tests, then study the pinned-overlay prototype for native go test fuzzing.
 ---
 
-<Warning>
-This directory is a research prototype. Its live-feedback path patches a
-version-pinned copy of Go's internal fuzzing package. The supported stock
-toolchain path is the generated `extcoverage` table described in the
-[C and native guide](../docs/fuzzing-c-libraries.md).
-</Warning>
+> [!WARNING]
+> This directory is a research prototype. Its live-feedback path patches a
+> version-pinned copy of Go's internal fuzzing package. On released Go and
+> Fuzztape v0.5.0, use [Arrangement B](../c-libfuzzer/README.md) or
+> [Arrangement C](../combined-libfuzzer/README.md) for live C coverage
+> feedback. The generated `extcoverage` table (`exp/extcoverage` and
+> `exp/cmd/covgen` in v0.5.0; planned top-level `extcoverage`/`covgen` in
+> unreleased v0.6.0) is described in the
+> [C and native guide](../docs/fuzzing-c-libraries.md).
 
 The target is compiled outside the Go package. A bare `go test` cannot resolve
 its symbols. Use the script, which builds a C archive under the system
@@ -3113,6 +3814,25 @@ Output excerpt from Go 1.26.3 on macOS arm64.
 
 Keep the reference model in the Go tests. A second copy of the state transitions would give the fuzzer an extra coverage signal.
 
+## Run with libFuzzer and the control
+
+With LLVM `clang` (on macOS, install Homebrew `llvm` because Apple Xcode
+`clang` omits `libclang_rt.fuzzer_osx.a`), run the `Makefile` targets from
+`combined-libfuzzer/`:
+
+```sh
+cd combined-libfuzzer
+make check    # compile Go c-archive with -d=libfuzzer + C syntax check
+make verify   # confirm libFuzzer sees 2 instrumented modules (Go + C)
+make fuzz     # fuzz with combined Go + C coverage (finds the canary)
+make control  # control: C compiled without -fsanitize=fuzzer (Go only)
+```
+
+In `make control`, `c/machine.c` is compiled without `-fsanitize=fuzzer`, so
+libFuzzer sees only Go coverage and runs out its 60-second budget without
+finding the five-transition bug. In `make fuzz`, combined Go and C counters
+guide the search to a crash artifact under `build/`.
+
 ## Machines
 
 `harness.go` builds two [fuzztape](https://github.com/tmc/fuzztape)
@@ -3164,662 +3884,12 @@ so a step is two bytes only while selectors stay in 0..3. The layout and
   to be kept in step with fuzztape's decoder by hand.
 - This arrangement gives up the native `go test -fuzz` UX: there is no
   `testing.F`, no typed `f.Fuzz` arguments, and no `testdata/fuzz`
-  corpus management — the entry point is a raw `LLVMFuzzerTestOneInput`
+  corpus management; the entry point is a raw `LLVMFuzzerTestOneInput`
   and corpus and crash handling are libFuzzer's. The
   [C coverage prototype](../ccoverexample/README.md) explores the opposite
   arrangement.
 
-[Next, check checkout totals](../fullstackshop/README.md)
-
-
---- docs/exp/app-and-cloud-drivers.html
-
----
-title: Application, Protocol & Cloud Drivers
-description: Nested-module fuzztape-exp drivers for Temporal workflows, OpenFGA/ReBAC, Kubernetes controllers, etcd Raft + TLA+, Go CLIs, and Machine scaffolding.
----
-
-Each driver is a separate Go module. Run commands from that driver's
-directory with `GOWORK=off` when you want to verify its declared module
-dependencies instead of a local workspace.
-
-Each driver below lives in its own nested Go module under `github.com/tmc/fuzztape-exp/<driver>` so its dependencies stay isolated.
-
-## The schedule-then-run pattern
-
-Workflow engines, Kubernetes reconcilers, and authorization evaluators often execute an entire run inside a single framework call where callbacks cannot safely draw from a `*fuzztape.T` tape. `temporaltest`, `controllertest`, and `authztest` all solve this with **schedule-then-run** (built on `fuzztape-exp/schedule`):
-
-1. **Draw:** consume all randomness up front from `*fuzztape.T` into a plain data `Schedule` (timed events, faults, mutations, queries).
-2. **Run the schedule.** Supply the choices to callbacks and mocks so they can run without reading the tape.
-3. **Shrink the tape.** Try a shorter schedule and verify the same failure. An `ft1_` token can repeat choices, but external timing may still vary.
-
-## `temporaltest` — Temporal workflows
-
-`github.com/tmc/fuzztape-exp/temporaltest` drives `go.temporal.io/sdk` workflows using `testsuite.TestWorkflowEnvironment` (and optional real Temporal DevServer runs via `TEMPORAL_CLI` for `ReplayCompat` and `RunWithWorkerCrash`).
-
-```go
-sched := temporaltest.Draw(ft, spec)
-out := temporaltest.Run(MyWorkflow, sched, opts)
-```
-
-- **What it draws:** timed signals, updates, queries, workflow cancellation, and per-call `ActivityOutcome` sequences (success, transient error, timeout).
-- **What it catches:** missing `NewDisconnectedContext` in saga compensations on cancel, lost state across `ContinueAsNew`, infinite `workflow.Await` hangs when signals arrive out of order, and broken unlock/mutex protocols.
-
-## `authztest` (+ `openfgatest`) — ReBAC & OpenFGA models
-
-`github.com/tmc/fuzztape-exp/authztest` has zero external engine dependencies in its core module. It defines a ReBAC `Schema` subset (direct relations, wildcards, usersets, computed usersets, tuple-to-userset, union, intersection, exclusion), a minimal `Engine` interface, an in-memory `RefEngine` oracle, and `Verify`:
-
-```go
-err := authztest.Verify(ctx, eng, schema, sched)
-```
-
-- **Engine properties checked automatically:** agreement with `RefEngine`, `Check` vs `ListObjects` vs `ListUsers` consistency, monotonicity (without exclusion), termination under cycles, and post-delete revocation freshness.
-- **`authztest/openfgatest`:** adapter for real OpenFGA `.fga` / `.fga.yaml` authorization models to fuzz application-specific security intents (enrollment boundaries, tenant isolation, role inheritance across nested folders/containers).
-
-## `controllertest` — Kubernetes `controller-runtime` reconcilers
-
-`github.com/tmc/fuzztape-exp/controllertest` tests `sigs.k8s.io/controller-runtime` reconcilers deterministically against a fake client with no manager and no goroutines (plus `RunManager` for full `envtest` runs):
-
-```go
-sched := controllertest.Draw(ft, spec)
-out := controllertest.Run(ctx, newReconciler, sched, opts)
-```
-
-- **What it draws:** external object mutations, deletions, coalesced reconcile triggers, stale-cache windows, fake-clock advances, and API faults (`409 Conflict`, `AlreadyExists`, `NotFound`, transient errors).
-- **What it checks:** convergence, fixed-point idempotency, finalizer cleanup, and custom model invariants—catching nil-pointer panics, stuck `Degraded` conditions, finalizer-on-deleting-object loops, and missed-schedule wedges.
-
-## `rafttest` — `etcd/raft` + TLA+ trace validation
-
-`github.com/tmc/fuzztape-exp/rafttest` runs an in-process cluster of `go.etcd.io/raft/v3` `RawNode` instances under `fuzztape` ops (`campaign`, `tick`, `deliver`, `drop`, `propose`, `restart`) and checks recorded cluster traces against a Raft TLA+ specification via `github.com/tmc/fuzztape/tlaplus`:
-
-- **Safety invariants verified per step:** `ElectionSafety`, `LogMatching`, `StateMachineSafety`, `LeaderCompleteness`, and `CommittedStability`.
-- **Election timing.** Use `Cluster.Campaign` to trigger elections explicitly. Randomized timeouts can still affect a run that advances the clock. Verify the observed history on replay.
-
-## `clitest` — coverage-guided Go CLI fuzzing & script synthesis
-
-`github.com/tmc/fuzztape-exp/clitest` compiles Go CLIs with `go build -cover` (plus a counter-flushing overlay) and installs them into an `rsc.io/script` engine. Every command run through `Session.Run` reports its covered basic blocks back to `fuzztape.T.Target`.
-
-- **`Emit`:** replays a tape twice and writes a standalone `txtar` script using only stock `rsc.io/script` commands (automatically omitting nondeterministic output that differs between the two replays).
-- **`Synthesize`:** explores a `Machine`, selects a minimal set of tapes covering all stably reached blocks, shrinks each tape while preserving coverage, and emits one regression `txtar` script per tape.
-
-## `machinegen` — `Machine` scaffolding from Go types
-
-`github.com/tmc/fuzztape-exp/machinegen` inspects a Go type's exported methods via `golang.org/x/tools/go/packages` and generates a compilable `fuzztape.Machine` test skeleton:
-
-```go
-res, err := machinegen.Generate(machinegen.Config{
-	Package:  "container/list",
-	TypeName: "List",
-})
-```
-
-Each supported exported method becomes one `fuzztape.Op` with type-driven argument draws, a state struct holding the value under test (plus returned pointer handles), and `TODO` hooks for your reference model and `Check` invariants.
-
-## Run a local proof
-
-The `machinegen` package has a host-only proof that generates, compiles and runs machines
-for `container/list.List`, `sync.Map` and `strings.Builder`.
-
-```sh
-(cd machinegen && go test -count=1 -run '^TestGenerateRealStdlibTypes$' .)
-```
-
-Verified output on Go 1.26.3 and macOS arm64:
-
-```text
---- PASS: TestGenerateRealStdlibTypes (1.38s)
-    --- PASS: TestGenerateRealStdlibTypes/container/list.List (0.41s)
-    --- PASS: TestGenerateRealStdlibTypes/sync.Map (0.50s)
-    --- PASS: TestGenerateRealStdlibTypes/strings.Builder (0.47s)
-```
-
-The Temporal, Kubernetes, OpenFGA
-and Raft drivers need their own dependency and service fixtures. Run the
-package tests in the exact driver module you plan to use.
-
-
---- docs/exp/oracles-and-tools.html
-
----
-title: Oracles, Linting & Core Tools
-description: Pure-Go root packages in fuzztape-exp for anti-vacuity, temporal properties, linearizability, flakiness, and synctest networking.
----
-
-These packages live in the root `github.com/tmc/fuzztape-exp` module.
-Check that module's current dependency list before adopting one.
-
-## `mutant` — anti-vacuity mutation checks
-
-A green property test can mean the system is right—or that the invariant is too weak to fail. `mutant` runs your `fuzztape.Machine` against both the real system and one or more planted bugs over the same pseudo-random inputs, reporting kill rate, surviving plants, and the shortest failing prefix tape for each kill.
-
-```go
-rep := mutant.Score(m, 200, 1,
-	mutant.Plant[state]{Name: "skip-dedup", Machine: buggyMachine},
-)
-mutant.Require(t, m, 200, 1, plants...)
-```
-
-- **Use when:** writing any new `Machine` or tightening an existing `Check` function.
-- **Pairs with:** [Negative Controls](../field-guide/03-negative-controls.md).
-
-## `ltl` — linear temporal properties
-
-`ltl` checks temporal formulas over the sequence of state snapshots observed after each op in `Machine.Check`. Build formulas from state predicates (`Now`) and operators (`Always`, `Eventually`, `Next`, `Implies`), then step a `Monitor` by formula progression:
-
-```go
-busy := ltl.Now("busy", func(s state) bool { return s.Busy })
-idle := ltl.Now("idle", func(s state) bool { return !s.Busy })
-mon := ltl.NewMonitor(ltl.Always(
-	ltl.Implies(busy, ltl.Eventually(idle).Within(2)),
-))
-
-// Inside Machine.Check:
-if err := mon.Observe(extract(s)); err != nil {
-	t.Fatalf("%v", err)
-}
-```
-
-Because a fuzz case observes a finite prefix that the shrinker can cut shorter, `Monitor` fails only on a **bad prefix** (no continuation could satisfy the formula). Pending obligations do not false-fail short prefixes.
-
-## `linearize` — concurrent history linearizability
-
-`linearize` checks whether a recorded concurrent history of `(Call, Return)` operations is linearizable with respect to a sequential `Model[S, In, Out]`, using a stdlib-only Porcupine / Wing-and-Gong memoized search over linearized bitsets.
-
-```go
-ok, order := linearize.CheckWithOrder(model, ops)
-// Or with a timeout/cancellation context:
-ok, order, err := linearize.CheckContext(ctx, model, ops)
-```
-
-- **Use when:** testing lock-free structures, concurrent caches, or replicated services where multiple goroutines overlap.
-
-## `distribution` — generator distribution checks
-
-A single draw cannot reveal that a weighted choice is off by one or never picks its rarest arm. `distribution` runs Pearson's chi-squared test on observed outcome counts against exact expected probabilities, refusing samples with any expected count below 5 so it never emits a p-value it cannot stand behind.
-
-```go
-res := distribution.Check(t, counts, wantProbs, 0.01)
-```
-
-Each `Outcome[K]` records its observed frequency, target probability, and standard error over the sample size, stating how fine a skew the test could detect.
-
-## `flaky` — nondeterministic replay & shrinking
-
-When a failure does not reproduce 100% of the time, `flaky` runs a failing input or `ft1_` token across repeated trials (`Replay`, `ReplayToken`) to measure its reproduction `Rate` (`N/M`), and shrinks candidates only when they keep meeting a minimum hit rate (default 3 of 5 trials, with early stopping):
-
-```go
-rate, err := flaky.ReplayToken(m, token, 10)
-res := flaky.Shrink(m, input, flaky.ShrinkOptions{Trials: 5, MinHits: 3})
-```
-
-## `decay` — static suite-decay linting
-
-`decay` scans Go test files with `go/ast` (without compiling or running tests) to flag three classes of silent test rot:
-
-- `UncheckedMachine`: a `fuzztape.Machine` literal with no `Check` field.
-- `ZombieSuspect`: a `Test*` function with no reachable failure path (`testing.TB` error/fatal call, local assertion helper, or delegated `TB`).
-- `DeletedTest`: a `Test*` function removed in a git commit (`ScanCommit`) whose target symbol was not also removed.
-
-## `suitehealth` — coverage stability & overlap
-
-`suitehealth` uses Go's `-covermode=set` to run selected or git-changed tests (`ChangedTests`) `R` times (default `DefaultRuns = 3`):
-
-1. **Flake detection:** flags any test whose covered basic-block set changes across runs.
-2. **Overlap summary:** reports covered, unique, and shared blocks per test (strictly informational—never recommends deleting a test without `mutant`-kill evidence).
-
-## `pipenet` — virtual-time HTTP inside `testing/synctest`
-
-A real TCP listener blocks in the OS network poller outside a `testing/synctest` bubble, so virtual time never advances. `pipenet.Listener` serves HTTP over `net.Pipe` connections whose reads, writes, and deadlines are channel/timer operations inside the bubble. `DrawFault` draws mid-stream disconnects, small chunks, and delays from a `*fuzztape.Tape`, and `EventReader` parses SSE streams.
-
-```go
-fault := pipenet.DrawFault(t.Tape, 256, 32, 5*time.Second)
-```
-
-## `schedule` — generic schedule-then-run primitive
-
-`schedule` factors out the up-front schedule drawing shared by `temporaltest`, `controllertest`, and `authztest`. `Draw` and `DrawSlice` consume all tape randomness up front into a shrink-friendly `Schedule[E]` with optional monotonic virtual timestamps and readable timeline formatting.
-
-## `shims/hegel` — drop-in `hegel-go` compatibility shim
-
-Swap `hegel.dev/go/hegel` for `github.com/tmc/fuzztape-exp/shims/hegel` to run existing `hegel-go` (`v0.10.x`) property and stateful tests on `fuzztape`'s pure-Go engine with choice-level shrinking, corpus persistence, and zero native FFI. For new Go tests, prefer `github.com/tmc/fuzztape` directly.
-
-## Run focused checks
-
-```sh
-go test -count=1 ./mutant ./schedule ./ltl
-```
-
-Verified output on Go 1.26.3 and macOS arm64:
-
-```text
-ok  github.com/tmc/fuzztape-exp/mutant
-ok  github.com/tmc/fuzztape-exp/schedule
-ok  github.com/tmc/fuzztape-exp/ltl
-```
-
-The package tests are the executable contract. The snippets on this page show
-shape and intent. Confirm signatures against the checkout you import because
-experimental APIs can move between commits.
-
-
---- docs/exp/ui-net-and-gpu-drivers.html
-
----
-title: UI, Network & GPU Drivers
-description: Nested-module fuzztape-exp drivers for headless browsers, terminal TUIs, macOS Accessibility, Linux netem, CPU-only CUDA mocks, and NVBit GPU coverage.
----
-
-These six nested modules bring `fuzztape`'s stateful shrinking and replay to interactive UIs, real kernel packet shapers, and GPU runtimes.
-
-## `browsertest` — headless Chromium/Brave + fetch reordering
-
-`github.com/tmc/fuzztape-exp/browsertest` manages a single headless Chromium-family browser (preferring Brave on macOS, falling back to Chrome/Chromium on `PATH`) via `chromedp`, calling `Browser.Reset` between cases to clear storage and reload the target page.
-
-Its standout primitive is `Gate`, which wraps an `http.Handler` on a local `httptest.Server` so in-flight browser `fetch` requests pause on the server until a `fuzztape.Op` releases them in any tape-chosen order:
-
-The tape controls the release order. The browser still schedules its own
-work. [Replay a stale profile](../browser.md) to see how to check the DOM
-after the replies settle. Use `ExportCDPScript` or `WriteCDPScriptFile`
-to export script steps. To see which code a click reached, try
-[the webcover checkout](../webcover.md).
-
-## `tuitest` — headless PTY & VT100 terminal apps
-
-The `github.com/tmc/fuzztape-exp/tuitest` driver launches interactive applications in a fresh PTY with a terminal emulator. It sets defaults including `TERM=xterm-256color` and `NO_COLOR=1`.
-
-```go
-term, err := tuitest.Start(ctx, cfg, "./myapp")
-ops := []fuzztape.Op[*state]{
-	tuitest.KeyOp("nav", getTerm, "down", "up", "enter", "esc"),
-	tuitest.TypeOp("type", getTerm, genText),
-	tuitest.ResizeOp("resize", getTerm, [][2]int{{80, 24}, {120, 40}}),
-}
-```
-
-After sending input or resizing, the driver waits for a quiet interval.
-The application can still have work pending. Use `Term.String()` to
-record the screen, and check for a visible result as in the
-[stuck help dialog](../terminal.md).
-
-## `macostest` — native macOS Accessibility (AX) driver
-
-`github.com/tmc/fuzztape-exp/macostest` drives native macOS desktop applications through the Accessibility (AX) API on `darwin` (compiling cleanly to an `ErrUnsupported` stub on non-darwin platforms).
-
-```go
-if !macostest.Trusted() {
-	t.Skip("accessibility permission not granted")
-}
-app, err := macostest.Launch(ctx, macostest.Config{Path: binaryPath})
-defer app.Close()
-```
-
-Op helpers (`PressOp`, `KeyOp`, `SetValueOp`) target UI elements via `Selector{Role, Title, ...}` and print a trimmed AX tree on failure.
-
-## ![Linux Beak](../assets/brand/linux-beak.svg) `netemtest` — Linux `tc netem` packet impairments
-
-`github.com/tmc/fuzztape-exp/netemtest` applies real Linux kernel `tc netem` impairments (delay, loss, duplication, reordering, rate limits) to a network device from a `fuzztape` tape, so a shrunk failure names the exact impairment and op that broke a protocol (e.g., QUIC or custom UDP/TCP servers).
-
-```go
-link := &netemtest.Link{Dev: "lo", Seed: 1}
-// Call link.Setup() once per isolated netns; reset with link.Set(netemtest.Impairment{}) per case.
-```
-
-> [!WARNING]
-> Never point `netemtest.Link` at a host network namespace device. Run only inside a dedicated container (`--network=none --cap-add=NET_ADMIN`) or test-owned network namespace, with Linux and `iproute2 >= 6.15` (required for deterministic netem PRNG seeds).
-
-## `cudatest` — CPU-only in-memory mock CUDA Driver API
-
-`github.com/tmc/fuzztape-exp/cudatest` provides a deterministic, zero-GPU `MockBackend` implementing synthetic 64-bit device addresses, VRAM caps, leak and double-free tracking, one-shot `CUResult` fault injection, async-copy poisoning, and optional Go `KernelFunc` stubs.
-
-- **Op helpers:** `FailOp` (inject errors on the Nth CUDA call), `NotReadyOp` (return `CUDAErrorNotReady` on stream/event queries), `PoisonOp` (poison un-synchronized async DtoH copies), and `CheckClean` (assert zero leaked allocations on teardown).
-- **Reset speed:** `MockBackend.Reset()` clears per-case state in place in microseconds, enabling high-throughput stateful fuzzing of CUDA wrappers on laptops and CPU-only CI.
-
-## `nvbittest` — GPU kernel coverage via external NVBit
-
-`github.com/tmc/fuzztape-exp/nvbittest` collects real GPU kernel basic-block and CFG-edge coverage using an external NVIDIA NVBit installation (`NVBIT_PATH`) and clean-room C++/CUDA instrumentation glue—NVBit itself is never vendored or redistributed.
-
-- `BuildTool` compiles `libnvbit_bb_cov.so` into a caller-supplied output directory (skipping cleanly when `NVBIT_PATH` or `nvcc` is absent).
-- Parsed `CoverageMap` values expose a deterministic `Digest`, hit-bucketed counters (`Counters`, `FoldCounters` into `DefaultExtCovSlots = 4096`), and fail-closed liveness checks for steering GPU fuzzers.
-
-## Run without special hardware
-
-The CUDA mock is the host-only starting point.
-
-```sh
-(cd cudatest && GOWORK=off go test -count=1 .)
-```
-
-Verified output for the focused device and context test on Go 1.26.3 and
-macOS arm64:
-
-```text
---- PASS: TestMockBackendDeviceAndContexts (0.00s)
-ok  github.com/tmc/fuzztape-exp/cudatest
-```
-
-That test needs no GPU. This docs pass did not run the Linux network
-namespace, Accessibility, browser, PTY or NVBit integrations. Those results
-remain host-specific until their own module tests execute on the required
-platform.
-
-
---- docs/fuzzing-c-libraries.html
-
----
-title: Fuzzing C Libraries
-description: Compare four arrangements for fuzzing stateful C libraries from Go with fuzztape, from native go test -fuzz to combined libFuzzer and pinned-overlay C coverage.
----
-
-Go programs lean on C libraries constantly — parsers, codecs,
-storage engines, crypto. Testing that C from Go is attractive: Go has
-the better test harness, the reference implementations to compare
-against, and `go test`. But two things get in the way:
-
-1. **Coverage stops at the cgo boundary.** `go test -fuzz` guides
-   itself by Go branch counters. The moment execution enters C, the
-   fuzzer flies blind: it cannot tell an input that penetrated five
-   states deep into the C library from one the C code rejected
-   immediately.
-
-2. **Interesting C bugs are stateful.** A single `Parse(bytes)` call
-   is easy to fuzz. Real bugs live in *sequences* — open, then
-   authenticate, then stage, then revoke, then commit — and raw fuzz
-   bytes don't naturally encode "a sequence of typed operations."
-
-[fuzztape](https://github.com/tmc/fuzztape) solves the second problem
-in a way that composes with every available answer to the first.
-
-## Module status & requirements
-
-| Module | Tier | OS | Toolchain | ASan/UBSan | Bare `go test`? |
-| --- | --- | --- | --- | --- | --- |
-| [c-libfuzzer](../c-libfuzzer/README.md) | Practical (Arrangement B) | Linux, macOS | Stock Go + LLVM clang | Yes (C side) | Yes (`go test -race ./...`) |
-| [combined-libfuzzer](../combined-libfuzzer/README.md) | Practical (Arrangement C) | Linux, macOS | Stock Go (`-d=libfuzzer`) + LLVM clang | No | Yes (`go test -race ./...`) |
-| [ccoverexample](../ccoverexample/README.md) | Research Prototype (Arrangement D) | Linux, macOS | Stock Go (deterministic tests & `budget.Ledger`) or pinned Go overlay (live C feedback) | No | No (run `./scripts/test-local.sh`) |
-| [swiftcoverexample](../swiftcoverexample/README.md) | Research Prototype (Arrangement D) | macOS only | Xcode Swift + pinned Go overlay (live feedback) | No | No (run `./scripts/check-controls.sh`) |
-
-## The tape: bytes in, operation sequences out
-
-A `fuzztape.Tape` reads a flat fuzz input as a sequence of typed
-decisions — bytes, bools, bounded ints, choices. Reads are strictly
-front-to-back and reads past the end return zero values, so *every*
-input decodes to a valid operation sequence, and truncating the input
-truncates the behavior:
-
-```text
-fuzz input:   [ 00 | 01 | 00 | 02 | 00 | 03 ]
-                │    │    │    │    │    │
-tape reads:   IntN(1)│  IntN(1)│  IntN(1)│
-                     Byte()    Byte()    Byte()
-decoded ops:  step(1)   step(2)   step(3)
-```
-
-The engine mutating those bytes — whether Go's native fuzzer or
-libFuzzer — knows nothing about the decoding. It doesn't need to:
-because consumption is front-to-back, the engine's byte-level
-minimizer shrinks decoded values and shortens operation sequences
-"for free," and its corpus files remain replayable tapes.
-
-For stateful testing, `fuzztape.Machine` packages the loop: each
-input decodes to a bounded op sequence applied to a fresh system
-under test (or a `model.Pair` comparing C against a Go reference),
-with an invariant checked after every step:
-
-This excerpt uses the [C state machine](../ccoverexample/README.md#run-the-deterministic-tests)
-helpers in `ccoverexample/machine_test.go`.
-`stepOp` compares the resulting C and Go states and records the input
-byte with `NewRecordedOp`. The optional C-only oracle checks for a
-commit after revocation.
-
-```go
-var machine = fuzztape.Machine[pair]{
-	Name: "FuzzMachine",
-	Init: initPair,
-	Ops:  []fuzztape.Op[pair]{stepOp(func(t *fuzztape.Tape) byte { return t.Byte() })},
-	Check: func(t *fuzztape.T, p pair) {
-		if canaryEnabled {
-			checkRevokedCommit(t, p)
-		}
-	},
-	MaxOps: 8,
-}
-
-func FuzzMachine(f *testing.F) {
-	// The canary needs five operations: open, authenticate, stage, revoke,
-	// commit. The seed opens the transaction only. C feedback must retain
-	// the four remaining C-only prefixes before it can reach the canary.
-	f.Add([]byte{0, 1})
-	machine.Fuzz(f)
-}
-```
-
-Nothing about the ops being cgo calls is special. The machine drives
-the C library exactly as it would a Go type, and the oracle is
-whatever the C API can answer: an exported state predicate, a
-checksum, or a Go reference implementation run alongside and compared
-after every op.
-
-That leaves problem 1 — who sees which coverage. There are three
-working arrangements plus one research direction, and the tape is the
-same in all of them.
-
-## Arrangement A: native `go test -fuzz`, Go-side coverage only
-
-```mermaid
-flowchart LR
-    E[go test -fuzz\nengine] -- mutates bytes --> T[fuzztape.Tape]
-    T -- decoded ops --> H[Go harness\ninstrumented ✓]
-    H -- cgo --> C[C library\nnot instrumented ✗]
-    H -. Go branch feedback .-> E
-    C -. no feedback .-> E
-```
-
-This is the machine above, unmodified: plain `go test -fuzz`, C
-linked in via cgo. The fuzzer is guided only by branches in the Go
-harness and the tape decoding. It still finds C bugs whose triggers
-are *structurally* encoded on the Go side — wrong op orders, boundary
-sizes, `IntN`'s deliberate skew toward 0, 1, n−1, and powers of two —
-and every crash is a replayable, shrinkable tape in `testdata/fuzz`.
-
-What it cannot do is *learn* C-internal state. A bug guarded by five
-C-only transitions gives the engine no reason to retain the four-deep
-prefix. Use this arrangement when the C surface is thin or when the
-oracle (a Go reference model) is the point; it is the cheapest to set
-up and keeps the full native UX: `testing.F`, seeds, corpus
-management, `machine.Replay` for deterministic regression tests.
-
-Worked examples you can run directly with bare `go test -race ./...`:
-[c-libfuzzer](../c-libfuzzer/README.md) (`cd c-libfuzzer && go test -race ./...`)
-and [combined-libfuzzer](../combined-libfuzzer/README.md)
-(`cd combined-libfuzzer && go test -race ./...`) both run their
-`fuzztape.Machine` harnesses under stock `go test` without extra link
-flags.
-
-The [C coverage example](../ccoverexample/README.md#run-the-deterministic-tests)
-builds a separate archive and passes it through `CGO_LDFLAGS`. Run
-`ccoverexample/scripts/test-local.sh` from the examples root. The check
-in `ccoverexample/machine_test.go` uses `CCOVER_CANARY=1` to enable the
-negative control.
-
-Stock Go also supports C resource-leak checking across cgo without any
-overlay or libFuzzer build. The test in `ccoverexample/budget_test.go`
-uses `budget.Ledger.Check` (alongside `budget.Alloc` and `OpOver`) to
-catch a C handle leak (`-DCCOVER_HANDLE_LEAK`) directly under
-`./scripts/test-local.sh`.
-
-## Arrangement B: libFuzzer drives, C coverage only
-
-```mermaid
-flowchart LR
-    L[libFuzzer\nengine] -- bytes --> D[C driver\nLLVMFuzzerTestOneInput]
-    D --> T[fuzztape.Tape\nin Go c-archive]
-    T -- decoded ops --> H[Go harness\nnot instrumented ✗]
-    H -- cgo --> C[C library\n-fsanitize=fuzzer ✓ + ASan/UBSan]
-    C -. C edge feedback .-> L
-    H -. no feedback .-> L
-```
-
-Invert the ownership: build the Go harness as a
-`-buildmode=c-archive` library, let libFuzzer own the input loop, and
-compile only the C under test with `-fsanitize=fuzzer,address,undefined`.
-The tape still turns each libFuzzer input into an operation sequence —
-one mutation can change both the parser bytes and the state
-transitions that deliver them — but now the engine is guided by real
-C edge coverage and gets AddressSanitizer/UBSan crash reports, which
-Arrangement A cannot offer (Go's runtime and ASan don't compose in a
-default build).
-
-The cost: coverage of the *Go* decode logic is now invisible, and the
-native `go test` UX is gone — corpus and crashes are libFuzzer's.
-
-The [packet parser example](../c-libfuzzer/README.md) also uses the
-same machine in Go tests. Its libFuzzer entry point calls
-`parserMachine.Exec` and panics if the result reports a failure.
-Four named [Go corpus seeds](../c-libfuzzer/README.md#seeds) in
-`c-libfuzzer/testdata/seeds` pin the decoded operations across both entry points.
-
-## Arrangement C: libFuzzer drives, combined Go + C coverage
-
-```mermaid
-flowchart LR
-    L[libFuzzer\nengine] -- bytes --> H["Go harness (c-archive)\n-d=libfuzzer ✓"]
-    H --> T[fuzztape.Tape ✓]
-    T -- decoded ops --> C[C library\n-fsanitize=fuzzer ✓]
-    C -. C counters .-> L
-    H -. Go counters .-> L
-```
-
-The Go compiler has a libFuzzer mode: built with
-`-tags=libfuzzer,libfuzzer_carchive -gcflags=all=-d=libfuzzer`, Go code
-carries the same inline 8-bit counters clang emits, and both modules
-register with the one engine at startup.
-
-<Accordion title="Historical v0.3.0 notes">
-
-Historical `v0.3.0` build output:
-
-```text
-INFO: Loaded 2 modules   (6005 inline 8-bit counters): 21 [...], 5984 [...]
-```
-
-</Accordion>
-
-The counter totals vary with the Go/fuzztape version and build. Progress in *either* language is retained: the tape decode
-branches, the harness logic, and C edges all guide
-the same corpus. The harness exports both `LLVMFuzzerInitialize` (so
-the async c-archive Go runtime finishes registering its counters before
-libFuzzer starts) and `LLVMFuzzerTestOneInput` directly from Go, using
-the same tape format as `ccoverexample`. Each step consumes an
-`IntN(1)` selector followed by the input byte. Selectors 0 through 3
-consume one byte. Larger selectors also consume eight more, so only the
-small selectors give a two-byte step.
-
-This excerpt from `combined-libfuzzer/harness.go`
-calls the shared machine decoder. The C oracle runs after every step.
-
-```go
-//export LLVMFuzzerTestOneInput
-func LLVMFuzzerTestOneInput(data *C.uint8_t, size C.size_t) C.int {
-	var input []byte
-	if size > 0 {
-		input = unsafe.Slice((*byte)(unsafe.Pointer(data)), int(size))
-	}
-	if f := fuzzMachine.Exec(input).Failure; f != nil {
-		panic(f.Message)
-	}
-	return 0
-}
-```
-
-Arrangement C omits ASan/UBSan because the Go runtime manages its own
-heap, goroutine stacks, and signal handlers, which conflict with
-AddressSanitizer's shadow memory and interceptors when `-d=libfuzzer`
-Go code is linked into an ASan-instrumented binary. When C
-memory-safety sanitizers are required, use Arrangement B (where Go
-remains uninstrumented and C owns the sanitizer runtime) or run ASan
-against the C library standalone.
-
-Against the same planted five-transition C bug that defeats
-Arrangement A, this finds and minimizes a crashing tape in seconds on
-a stock released toolchain. The trade-offs are Arrangement B's (no
-`testing.F`, libFuzzer corpus) plus a reliance on undocumented but
-OSS-Fuzz-proven internals (`-d=libfuzzer`, the `libfuzzer` tag), and
-on a clang that ships libFuzzer's runtime (Apple's Xcode clang does
-not; use LLVM from Homebrew).
-
-The [combined libFuzzer example](../combined-libfuzzer/README.md)
-walks through the build. The [tests](../combined-libfuzzer/README.md#tests)
-in `combined-libfuzzer/harness_test.go` check replay and the C oracle.
-
-## Arrangement D (research): native Go fuzzer, C counters appended
-
-```mermaid
-flowchart LR
-    E[go test -fuzz\nengine] -- bytes --> T[fuzztape.Tape ✓]
-    T -- ops --> H[Go harness ✓]
-    H -- cgo --> C[C library\ntrace-pc-guard ✓]
-    C --> R[C recorder\nfixed 256-byte vector]
-    R -. appended to Go\ncoverage vector .-> E
-    H -. Go feedback .-> E
-    style R stroke-dasharray: 5 5
-```
-
-The missing quadrant — keep the full native `go test -fuzz` UX *and*
-see C coverage — is not supported by any released toolchain. The
-`ccoverexample/` experiment shows it needs only a ~40-line seam in
-`internal/fuzz` (register an external provider; append its bucketized
-counters to the coverage vector), demonstrated via a source overlay
-on a pinned Go commit, with controls. Treat it as the evidence base
-for an upstream proposal, not as something to deploy: for combined
-feedback today, use Arrangement C.
-
-## Choosing
-
-```mermaid
-flowchart TD
-    Q1{Need the engine to learn\nC-internal state?} -- no --> A[Arrangement A\nnative go test -fuzz]
-    Q1 -- yes --> Q2{Need ASan/UBSan\non the C side?}
-    Q2 -- yes, and Go harness\nis a thin shim --> B[Arrangement B\nlibFuzzer, C-only coverage]
-    Q2 -- no, and Go-side\ndecode logic matters --> Cc[Arrangement C\nlibFuzzer, combined coverage]
-```
-
-| | Engine | Sees Go | Sees C | ASan/UBSan | `testing.F` UX | Toolchain |
-|---|---|---|---|---|---|---|
-| A | `go test -fuzz` | ✓ | ✗ | ✗ | ✓ | released |
-| B | libFuzzer | ✗ | ✓ | ✓ | ✗ | released + LLVM |
-| C | libFuzzer | ✓ | ✓ | ✗ | ✗ | released + LLVM |
-| D | `go test -fuzz` | ✓ | ✓ | ✗ | ✓ | pinned overlay (research) |
-
-Whichever row you pick, the fuzztape layer is identical: the same
-tape decode, the same machine, the same oracles, and — because tapes
-are just bytes — a crash found under one engine replays under
-another harness for the same machine. Start with A because it is
-free; move to B or C when the bug you're hunting lives behind C-only
-branches; watch D.
-
-## Feature coverage
-
-The full repository-wide `fuzztape v0.6.0` capability map lives in the
-[API Reference & Capability Tour](api-reference.md). In `v0.6.0`, two
-additional primitives support foreign-language harnesses without a custom Go
-overlay:
-
-- `github.com/tmc/fuzztape/extcoverage` (and `fuzztape covgen`) feeds foreign
-  8-bit coverage counters into `go test -fuzz` using generated Go counter
-  tables.
-- `Tape.Remaining()` and `Tape.Advance(n)` hand unread tape bytes directly to
-  a C or subprocess consumer and record the consumed span as a `Draw{Kind: "advance"}`.
-
-## Out-of-scope features for synchronous C targets
-
-Certain fuzztape concurrency features (`sched`, `linear`, `Bubble`, and `Stall`)
-do not appear in the C examples by design: the C targets showcased here
-(`target.c`, `parser.c`, `machine.c`) are intentionally synchronous single-threaded
-state machines.
-
-A future showcase arc will address multi-threaded C libraries: driving concurrent C
-worker threads through cgo yield points managed by a `fuzztape/sched` scheduler,
-asserting linearizability across languages via `fuzztape/linear`.
+[Next, feed C coverage to Go](../ccoverexample/README.md)
 
 
 --- docs/style.html
@@ -3906,8 +3976,12 @@ The two checks observe different boundaries. Count orders on the server and comp
 | C promotion code | Discount compared with subtotal | `STACK25` returns a discount larger than the cart. |
 
 The `TestShopCanaries` test currently checks the Go and C defects. The browser files
-are build-tagged integration points for `fuzztape-exp/browsertest` and the
-script runner. They are not part of the default test command.
+are build-tagged integration points for
+[`github.com/tmc/fuzztape-ext/browsertest`](https://github.com/tmc/fuzztape-ext)
+and the script runner. Running with `-tags=browserexp` requires a local
+`go.work` pointing at a `fuzztape-ext` checkout, and the coverage A/B test
+(`TestShopBrowserCoverageABSkeleton`) is still a skipped skeleton. They are
+not part of the default test command.
 
 ## Browser specifications
 
@@ -3922,7 +3996,7 @@ the C promotion function without a browser dependency.
 
 
 
-[Next, refresh a cache entry](../ttlcache/README.md)
+[More examples](../docs/more-examples.md)
 
 
 --- httpapi/README.html
@@ -4267,11 +4341,10 @@ title: Measure Swift coverage
 description: Build a Swift state machine called from Go and separate live edge feedback from offline source coverage.
 ---
 
-<Warning>
-This is a macOS and Xcode research prototype. The live `go test -fuzz`
-feedback path uses the C example's pinned Go overlay. Ordinary deterministic
-tests need the build script because the Swift dylib is compiled separately.
-</Warning>
+> [!WARNING]
+> This is a macOS and Xcode research prototype. The live `go test -fuzz`
+> feedback path uses the C example's pinned Go overlay. Ordinary deterministic
+> tests need the build script because the Swift dylib is compiled separately.
 
 The fixture advances through four Swift-only branches for bytes
 `81 a6 50 c3`. Fuzztape consumes an operation selector before each byte, so

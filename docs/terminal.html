@@ -2212,78 +2212,6 @@ html[data-theme="dark"] .ft-print-hero img {
   
 
   
-    <li class="nav-group">Interface walkthroughs</li>
-    
-      
-<ul class="nav-list">
-
-  
-    <li class="nav-item level-1">
-      <a href="browser.html">
-        
-        Why is Alice on Bob&#39;s page?
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="terminal.html" class="active" aria-current="page">
-        
-        Close a stuck help dialog
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="webcover.html">
-        
-        Follow a click into Go
-      </a>
-      
-    </li>
-  
-
-</ul>
-
-    
-  
-
-  
-    <li class="nav-group">Statechart discovery</li>
-    
-      
-<ul class="nav-list">
-
-  
-    <li class="nav-item level-1">
-      <a href="statechart-learn-walkthrough.html">
-        
-        Learn a combination lock
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="bubbles-list-recovery.html">
-        
-        Recover a Bubble Tea list
-      </a>
-      
-    </li>
-  
-
-</ul>
-
-    
-  
-
-  
     <li class="nav-group">Featured examples</li>
     
       
@@ -2334,6 +2262,16 @@ html[data-theme="dark"] .ft-print-hero img {
       <a href="native-coverage.html">
         
         See inside a C parser
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="fuzzing-c-libraries.html">
+        
+        Fuzzing C Libraries
       </a>
       
     </li>
@@ -2396,6 +2334,67 @@ html[data-theme="dark"] .ft-print-hero img {
   
 
   
+    <li class="nav-group">Extension walkthroughs</li>
+    
+      
+<ul class="nav-list">
+
+  
+    <li class="nav-item level-1">
+      <a href="browser.html">
+        
+        Why is Alice on Bob&#39;s page?
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="terminal.html" class="active" aria-current="page">
+        
+        Close a stuck help dialog
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="webcover.html">
+        
+        Follow a click into Go
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="statechart-learn-walkthrough.html">
+        
+        Learn a combination lock
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="bubbles-list-recovery.html">
+        
+        Recover a Bubble Tea list
+      </a>
+      
+    </li>
+  
+
+</ul>
+
+    
+  
+
+  
     <li class="nav-group">Reference</li>
     
       
@@ -2405,7 +2404,7 @@ html[data-theme="dark"] .ft-print-hero img {
     <li class="nav-item level-1">
       <a href="api-reference.html">
         
-        API preview (v0.6.0)
+        API reference (v0.5.0)
       </a>
       
     </li>
@@ -2416,16 +2415,6 @@ html[data-theme="dark"] .ft-print-hero img {
       <a href="cli.html">
         
         Test flags and CLI
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="exp/README.html">
-        
-        Experimental tools and drivers
       </a>
       
     </li>
@@ -2451,6 +2440,46 @@ html[data-theme="dark"] .ft-print-hero img {
     </li>
   
 
+  
+    <li class="nav-item level-1">
+      <a href="exp/README.html">
+        
+        Experimental tools and drivers
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="exp/oracles-and-tools.html">
+        
+        Oracles, Linting &amp; Core Tools
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="exp/app-and-cloud-drivers.html">
+        
+        Application, Protocol &amp; Cloud Drivers
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="exp/ui-net-and-gpu-drivers.html">
+        
+        UI, Network &amp; GPU Drivers
+      </a>
+      
+    </li>
+  
+
 </ul>
 
     
@@ -2468,7 +2497,7 @@ html[data-theme="dark"] .ft-print-hero img {
 <nav class="breadcrumb" aria-label="Breadcrumb">
   <ol>
     
-    <li><a href="browser.html">Interface walkthroughs</a></li>
+    <li><a href="browser.html">Extension walkthroughs</a></li>
     
     
     <li aria-current="page">Close a stuck help dialog</li>
@@ -2480,6 +2509,12 @@ html[data-theme="dark"] .ft-print-hero img {
             
 <h1 id="close-a-stuck-help-dialog">Close a stuck help dialog</h1>
 <p>Open help with ? and press Esc. A real terminal test catches the dialog that stays on screen.</p>
+<div class="admonition adm-note">
+<p><strong>Extension walkthrough:</strong> This page uses <code>tuitest</code> from the companion
+<a href="https://github.com/tmc/fuzztape-ext"><code>github.com/tmc/fuzztape-ext</code></a>
+repository on a host with PTY support. For a standalone Go test using only
+published <code>fuzztape v0.5.0</code>, start with the <a href="quickstart.html">quickstart</a>.</p>
+</div>
 <p>The list should be visible again after Esc. A planted bug in this
 <code>tview</code> application consumes the key but leaves the help dialog open.</p>
 <h2 id="two-keys-one-operation">Two keys, one operation</h2>
@@ -2492,10 +2527,9 @@ the screen after each <strong>operation</strong>.</p>
 be gone, and the list must contain <code>Items</code> and <code>alpha</code>. Grouping the keys
 puts the check at the point where the rule applies.</p>
 <h2 id="find-the-failure">Find the failure</h2>
-<p>From a local <code>fuzztape-exp</code> workspace with the <code>tuitest</code> and
-<code>tuitest/examples/tviewtest</code> modules, use a host with PTY support.
-The recorded run used macOS, <code>fuzztape-exp</code> at <code>360af83</code> and core at
-<code>0f5ab129</code>. For a test using the public release, see the
+<p>From a <a href="https://github.com/tmc/fuzztape-ext"><code>github.com/tmc/fuzztape-ext</code></a>
+checkout with the <code>tuitest</code> and <code>tuitest/examples/tviewtest</code> modules, use a
+host with PTY support. For a test using the public release alone, see the
 <a href="quickstart.html">cache quickstart</a>.</p>
 <div class="md-code" data-language="Shell">
 <span class="md-code-lang" aria-hidden="true">Shell</span>
@@ -2534,7 +2568,7 @@ from changes to the model’s fields.</p>
             
 
 <footer class="page-footer">
-    <div class="last-updated">Last updated: 2026-12-13</div>
+    <div class="last-updated">Last updated: 2026-12-14</div>
     
 </footer>
 

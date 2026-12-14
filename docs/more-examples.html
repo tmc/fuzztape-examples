@@ -2212,78 +2212,6 @@ html[data-theme="dark"] .ft-print-hero img {
   
 
   
-    <li class="nav-group">Interface walkthroughs</li>
-    
-      
-<ul class="nav-list">
-
-  
-    <li class="nav-item level-1">
-      <a href="browser.html">
-        
-        Why is Alice on Bob&#39;s page?
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="terminal.html">
-        
-        Close a stuck help dialog
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="webcover.html">
-        
-        Follow a click into Go
-      </a>
-      
-    </li>
-  
-
-</ul>
-
-    
-  
-
-  
-    <li class="nav-group">Statechart discovery</li>
-    
-      
-<ul class="nav-list">
-
-  
-    <li class="nav-item level-1">
-      <a href="statechart-learn-walkthrough.html">
-        
-        Learn a combination lock
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="bubbles-list-recovery.html">
-        
-        Recover a Bubble Tea list
-      </a>
-      
-    </li>
-  
-
-</ul>
-
-    
-  
-
-  
     <li class="nav-group">Featured examples</li>
     
       
@@ -2334,6 +2262,16 @@ html[data-theme="dark"] .ft-print-hero img {
       <a href="native-coverage.html">
         
         See inside a C parser
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="fuzzing-c-libraries.html">
+        
+        Fuzzing C Libraries
       </a>
       
     </li>
@@ -2396,6 +2334,67 @@ html[data-theme="dark"] .ft-print-hero img {
   
 
   
+    <li class="nav-group">Extension walkthroughs</li>
+    
+      
+<ul class="nav-list">
+
+  
+    <li class="nav-item level-1">
+      <a href="browser.html">
+        
+        Why is Alice on Bob&#39;s page?
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="terminal.html">
+        
+        Close a stuck help dialog
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="webcover.html">
+        
+        Follow a click into Go
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="statechart-learn-walkthrough.html">
+        
+        Learn a combination lock
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="bubbles-list-recovery.html">
+        
+        Recover a Bubble Tea list
+      </a>
+      
+    </li>
+  
+
+</ul>
+
+    
+  
+
+  
     <li class="nav-group">Reference</li>
     
       
@@ -2405,7 +2404,7 @@ html[data-theme="dark"] .ft-print-hero img {
     <li class="nav-item level-1">
       <a href="api-reference.html">
         
-        API preview (v0.6.0)
+        API reference (v0.5.0)
       </a>
       
     </li>
@@ -2416,16 +2415,6 @@ html[data-theme="dark"] .ft-print-hero img {
       <a href="cli.html">
         
         Test flags and CLI
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="exp/README.html">
-        
-        Experimental tools and drivers
       </a>
       
     </li>
@@ -2446,6 +2435,46 @@ html[data-theme="dark"] .ft-print-hero img {
       <a href="more-examples.html" class="active" aria-current="page">
         
         More examples
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="exp/README.html">
+        
+        Experimental tools and drivers
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="exp/oracles-and-tools.html">
+        
+        Oracles, Linting &amp; Core Tools
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="exp/app-and-cloud-drivers.html">
+        
+        Application, Protocol &amp; Cloud Drivers
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="exp/ui-net-and-gpu-drivers.html">
+        
+        UI, Network &amp; GPU Drivers
       </a>
       
     </li>
@@ -2526,15 +2555,19 @@ contract below.</p>
 </tbody>
 </table>
 <h2 id="when-the-test-needs-a-linux-guest">When the test needs a Linux guest</h2>
-<p>Use <code>faults.CrashFS</code> or <code>faults.Conn</code> when your Go code accepts a
+<p>Use <code>crashfs.FS</code>, <code>faults.FS</code>, or <code>faults.Conn</code> when your Go code accepts a
 filesystem or a connection. If the behavior depends on what a compiled
 program does after a restart, try
-<a href="https://github.com/tmc/fuzztape-linux">fuzztape-linux</a>.</p>
+<a href="https://tmc.github.io/fuzztape-linux/">fuzztape-linux</a>
+(<a href="https://github.com/tmc/fuzztape-linux">source</a>).</p>
 <p>Its write-ahead log example runs a shell program in a Linux guest.
 Append a record, tear the last write and restart the guest on the same
 mounted files. A single read reveals whether recovery accepted the
-incomplete record. The repository includes a two-command quickstart,
-guest requirements and a note on distributing test binaries.</p>
+incomplete record. Release <code>v0.4.1</code> installs with a single command
+(<code>go get github.com/tmc/fuzztape-linux/linuxtest@v0.4.1</code>) with no
+<code>go-linux</code> <code>replace</code> directive required; see the
+<a href="https://tmc.github.io/fuzztape-linux/">fuzztape-linux docs</a> for guest
+requirements and examples.</p>
 <h2 id="drivers-and-coverage">Drivers and coverage</h2>
 <p>Browse <a href="exp/README.html">experimental drivers</a> for interfaces outside the
 core library. For native code, <a href="fuzzing-c-libraries.html">choose a coverage setup</a>
@@ -2545,7 +2578,7 @@ or inspect the recorded results for <a href="../c-libfuzzer/EVIDENCE.html">C wit
             
 
 <footer class="page-footer">
-    <div class="last-updated">Last updated: 2026-12-13</div>
+    <div class="last-updated">Last updated: 2026-12-14</div>
     
 </footer>
 
@@ -2559,6 +2592,11 @@ or inspect the recorded results for <a href="../c-libfuzzer/EVIDENCE.html">C wit
     <span class="nav-title">Agent cheat sheet</span>
   </a>
   
+  
+  <a href="exp/README.html" class="nav-next" rel="next">
+    <span class="nav-label">Next</span>
+    <span class="nav-title">Experimental tools and drivers</span>
+  </a>
   
 </nav>
 

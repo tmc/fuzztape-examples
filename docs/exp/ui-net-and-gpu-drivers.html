@@ -8,10 +8,10 @@
     <title>UI, Network &amp; GPU Drivers</title>
     
 <link rel="icon" href="../../favicon.svg">
-<meta name="description" content="Nested-module fuzztape-exp drivers for headless browsers, terminal TUIs, macOS Accessibility, Linux netem, CPU-only CUDA mocks, and NVBit GPU coverage.">
+<meta name="description" content="Nested-module fuzztape-ext drivers for headless browsers, terminal TUIs, macOS Accessibility, Linux netem, CPU-only CUDA mocks, and NVBit GPU coverage.">
 
 <meta property="og:title" content="UI, Network &amp; GPU Drivers">
-<meta property="og:description" content="Nested-module fuzztape-exp drivers for headless browsers, terminal TUIs, macOS Accessibility, Linux netem, CPU-only CUDA mocks, and NVBit GPU coverage.">
+<meta property="og:description" content="Nested-module fuzztape-ext drivers for headless browsers, terminal TUIs, macOS Accessibility, Linux netem, CPU-only CUDA mocks, and NVBit GPU coverage.">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Fuzztape">
 
@@ -2212,78 +2212,6 @@ html[data-theme="dark"] .ft-print-hero img {
   
 
   
-    <li class="nav-group">Interface walkthroughs</li>
-    
-      
-<ul class="nav-list">
-
-  
-    <li class="nav-item level-1">
-      <a href="../browser.html">
-        
-        Why is Alice on Bob&#39;s page?
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../terminal.html">
-        
-        Close a stuck help dialog
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../webcover.html">
-        
-        Follow a click into Go
-      </a>
-      
-    </li>
-  
-
-</ul>
-
-    
-  
-
-  
-    <li class="nav-group">Statechart discovery</li>
-    
-      
-<ul class="nav-list">
-
-  
-    <li class="nav-item level-1">
-      <a href="../statechart-learn-walkthrough.html">
-        
-        Learn a combination lock
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../bubbles-list-recovery.html">
-        
-        Recover a Bubble Tea list
-      </a>
-      
-    </li>
-  
-
-</ul>
-
-    
-  
-
-  
     <li class="nav-group">Featured examples</li>
     
       
@@ -2334,6 +2262,16 @@ html[data-theme="dark"] .ft-print-hero img {
       <a href="../native-coverage.html">
         
         See inside a C parser
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="../fuzzing-c-libraries.html">
+        
+        Fuzzing C Libraries
       </a>
       
     </li>
@@ -2396,6 +2334,67 @@ html[data-theme="dark"] .ft-print-hero img {
   
 
   
+    <li class="nav-group">Extension walkthroughs</li>
+    
+      
+<ul class="nav-list">
+
+  
+    <li class="nav-item level-1">
+      <a href="../browser.html">
+        
+        Why is Alice on Bob&#39;s page?
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="../terminal.html">
+        
+        Close a stuck help dialog
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="../webcover.html">
+        
+        Follow a click into Go
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="../statechart-learn-walkthrough.html">
+        
+        Learn a combination lock
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="../bubbles-list-recovery.html">
+        
+        Recover a Bubble Tea list
+      </a>
+      
+    </li>
+  
+
+</ul>
+
+    
+  
+
+  
     <li class="nav-group">Reference</li>
     
       
@@ -2405,7 +2404,7 @@ html[data-theme="dark"] .ft-print-hero img {
     <li class="nav-item level-1">
       <a href="../api-reference.html">
         
-        API preview (v0.6.0)
+        API reference (v0.5.0)
       </a>
       
     </li>
@@ -2416,16 +2415,6 @@ html[data-theme="dark"] .ft-print-hero img {
       <a href="../cli.html">
         
         Test flags and CLI
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="README.html">
-        
-        Experimental tools and drivers
       </a>
       
     </li>
@@ -2451,6 +2440,46 @@ html[data-theme="dark"] .ft-print-hero img {
     </li>
   
 
+  
+    <li class="nav-item level-1">
+      <a href="README.html">
+        
+        Experimental tools and drivers
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="oracles-and-tools.html">
+        
+        Oracles, Linting &amp; Core Tools
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="app-and-cloud-drivers.html">
+        
+        Application, Protocol &amp; Cloud Drivers
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="ui-net-and-gpu-drivers.html" class="active" aria-current="page">
+        
+        UI, Network &amp; GPU Drivers
+      </a>
+      
+    </li>
+  
+
 </ul>
 
     
@@ -2465,21 +2494,32 @@ html[data-theme="dark"] .ft-print-hero img {
         <main class="main-content" id="main-content">
             
 
+<nav class="breadcrumb" aria-label="Breadcrumb">
+  <ol>
+    
+    <li><a href="../api-reference.html">Reference</a></li>
+    
+    
+    <li aria-current="page">UI, Network &amp; GPU Drivers</li>
+    
+  </ol>
+</nav>
+
 
             
 <h1 id="ui-network-&amp;-gpu-drivers">UI, Network &amp; GPU Drivers</h1>
-<p>Nested-module fuzztape-exp drivers for headless browsers, terminal TUIs, macOS Accessibility, Linux netem, CPU-only CUDA mocks, and NVBit GPU coverage.</p>
-<p>These six nested modules bring <code>fuzztape</code>&rsquo;s stateful shrinking and replay to interactive UIs, real kernel packet shapers, and GPU runtimes.</p>
-<h2 id="browsertest-—-headless-chromium/brave-+-fetch-reordering"><code>browsertest</code> — headless Chromium/Brave + fetch reordering</h2>
-<p><code>github.com/tmc/fuzztape-exp/browsertest</code> manages a single headless Chromium-family browser (preferring Brave on macOS, falling back to Chrome/Chromium on <code>PATH</code>) via <code>chromedp</code>, calling <code>Browser.Reset</code> between cases to clear storage and reload the target page.</p>
+<p>Nested-module fuzztape-ext drivers for headless browsers, terminal TUIs, macOS Accessibility, Linux netem, CPU-only CUDA mocks, and NVBit GPU coverage.</p>
+<p>These six nested modules in <a href="https://github.com/tmc/fuzztape-ext"><code>github.com/tmc/fuzztape-ext</code></a> bring <code>fuzztape</code>&rsquo;s stateful shrinking and replay to interactive UIs, real kernel packet shapers, and GPU runtimes.</p>
+<h2 id="browsertest-headless-chromium/brave-+-fetch-reordering"><code>browsertest</code>: headless Chromium/Brave + fetch reordering</h2>
+<p><code>github.com/tmc/fuzztape-ext/browsertest</code> manages a single headless Chromium-family browser (preferring Brave on macOS, falling back to Chrome/Chromium on <code>PATH</code>) via <code>chromedp</code>, calling <code>Browser.Reset</code> between cases to clear storage and reload the target page.</p>
 <p>Its standout primitive is <code>Gate</code>, which wraps an <code>http.Handler</code> on a local <code>httptest.Server</code> so in-flight browser <code>fetch</code> requests pause on the server until a <code>fuzztape.Op</code> releases them in any tape-chosen order:</p>
 <p>The tape controls the release order. The browser still schedules its own
 work. <a href="../browser.html">Replay a stale profile</a> to see how to check the DOM
 after the replies settle. Use <code>ExportCDPScript</code> or <code>WriteCDPScriptFile</code>
 to export script steps. To see which code a click reached, try
 <a href="../webcover.html">the webcover checkout</a>.</p>
-<h2 id="tuitest-—-headless-pty-&amp;-vt100-terminal-apps"><code>tuitest</code> — headless PTY &amp; VT100 terminal apps</h2>
-<p>The <code>github.com/tmc/fuzztape-exp/tuitest</code> driver launches interactive applications in a fresh PTY with a terminal emulator. It sets defaults including <code>TERM=xterm-256color</code> and <code>NO_COLOR=1</code>.</p>
+<h2 id="tuitest-headless-pty-&amp;-vt100-terminal-apps"><code>tuitest</code>: headless PTY &amp; VT100 terminal apps</h2>
+<p>The <code>github.com/tmc/fuzztape-ext/tuitest</code> driver launches interactive applications in a fresh PTY with a terminal emulator. It sets defaults including <code>TERM=xterm-256color</code> and <code>NO_COLOR=1</code>.</p>
 <div class="md-code" data-language="Go">
 <span class="md-code-lang" aria-hidden="true">Go</span>
 <pre class="chroma"><code><span class="line"><span class="cl"><span class="nx">term</span><span class="p">,</span><span class="w"> </span><span class="nx">err</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">tuitest</span><span class="p">.</span><span class="nf">Start</span><span class="p">(</span><span class="nx">ctx</span><span class="p">,</span><span class="w"> </span><span class="nx">cfg</span><span class="p">,</span><span class="w"> </span><span class="s">&#34;./myapp&#34;</span><span class="p">)</span><span class="w">
@@ -2493,8 +2533,8 @@ to export script steps. To see which code a click reached, try
 The application can still have work pending. Use <code>Term.String()</code> to
 record the screen, and check for a visible result as in the
 <a href="../terminal.html">stuck help dialog</a>.</p>
-<h2 id="macostest-—-native-macos-accessibility-ax-driver"><code>macostest</code> — native macOS Accessibility (AX) driver</h2>
-<p><code>github.com/tmc/fuzztape-exp/macostest</code> drives native macOS desktop applications through the Accessibility (AX) API on <code>darwin</code> (compiling cleanly to an <code>ErrUnsupported</code> stub on non-darwin platforms).</p>
+<h2 id="macostest-native-macos-accessibility-ax-driver"><code>macostest</code>: native macOS Accessibility (AX) driver</h2>
+<p><code>github.com/tmc/fuzztape-ext/macostest</code> drives native macOS desktop applications through the Accessibility (AX) API on <code>darwin</code> (compiling cleanly to an <code>ErrUnsupported</code> stub on non-darwin platforms).</p>
 <div class="md-code" data-language="Go">
 <span class="md-code-lang" aria-hidden="true">Go</span>
 <pre class="chroma"><code><span class="line"><span class="cl"><span class="k">if</span><span class="w"> </span><span class="p">!</span><span class="nx">macostest</span><span class="p">.</span><span class="nf">Trusted</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w">
@@ -2504,39 +2544,39 @@ record the screen, and check for a visible result as in the
 </span></span></span><span class="line"><span class="cl"><span class="k">defer</span><span class="w"> </span><span class="nx">app</span><span class="p">.</span><span class="nf">Close</span><span class="p">()</span><span class="w">
 </span></span></span></code></pre></div>
 <p>Op helpers (<code>PressOp</code>, <code>KeyOp</code>, <code>SetValueOp</code>) target UI elements via <code>Selector{Role, Title, ...}</code> and print a trimmed AX tree on failure.</p>
-<h2 id="linux-beak-/assets/brand/linux-beak-svg-netemtest-—-linux-tc-netem-packet-impairments"><img src="../assets/brand/linux-beak.svg" alt="Linux Beak" /> <code>netemtest</code> — Linux <code>tc netem</code> packet impairments</h2>
-<p><code>github.com/tmc/fuzztape-exp/netemtest</code> applies real Linux kernel <code>tc netem</code> impairments (delay, loss, duplication, reordering, rate limits) to a network device from a <code>fuzztape</code> tape, so a shrunk failure names the exact impairment and op that broke a protocol (e.g., QUIC or custom UDP/TCP servers).</p>
+<h2 id="netemtest-linux-tc-netem-packet-impairments"><code>netemtest</code>: Linux <code>tc netem</code> packet impairments</h2>
+<p><code>github.com/tmc/fuzztape-ext/netemtest</code> applies real Linux kernel <code>tc netem</code> impairments (delay, loss, duplication, reordering, rate limits) to a network device from a <code>fuzztape</code> tape, so a shrunk failure names the exact impairment and op that broke a protocol (e.g., QUIC or custom UDP/TCP servers).</p>
 <div class="md-code" data-language="Go">
 <span class="md-code-lang" aria-hidden="true">Go</span>
 <pre class="chroma"><code><span class="line"><span class="cl"><span class="nx">link</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="o">&amp;</span><span class="nx">netemtest</span><span class="p">.</span><span class="nx">Link</span><span class="p">{</span><span class="nx">Dev</span><span class="p">:</span><span class="w"> </span><span class="s">&#34;lo&#34;</span><span class="p">,</span><span class="w"> </span><span class="nx">Seed</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">}</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="c1">// Call link.Setup() once per isolated netns; reset with link.Set(netemtest.Impairment{}) per case.</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c1">// Call link.Setup() once per isolated netns; reset with link.Set per case.</span><span class="w">
 </span></span></span></code></pre></div>
 <div class="admonition adm-warning">
 <p>Never point <code>netemtest.Link</code> at a host network namespace device. Run only inside a dedicated container (<code>--network=none --cap-add=NET_ADMIN</code>) or test-owned network namespace, with Linux and <code>iproute2 &gt;= 6.15</code> (required for deterministic netem PRNG seeds).</p>
 </div>
-<h2 id="cudatest-—-cpu-only-in-memory-mock-cuda-driver-api"><code>cudatest</code> — CPU-only in-memory mock CUDA Driver API</h2>
-<p><code>github.com/tmc/fuzztape-exp/cudatest</code> provides a deterministic, zero-GPU <code>MockBackend</code> implementing synthetic 64-bit device addresses, VRAM caps, leak and double-free tracking, one-shot <code>CUResult</code> fault injection, async-copy poisoning, and optional Go <code>KernelFunc</code> stubs.</p>
+<h2 id="cudatest-cpu-only-in-memory-mock-cuda-driver-api"><code>cudatest</code>: CPU-only in-memory mock CUDA Driver API</h2>
+<p><code>github.com/tmc/fuzztape-ext/cudatest</code> provides a deterministic, zero-GPU <code>MockBackend</code> implementing synthetic 64-bit device addresses, VRAM caps, leak and double-free tracking, one-shot <code>CUResult</code> fault injection, async-copy poisoning, and optional Go <code>KernelFunc</code> stubs.</p>
 <ul>
 <li><strong>Op helpers:</strong> <code>FailOp</code> (inject errors on the Nth CUDA call), <code>NotReadyOp</code> (return <code>CUDAErrorNotReady</code> on stream/event queries), <code>PoisonOp</code> (poison un-synchronized async DtoH copies), and <code>CheckClean</code> (assert zero leaked allocations on teardown).</li>
 <li><strong>Reset speed:</strong> <code>MockBackend.Reset()</code> clears per-case state in place in microseconds, enabling high-throughput stateful fuzzing of CUDA wrappers on laptops and CPU-only CI.</li>
 </ul>
-<h2 id="nvbittest-—-gpu-kernel-coverage-via-external-nvbit"><code>nvbittest</code> — GPU kernel coverage via external NVBit</h2>
-<p><code>github.com/tmc/fuzztape-exp/nvbittest</code> collects real GPU kernel basic-block and CFG-edge coverage using an external NVIDIA NVBit installation (<code>NVBIT_PATH</code>) and clean-room C++/CUDA instrumentation glue—NVBit itself is never vendored or redistributed.</p>
+<h2 id="nvbitcover-gpu-kernel-coverage-via-external-nvbit"><code>nvbitcover</code>: GPU kernel coverage via external NVBit</h2>
+<p><code>github.com/tmc/fuzztape-ext/nvbitcover</code> collects real GPU kernel basic-block and CFG-edge coverage using an external NVIDIA NVBit installation (<code>NVBIT_PATH</code>) and clean-room C++/CUDA instrumentation glue. NVBit itself is never vendored or redistributed.</p>
 <ul>
 <li><code>BuildTool</code> compiles <code>libnvbit_bb_cov.so</code> into a caller-supplied output directory (skipping cleanly when <code>NVBIT_PATH</code> or <code>nvcc</code> is absent).</li>
 <li>Parsed <code>CoverageMap</code> values expose a deterministic <code>Digest</code>, hit-bucketed counters (<code>Counters</code>, <code>FoldCounters</code> into <code>DefaultExtCovSlots = 4096</code>), and fail-closed liveness checks for steering GPU fuzzers.</li>
 </ul>
 <h2 id="run-without-special-hardware">Run without special hardware</h2>
-<p>The CUDA mock is the host-only starting point.</p>
+<p>The CUDA mock is the host-only starting point. Run it from a
+<code>github.com/tmc/fuzztape-ext</code> checkout (not the <code>fuzztape-examples</code> root):</p>
 <div class="md-code" data-language="Shell">
 <span class="md-code-lang" aria-hidden="true">Shell</span>
 <pre class="chroma"><code><span class="line"><span class="cl"><span class="o">(</span><span class="nb">cd</span> cudatest <span class="o">&amp;&amp;</span> <span class="nv">GOWORK</span><span class="o">=</span>off go <span class="nb">test</span> -count<span class="o">=</span><span class="m">1</span> .<span class="o">)</span>
 </span></span></code></pre></div>
-<p>Verified output for the focused device and context test on Go 1.26.3 and
-macOS arm64:</p>
+<p>Expected passing output on Go 1.26:</p>
 <div class="md-code">
 <pre class="chroma"><code><span class="line"><span class="cl">--- PASS: TestMockBackendDeviceAndContexts (0.00s)
-</span></span><span class="line"><span class="cl">ok  github.com/tmc/fuzztape-exp/cudatest
+</span></span><span class="line"><span class="cl">ok  github.com/tmc/fuzztape-ext/cudatest
 </span></span></code></pre></div>
 <p>That test needs no GPU. This docs pass did not run the Linux network
 namespace, Accessibility, browser, PTY or NVBit integrations. Those results
@@ -2547,7 +2587,7 @@ platform.</p>
             
 
 <footer class="page-footer">
-    <div class="last-updated">Last updated: 2026-12-13</div>
+    <div class="last-updated">Last updated: 2026-12-14</div>
     
 </footer>
 
@@ -2556,7 +2596,10 @@ platform.</p>
 
 <nav class="page-nav" aria-label="Page navigation">
   
-  <span class="nav-prev-empty"></span>
+  <a href="app-and-cloud-drivers.html" class="nav-prev" rel="prev">
+    <span class="nav-label">Previous</span>
+    <span class="nav-title">Application, Protocol &amp; Cloud Drivers</span>
+  </a>
   
   
 </nav>

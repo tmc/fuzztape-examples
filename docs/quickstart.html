@@ -2212,78 +2212,6 @@ html[data-theme="dark"] .ft-print-hero img {
   
 
   
-    <li class="nav-group">Interface walkthroughs</li>
-    
-      
-<ul class="nav-list">
-
-  
-    <li class="nav-item level-1">
-      <a href="browser.html">
-        
-        Why is Alice on Bob&#39;s page?
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="terminal.html">
-        
-        Close a stuck help dialog
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="webcover.html">
-        
-        Follow a click into Go
-      </a>
-      
-    </li>
-  
-
-</ul>
-
-    
-  
-
-  
-    <li class="nav-group">Statechart discovery</li>
-    
-      
-<ul class="nav-list">
-
-  
-    <li class="nav-item level-1">
-      <a href="statechart-learn-walkthrough.html">
-        
-        Learn a combination lock
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="bubbles-list-recovery.html">
-        
-        Recover a Bubble Tea list
-      </a>
-      
-    </li>
-  
-
-</ul>
-
-    
-  
-
-  
     <li class="nav-group">Featured examples</li>
     
       
@@ -2334,6 +2262,16 @@ html[data-theme="dark"] .ft-print-hero img {
       <a href="native-coverage.html">
         
         See inside a C parser
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="fuzzing-c-libraries.html">
+        
+        Fuzzing C Libraries
       </a>
       
     </li>
@@ -2396,6 +2334,67 @@ html[data-theme="dark"] .ft-print-hero img {
   
 
   
+    <li class="nav-group">Extension walkthroughs</li>
+    
+      
+<ul class="nav-list">
+
+  
+    <li class="nav-item level-1">
+      <a href="browser.html">
+        
+        Why is Alice on Bob&#39;s page?
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="terminal.html">
+        
+        Close a stuck help dialog
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="webcover.html">
+        
+        Follow a click into Go
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="statechart-learn-walkthrough.html">
+        
+        Learn a combination lock
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="bubbles-list-recovery.html">
+        
+        Recover a Bubble Tea list
+      </a>
+      
+    </li>
+  
+
+</ul>
+
+    
+  
+
+  
     <li class="nav-group">Reference</li>
     
       
@@ -2405,7 +2404,7 @@ html[data-theme="dark"] .ft-print-hero img {
     <li class="nav-item level-1">
       <a href="api-reference.html">
         
-        API preview (v0.6.0)
+        API reference (v0.5.0)
       </a>
       
     </li>
@@ -2416,16 +2415,6 @@ html[data-theme="dark"] .ft-print-hero img {
       <a href="cli.html">
         
         Test flags and CLI
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="exp/README.html">
-        
-        Experimental tools and drivers
       </a>
       
     </li>
@@ -2446,6 +2435,46 @@ html[data-theme="dark"] .ft-print-hero img {
       <a href="more-examples.html">
         
         More examples
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="exp/README.html">
+        
+        Experimental tools and drivers
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="exp/oracles-and-tools.html">
+        
+        Oracles, Linting &amp; Core Tools
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="exp/app-and-cloud-drivers.html">
+        
+        Application, Protocol &amp; Cloud Drivers
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="exp/ui-net-and-gpu-drivers.html">
+        
+        UI, Network &amp; GPU Drivers
       </a>
       
     </li>
@@ -2612,7 +2641,7 @@ run <code>unset GOWORK</code> to restore normal workspace discovery.</p>
 <p>Next, <a href="ci.html">keep this regression in CI</a>.</p>
 <h2 id="use-the-examples-checkout">Use the examples checkout</h2>
 <p>To run the <a href="../ttlcache/README.html">full cache</a>, start at the root of
-<code>fuzztape-examples</code> on <code>next-v060</code>. The module pins published Fuzztape
+<code>fuzztape-examples</code> on <code>main</code>. The module pins published Fuzztape
 v0.5.0. The full example also draws values and variable time steps, so
 it uses a different tape from the scratch exercise.</p>
 <div class="md-code" data-language="Shell">
@@ -2623,15 +2652,16 @@ it uses a different tape from the scratch exercise.</p>
 <p>Look for <code>94 → 26 bytes</code>. Next, <a href="replay.html">verify the replay token</a>
 or <a href="field-guide/01-four-op-bug.html">follow a write through a crash</a>.</p>
 <p>Nested modules pin their own dependencies. The optional <code>browserexp</code>
-build tag needs a local browser driver. Go also looks for that driver
-during <code>go mod tidy</code>, so skip that command for the default examples.
-The <a href="api-reference.html">API preview</a> covers unreleased v0.6.0 work.</p>
+build tag needs a local <code>github.com/tmc/fuzztape-ext</code> checkout. Go also
+looks for that driver during <code>go mod tidy</code>, so skip that command for the
+default examples. See the <a href="api-reference.html">API reference</a> for published
+v0.5.0 declarations.</p>
 
 
             
 
 <footer class="page-footer">
-    <div class="last-updated">Last updated: 2026-12-13</div>
+    <div class="last-updated">Last updated: 2026-12-14</div>
     
 </footer>
 

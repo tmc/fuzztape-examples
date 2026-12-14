@@ -2212,78 +2212,6 @@ html[data-theme="dark"] .ft-print-hero img {
   
 
   
-    <li class="nav-group">Interface walkthroughs</li>
-    
-      
-<ul class="nav-list">
-
-  
-    <li class="nav-item level-1">
-      <a href="browser.html">
-        
-        Why is Alice on Bob&#39;s page?
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="terminal.html">
-        
-        Close a stuck help dialog
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="webcover.html" class="active" aria-current="page">
-        
-        Follow a click into Go
-      </a>
-      
-    </li>
-  
-
-</ul>
-
-    
-  
-
-  
-    <li class="nav-group">Statechart discovery</li>
-    
-      
-<ul class="nav-list">
-
-  
-    <li class="nav-item level-1">
-      <a href="statechart-learn-walkthrough.html">
-        
-        Learn a combination lock
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="bubbles-list-recovery.html">
-        
-        Recover a Bubble Tea list
-      </a>
-      
-    </li>
-  
-
-</ul>
-
-    
-  
-
-  
     <li class="nav-group">Featured examples</li>
     
       
@@ -2334,6 +2262,16 @@ html[data-theme="dark"] .ft-print-hero img {
       <a href="native-coverage.html">
         
         See inside a C parser
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="fuzzing-c-libraries.html">
+        
+        Fuzzing C Libraries
       </a>
       
     </li>
@@ -2396,6 +2334,67 @@ html[data-theme="dark"] .ft-print-hero img {
   
 
   
+    <li class="nav-group">Extension walkthroughs</li>
+    
+      
+<ul class="nav-list">
+
+  
+    <li class="nav-item level-1">
+      <a href="browser.html">
+        
+        Why is Alice on Bob&#39;s page?
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="terminal.html">
+        
+        Close a stuck help dialog
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="webcover.html" class="active" aria-current="page">
+        
+        Follow a click into Go
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="statechart-learn-walkthrough.html">
+        
+        Learn a combination lock
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="bubbles-list-recovery.html">
+        
+        Recover a Bubble Tea list
+      </a>
+      
+    </li>
+  
+
+</ul>
+
+    
+  
+
+  
     <li class="nav-group">Reference</li>
     
       
@@ -2405,7 +2404,7 @@ html[data-theme="dark"] .ft-print-hero img {
     <li class="nav-item level-1">
       <a href="api-reference.html">
         
-        API preview (v0.6.0)
+        API reference (v0.5.0)
       </a>
       
     </li>
@@ -2416,16 +2415,6 @@ html[data-theme="dark"] .ft-print-hero img {
       <a href="cli.html">
         
         Test flags and CLI
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="exp/README.html">
-        
-        Experimental tools and drivers
       </a>
       
     </li>
@@ -2451,6 +2440,46 @@ html[data-theme="dark"] .ft-print-hero img {
     </li>
   
 
+  
+    <li class="nav-item level-1">
+      <a href="exp/README.html">
+        
+        Experimental tools and drivers
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="exp/oracles-and-tools.html">
+        
+        Oracles, Linting &amp; Core Tools
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="exp/app-and-cloud-drivers.html">
+        
+        Application, Protocol &amp; Cloud Drivers
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="exp/ui-net-and-gpu-drivers.html">
+        
+        UI, Network &amp; GPU Drivers
+      </a>
+      
+    </li>
+  
+
 </ul>
 
     
@@ -2468,7 +2497,7 @@ html[data-theme="dark"] .ft-print-hero img {
 <nav class="breadcrumb" aria-label="Breadcrumb">
   <ol>
     
-    <li><a href="browser.html">Interface walkthroughs</a></li>
+    <li><a href="browser.html">Extension walkthroughs</a></li>
     
     
     <li aria-current="page">Follow a click into Go</li>
@@ -2480,6 +2509,13 @@ html[data-theme="dark"] .ft-print-hero img {
             
 <h1 id="follow-a-click-into-go">Follow a click into Go</h1>
 <p>Trace the Place order button through an HTTP request to the line that records the order, then look up that line in reverse.</p>
+<div class="admonition adm-note">
+<p><strong>Recorded walkthrough (local workspace prerequisites):</strong> Reproducing this
+run requires <a href="https://github.com/tmc/fuzztape-ext"><code>github.com/tmc/fuzztape-ext</code></a>
+(<code>webcover</code> and <code>seedcover</code>), a local browser binary, and unpublished local
+<code>cdp</code>/<code>covutil</code> checkouts. For a runnable standalone Go test on published
+<code>fuzztape v0.5.0</code>, start with the <a href="quickstart.html">quickstart</a>.</p>
+</div>
 <p>Which action covered the checkout handler? The browser saw a confirmation
 at step 13. The action that started the request happened one step earlier.</p>
 <h2 id="read-the-timeline">Read the timeline</h2>
@@ -2499,11 +2535,12 @@ promotion callback at <code>app.js:57</code> remained uncovered. Registering a
 callback can run its enclosing code without executing its body.</p>
 <h2 id="generate-a-report">Generate a report</h2>
 <p>This is a local workspace example. The recorded run used Go 1.26.3,
-Brave on macOS, <code>fuzztape-examples</code> at <code>1609069</code>, core at <code>080e686f</code>,
-<code>cdp</code> at <code>65358b4</code> and <code>covutil</code> at <code>b963cc6b02</code>. It also required
-local <code>webcover</code> and <code>covbridge</code> modules. If you have those checkouts,
-start in <code>fuzztape-exp/webcover</code> and check the paths in <code>go.work.example</code>.
-Use only trusted scripts.</p>
+Brave on macOS, <code>fuzztape-examples</code> at <code>1609069</code>, unreleased core at
+<code>080e686f</code>, and local <code>cdp</code> and <code>covutil</code> checkouts alongside the
+<code>webcover</code> and <code>seedcover</code> modules in
+<a href="https://github.com/tmc/fuzztape-ext"><code>github.com/tmc/fuzztape-ext</code></a>.
+If you have those checkouts, start in <code>fuzztape-ext/webcover</code> and check
+the paths in <code>go.work.example</code>. Use only trusted scripts.</p>
 <div class="md-code" data-language="Shell">
 <span class="md-code-lang" aria-hidden="true">Shell</span>
 <pre class="chroma"><code><span class="line"><span class="cl"><span class="nb">test</span> -f go.work <span class="o">||</span> cp go.work.example go.work
@@ -2538,7 +2575,7 @@ of events and shrink a failure, <a href="browser.html">try the profile race</a>.
             
 
 <footer class="page-footer">
-    <div class="last-updated">Last updated: 2026-12-13</div>
+    <div class="last-updated">Last updated: 2026-12-14</div>
     
 </footer>
 

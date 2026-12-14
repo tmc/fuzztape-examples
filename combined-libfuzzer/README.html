@@ -2212,78 +2212,6 @@ html[data-theme="dark"] .ft-print-hero img {
   
 
   
-    <li class="nav-group">Interface walkthroughs</li>
-    
-      
-<ul class="nav-list">
-
-  
-    <li class="nav-item level-1">
-      <a href="../docs/browser.html">
-        
-        Why is Alice on Bob&#39;s page?
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../docs/terminal.html">
-        
-        Close a stuck help dialog
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../docs/webcover.html">
-        
-        Follow a click into Go
-      </a>
-      
-    </li>
-  
-
-</ul>
-
-    
-  
-
-  
-    <li class="nav-group">Statechart discovery</li>
-    
-      
-<ul class="nav-list">
-
-  
-    <li class="nav-item level-1">
-      <a href="../docs/statechart-learn-walkthrough.html">
-        
-        Learn a combination lock
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../docs/bubbles-list-recovery.html">
-        
-        Recover a Bubble Tea list
-      </a>
-      
-    </li>
-  
-
-</ul>
-
-    
-  
-
-  
     <li class="nav-group">Featured examples</li>
     
       
@@ -2334,6 +2262,16 @@ html[data-theme="dark"] .ft-print-hero img {
       <a href="../docs/native-coverage.html">
         
         See inside a C parser
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="../docs/fuzzing-c-libraries.html">
+        
+        Fuzzing C Libraries
       </a>
       
     </li>
@@ -2396,6 +2334,67 @@ html[data-theme="dark"] .ft-print-hero img {
   
 
   
+    <li class="nav-group">Extension walkthroughs</li>
+    
+      
+<ul class="nav-list">
+
+  
+    <li class="nav-item level-1">
+      <a href="../docs/browser.html">
+        
+        Why is Alice on Bob&#39;s page?
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="../docs/terminal.html">
+        
+        Close a stuck help dialog
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="../docs/webcover.html">
+        
+        Follow a click into Go
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="../docs/statechart-learn-walkthrough.html">
+        
+        Learn a combination lock
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="../docs/bubbles-list-recovery.html">
+        
+        Recover a Bubble Tea list
+      </a>
+      
+    </li>
+  
+
+</ul>
+
+    
+  
+
+  
     <li class="nav-group">Reference</li>
     
       
@@ -2405,7 +2404,7 @@ html[data-theme="dark"] .ft-print-hero img {
     <li class="nav-item level-1">
       <a href="../docs/api-reference.html">
         
-        API preview (v0.6.0)
+        API reference (v0.5.0)
       </a>
       
     </li>
@@ -2416,16 +2415,6 @@ html[data-theme="dark"] .ft-print-hero img {
       <a href="../docs/cli.html">
         
         Test flags and CLI
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../docs/exp/README.html">
-        
-        Experimental tools and drivers
       </a>
       
     </li>
@@ -2446,6 +2435,46 @@ html[data-theme="dark"] .ft-print-hero img {
       <a href="../docs/more-examples.html">
         
         More examples
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="../docs/exp/README.html">
+        
+        Experimental tools and drivers
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="../docs/exp/oracles-and-tools.html">
+        
+        Oracles, Linting &amp; Core Tools
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="../docs/exp/app-and-cloud-drivers.html">
+        
+        Application, Protocol &amp; Cloud Drivers
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="../docs/exp/ui-net-and-gpu-drivers.html">
+        
+        UI, Network &amp; GPU Drivers
       </a>
       
     </li>
@@ -2480,6 +2509,22 @@ html[data-theme="dark"] .ft-print-hero img {
 <pre class="chroma"><code><span class="line"><span class="cl">--- PASS: TestCrashCanary (1.18s)
 </span></span></code></pre></div>
 <p>Keep the reference model in the Go tests. A second copy of the state transitions would give the fuzzer an extra coverage signal.</p>
+<h2 id="run-with-libfuzzer-and-the-control">Run with libFuzzer and the control</h2>
+<p>With LLVM <code>clang</code> (on macOS, install Homebrew <code>llvm</code> because Apple Xcode
+<code>clang</code> omits <code>libclang_rt.fuzzer_osx.a</code>), run the <code>Makefile</code> targets from
+<code>combined-libfuzzer/</code>:</p>
+<div class="md-code" data-language="Shell">
+<span class="md-code-lang" aria-hidden="true">Shell</span>
+<pre class="chroma"><code><span class="line"><span class="cl"><span class="nb">cd</span> combined-libfuzzer
+</span></span><span class="line"><span class="cl">make check    <span class="c1"># compile Go c-archive with -d=libfuzzer + C syntax check</span>
+</span></span><span class="line"><span class="cl">make verify   <span class="c1"># confirm libFuzzer sees 2 instrumented modules (Go + C)</span>
+</span></span><span class="line"><span class="cl">make fuzz     <span class="c1"># fuzz with combined Go + C coverage (finds the canary)</span>
+</span></span><span class="line"><span class="cl">make control  <span class="c1"># control: C compiled without -fsanitize=fuzzer (Go only)</span>
+</span></span></code></pre></div>
+<p>In <code>make control</code>, <code>c/machine.c</code> is compiled without <code>-fsanitize=fuzzer</code>, so
+libFuzzer sees only Go coverage and runs out its 60-second budget without
+finding the five-transition bug. In <code>make fuzz</code>, combined Go and C counters
+guide the search to a crash artifact under <code>build/</code>.</p>
 <h2 id="machines">Machines</h2>
 <p><code>harness.go</code> builds two <a href="https://github.com/tmc/fuzztape">fuzztape</a>
 machines from one op, <code>step</code>, which draws an input byte and records it
@@ -2528,18 +2573,18 @@ executions (median about 14,000 in 20 runs, about 2 seconds), but had
 to be kept in step with fuzztape&rsquo;s decoder by hand.</li>
 <li>This arrangement gives up the native <code>go test -fuzz</code> UX: there is no
 <code>testing.F</code>, no typed <code>f.Fuzz</code> arguments, and no <code>testdata/fuzz</code>
-corpus management — the entry point is a raw <code>LLVMFuzzerTestOneInput</code>
+corpus management; the entry point is a raw <code>LLVMFuzzerTestOneInput</code>
 and corpus and crash handling are libFuzzer&rsquo;s. The
 <a href="../ccoverexample/README.html">C coverage prototype</a> explores the opposite
 arrangement.</li>
 </ul>
-<p><a href="../fullstackshop/README.html">Next, check checkout totals</a></p>
+<p><a href="../ccoverexample/README.html">Next, feed C coverage to Go</a></p>
 
 
             
 
 <footer class="page-footer">
-    <div class="last-updated">Last updated: 2026-12-13</div>
+    <div class="last-updated">Last updated: 2026-12-14</div>
     
 </footer>
 

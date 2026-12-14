@@ -3,6 +3,13 @@ title: Learn a combination lock
 description: Use Mealy L* to learn a statechart from a Go system. See which inputs expose a wrong prediction.
 ---
 
+> [!NOTE]
+> **Recorded walkthrough (local/extension prerequisites):** Reproducing these
+> experiments requires the `statechart` module in
+> [`github.com/tmc/fuzztape-ext`](https://github.com/tmc/fuzztape-ext) plus an
+> external `sc` CLI checkout (not bundled with published `fuzztape v0.5.0`).
+> For a standalone Go test on `v0.5.0`, start with the [quickstart](quickstart.md).
+
 The lock opens on `a a b a`. A deliberately broken chart predicts
 “closed” on the final key. Try the same four keys after correcting
 that one output.
@@ -54,15 +61,15 @@ distinction and test again.
 
 ## Reproduce the local experiment
 
-These tests use the prototype `statechart` module in the Fuzztape
-checkout at `45023fb2` and `sc` at `f83c2841`. They require local
-code from the unreleased v0.6.0 work. The published v0.5.0 module
-alone cannot run them.
+The `statechart` module now lives in
+[`github.com/tmc/fuzztape-ext`](https://github.com/tmc/fuzztape-ext)
+(`statechart/learn`). Reproducing the original recorded run also requires a
+local `sc` CLI checkout and cannot be run with published `fuzztape v0.5.0`
+alone.
 
-From the prototype’s `statechart` directory, set `SC_ROOT` to the
-absolute path of the matching `sc` checkout. Check that the module’s
-local `replace` directives point to that checkout and the parent
-Fuzztape directory.
+From the `statechart` directory in a `fuzztape-ext` checkout, set `SC_ROOT`
+to the absolute path of a matching `sc` checkout. Check that any local
+`replace` directives point to your checkouts.
 
 ```sh
 export GOWORK=off

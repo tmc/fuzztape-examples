@@ -2212,78 +2212,6 @@ html[data-theme="dark"] .ft-print-hero img {
   
 
   
-    <li class="nav-group">Interface walkthroughs</li>
-    
-      
-<ul class="nav-list">
-
-  
-    <li class="nav-item level-1">
-      <a href="../browser.html">
-        
-        Why is Alice on Bob&#39;s page?
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../terminal.html">
-        
-        Close a stuck help dialog
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../webcover.html">
-        
-        Follow a click into Go
-      </a>
-      
-    </li>
-  
-
-</ul>
-
-    
-  
-
-  
-    <li class="nav-group">Statechart discovery</li>
-    
-      
-<ul class="nav-list">
-
-  
-    <li class="nav-item level-1">
-      <a href="../statechart-learn-walkthrough.html">
-        
-        Learn a combination lock
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="../bubbles-list-recovery.html">
-        
-        Recover a Bubble Tea list
-      </a>
-      
-    </li>
-  
-
-</ul>
-
-    
-  
-
-  
     <li class="nav-group">Featured examples</li>
     
       
@@ -2334,6 +2262,16 @@ html[data-theme="dark"] .ft-print-hero img {
       <a href="../native-coverage.html">
         
         See inside a C parser
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="../fuzzing-c-libraries.html">
+        
+        Fuzzing C Libraries
       </a>
       
     </li>
@@ -2396,6 +2334,67 @@ html[data-theme="dark"] .ft-print-hero img {
   
 
   
+    <li class="nav-group">Extension walkthroughs</li>
+    
+      
+<ul class="nav-list">
+
+  
+    <li class="nav-item level-1">
+      <a href="../browser.html">
+        
+        Why is Alice on Bob&#39;s page?
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="../terminal.html">
+        
+        Close a stuck help dialog
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="../webcover.html">
+        
+        Follow a click into Go
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="../statechart-learn-walkthrough.html">
+        
+        Learn a combination lock
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="../bubbles-list-recovery.html">
+        
+        Recover a Bubble Tea list
+      </a>
+      
+    </li>
+  
+
+</ul>
+
+    
+  
+
+  
     <li class="nav-group">Reference</li>
     
       
@@ -2405,7 +2404,7 @@ html[data-theme="dark"] .ft-print-hero img {
     <li class="nav-item level-1">
       <a href="../api-reference.html">
         
-        API preview (v0.6.0)
+        API reference (v0.5.0)
       </a>
       
     </li>
@@ -2416,16 +2415,6 @@ html[data-theme="dark"] .ft-print-hero img {
       <a href="../cli.html">
         
         Test flags and CLI
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="README.html" class="active" aria-current="page">
-        
-        Experimental tools and drivers
       </a>
       
     </li>
@@ -2446,6 +2435,46 @@ html[data-theme="dark"] .ft-print-hero img {
       <a href="../more-examples.html">
         
         More examples
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="README.html" class="active" aria-current="page">
+        
+        Experimental tools and drivers
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="oracles-and-tools.html">
+        
+        Oracles, Linting &amp; Core Tools
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="app-and-cloud-drivers.html">
+        
+        Application, Protocol &amp; Cloud Drivers
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="ui-net-and-gpu-drivers.html">
+        
+        UI, Network &amp; GPU Drivers
       </a>
       
     </li>
@@ -2480,14 +2509,14 @@ html[data-theme="dark"] .ft-print-hero img {
             
 <h1 id="experimental-tools-and-drivers">Experimental tools and drivers</h1>
 <p>Inspect a failure byte by byte, check how often it repeats, or drive a browser, terminal or service from a Go test.</p>
-<p>The companion repository <code>github.com/tmc/fuzztape-exp</code> contains
-experimental tools for Fuzztape. APIs may change or disappear. Some tools
-use nested Go modules and local dependencies. Check the tool&rsquo;s <code>go.mod</code>
-and your workspace before running a command. The
+<p>The companion repository <a href="https://github.com/tmc/fuzztape-ext"><code>github.com/tmc/fuzztape-ext</code></a> contains
+experimental tools and drivers for Fuzztape. APIs may change or disappear.
+Some tools use nested Go modules so heavier dependencies stay isolated.
+Check the tool&rsquo;s <code>go.mod</code> before running a command. The
 <a href="../quickstart.html">public quickstart</a> works without these tools.</p>
 <h2 id="inspect-a-failure-offline">Inspect a failure offline</h2>
-<p>From a local <code>fuzztape-exp</code> checkout with Go 1.26 and the project&rsquo;s
-dependencies available, write a new HTML file with the built-in examples.</p>
+<p>From a <code>github.com/tmc/fuzztape-ext</code> checkout with Go 1.26, write a new
+HTML file with the built-in examples.</p>
 <div class="md-code" data-language="Shell">
 <span class="md-code-lang" aria-hidden="true">Shell</span>
 <pre class="chroma"><code><span class="line"><span class="cl">go run ./cmd/fuzztape-view -o review.html
@@ -2536,7 +2565,7 @@ fixed versions.</p>
 </tr>
 <tr>
 <td>Which inputs reach this block?</td>
-<td>Record coverage per seed and open the results with <code>covbridge.LoadCorpus</code>.</td>
+<td>Record coverage per seed and open the results with <code>seedcover.LoadCorpus</code>.</td>
 </tr>
 </tbody>
 </table>
@@ -2548,7 +2577,7 @@ fixed versions.</p>
             
 
 <footer class="page-footer">
-    <div class="last-updated">Last updated: 2026-12-13</div>
+    <div class="last-updated">Last updated: 2026-12-14</div>
     
 </footer>
 
@@ -2557,15 +2586,15 @@ fixed versions.</p>
 
 <nav class="page-nav" aria-label="Page navigation">
   
-  <a href="../cli.html" class="nav-prev" rel="prev">
+  <a href="../more-examples.html" class="nav-prev" rel="prev">
     <span class="nav-label">Previous</span>
-    <span class="nav-title">Test flags and CLI</span>
+    <span class="nav-title">More examples</span>
   </a>
   
   
-  <a href="../cheat-sheet.html" class="nav-next" rel="next">
+  <a href="oracles-and-tools.html" class="nav-next" rel="next">
     <span class="nav-label">Next</span>
-    <span class="nav-title">Agent cheat sheet</span>
+    <span class="nav-title">Oracles, Linting &amp; Core Tools</span>
   </a>
   
 </nav>

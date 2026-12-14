@@ -21,6 +21,25 @@ Output excerpt from Go 1.26.3 on macOS arm64.
 
 Keep the reference model in the Go tests. A second copy of the state transitions would give the fuzzer an extra coverage signal.
 
+## Run with libFuzzer and the control
+
+With LLVM `clang` (on macOS, install Homebrew `llvm` because Apple Xcode
+`clang` omits `libclang_rt.fuzzer_osx.a`), run the `Makefile` targets from
+`combined-libfuzzer/`:
+
+```sh
+cd combined-libfuzzer
+make check    # compile Go c-archive with -d=libfuzzer + C syntax check
+make verify   # confirm libFuzzer sees 2 instrumented modules (Go + C)
+make fuzz     # fuzz with combined Go + C coverage (finds the canary)
+make control  # control: C compiled without -fsanitize=fuzzer (Go only)
+```
+
+In `make control`, `c/machine.c` is compiled without `-fsanitize=fuzzer`, so
+libFuzzer sees only Go coverage and runs out its 60-second budget without
+finding the five-transition bug. In `make fuzz`, combined Go and C counters
+guide the search to a crash artifact under `build/`.
+
 ## Machines
 
 `harness.go` builds two [fuzztape](https://github.com/tmc/fuzztape)
@@ -72,9 +91,9 @@ so a step is two bytes only while selectors stay in 0..3. The layout and
   to be kept in step with fuzztape's decoder by hand.
 - This arrangement gives up the native `go test -fuzz` UX: there is no
   `testing.F`, no typed `f.Fuzz` arguments, and no `testdata/fuzz`
-  corpus management — the entry point is a raw `LLVMFuzzerTestOneInput`
+  corpus management; the entry point is a raw `LLVMFuzzerTestOneInput`
   and corpus and crash handling are libFuzzer's. The
   [C coverage prototype](../ccoverexample/README.md) explores the opposite
   arrangement.
 
-[Next, check checkout totals](../fullstackshop/README.md)
+[Next, feed C coverage to Go](../ccoverexample/README.md)

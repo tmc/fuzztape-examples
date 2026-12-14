@@ -3,16 +3,16 @@ title: Experimental tools and drivers
 description: Inspect a failure byte by byte, check how often it repeats, or drive a browser, terminal or service from a Go test.
 ---
 
-The companion repository `github.com/tmc/fuzztape-exp` contains
-experimental tools for Fuzztape. APIs may change or disappear. Some tools
-use nested Go modules and local dependencies. Check the tool's `go.mod`
-and your workspace before running a command. The
+The companion repository [`github.com/tmc/fuzztape-ext`](https://github.com/tmc/fuzztape-ext) contains
+experimental tools and drivers for Fuzztape. APIs may change or disappear.
+Some tools use nested Go modules so heavier dependencies stay isolated.
+Check the tool's `go.mod` before running a command. The
 [public quickstart](../quickstart.md) works without these tools.
 
 ## Inspect a failure offline
 
-From a local `fuzztape-exp` checkout with Go 1.26 and the project's
-dependencies available, write a new HTML file with the built-in examples.
+From a `github.com/tmc/fuzztape-ext` checkout with Go 1.26, write a new
+HTML file with the built-in examples.
 
 ```sh
 go run ./cmd/fuzztape-view -o review.html
@@ -46,7 +46,7 @@ fixed versions.
 | How often does it reproduce? | Use `flaky.Replay` to count hits. Set a minimum hit rate when shrinking. |
 | Does each event match the spec? | Use `statechart.Machine` to compare observations after each event. A missing transition fails the case. |
 | Where do I get a first model? | [Learn a lock](../statechart-learn-walkthrough.md) or [recover a Bubble Tea list](../bubbles-list-recovery.md) from observed behavior. |
-| Which inputs reach this block? | Record coverage per seed and open the results with `covbridge.LoadCorpus`. |
+| Which inputs reach this block? | Record coverage per seed and open the results with `seedcover.LoadCorpus`. |
 
 For more options, see [oracles and core tools](oracles-and-tools.md),
 [application and protocol drivers](app-and-cloud-drivers.md) and

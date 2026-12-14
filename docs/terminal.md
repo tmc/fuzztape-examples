@@ -3,6 +3,12 @@ title: Close a stuck help dialog
 description: Open help with ? and press Esc. A real terminal test catches the dialog that stays on screen.
 ---
 
+> [!NOTE]
+> **Extension walkthrough:** This page uses `tuitest` from the companion
+> [`github.com/tmc/fuzztape-ext`](https://github.com/tmc/fuzztape-ext)
+> repository on a host with PTY support. For a standalone Go test using only
+> published `fuzztape v0.5.0`, start with the [quickstart](quickstart.md).
+
 The list should be visible again after Esc. A planted bug in this
 `tview` application consumes the key but leaves the help dialog open.
 
@@ -20,10 +26,9 @@ puts the check at the point where the rule applies.
 
 ## Find the failure
 
-From a local `fuzztape-exp` workspace with the `tuitest` and
-`tuitest/examples/tviewtest` modules, use a host with PTY support.
-The recorded run used macOS, `fuzztape-exp` at `360af83` and core at
-`0f5ab129`. For a test using the public release, see the
+From a [`github.com/tmc/fuzztape-ext`](https://github.com/tmc/fuzztape-ext)
+checkout with the `tuitest` and `tuitest/examples/tviewtest` modules, use a
+host with PTY support. For a test using the public release alone, see the
 [cache quickstart](quickstart.md).
 
 ```sh

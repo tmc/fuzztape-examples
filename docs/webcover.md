@@ -3,6 +3,13 @@ title: Follow a click into Go
 description: Trace the Place order button through an HTTP request to the line that records the order, then look up that line in reverse.
 ---
 
+> [!NOTE]
+> **Recorded walkthrough (local workspace prerequisites):** Reproducing this
+> run requires [`github.com/tmc/fuzztape-ext`](https://github.com/tmc/fuzztape-ext)
+> (`webcover` and `seedcover`), a local browser binary, and unpublished local
+> `cdp`/`covutil` checkouts. For a runnable standalone Go test on published
+> `fuzztape v0.5.0`, start with the [quickstart](quickstart.md).
+
 Which action covered the checkout handler? The browser saw a confirmation
 at step 13. The action that started the request happened one step earlier.
 
@@ -29,11 +36,12 @@ callback can run its enclosing code without executing its body.
 ## Generate a report
 
 This is a local workspace example. The recorded run used Go 1.26.3,
-Brave on macOS, `fuzztape-examples` at `1609069`, core at `080e686f`,
-`cdp` at `65358b4` and `covutil` at `b963cc6b02`. It also required
-local `webcover` and `covbridge` modules. If you have those checkouts,
-start in `fuzztape-exp/webcover` and check the paths in `go.work.example`.
-Use only trusted scripts.
+Brave on macOS, `fuzztape-examples` at `1609069`, unreleased core at
+`080e686f`, and local `cdp` and `covutil` checkouts alongside the
+`webcover` and `seedcover` modules in
+[`github.com/tmc/fuzztape-ext`](https://github.com/tmc/fuzztape-ext).
+If you have those checkouts, start in `fuzztape-ext/webcover` and check
+the paths in `go.work.example`. Use only trusted scripts.
 
 ```sh
 test -f go.work || cp go.work.example go.work

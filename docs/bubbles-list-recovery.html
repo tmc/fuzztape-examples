@@ -2212,78 +2212,6 @@ html[data-theme="dark"] .ft-print-hero img {
   
 
   
-    <li class="nav-group">Interface walkthroughs</li>
-    
-      
-<ul class="nav-list">
-
-  
-    <li class="nav-item level-1">
-      <a href="browser.html">
-        
-        Why is Alice on Bob&#39;s page?
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="terminal.html">
-        
-        Close a stuck help dialog
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="webcover.html">
-        
-        Follow a click into Go
-      </a>
-      
-    </li>
-  
-
-</ul>
-
-    
-  
-
-  
-    <li class="nav-group">Statechart discovery</li>
-    
-      
-<ul class="nav-list">
-
-  
-    <li class="nav-item level-1">
-      <a href="statechart-learn-walkthrough.html">
-        
-        Learn a combination lock
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="bubbles-list-recovery.html" class="active" aria-current="page">
-        
-        Recover a Bubble Tea list
-      </a>
-      
-    </li>
-  
-
-</ul>
-
-    
-  
-
-  
     <li class="nav-group">Featured examples</li>
     
       
@@ -2334,6 +2262,16 @@ html[data-theme="dark"] .ft-print-hero img {
       <a href="native-coverage.html">
         
         See inside a C parser
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="fuzzing-c-libraries.html">
+        
+        Fuzzing C Libraries
       </a>
       
     </li>
@@ -2396,6 +2334,67 @@ html[data-theme="dark"] .ft-print-hero img {
   
 
   
+    <li class="nav-group">Extension walkthroughs</li>
+    
+      
+<ul class="nav-list">
+
+  
+    <li class="nav-item level-1">
+      <a href="browser.html">
+        
+        Why is Alice on Bob&#39;s page?
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="terminal.html">
+        
+        Close a stuck help dialog
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="webcover.html">
+        
+        Follow a click into Go
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="statechart-learn-walkthrough.html">
+        
+        Learn a combination lock
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="bubbles-list-recovery.html" class="active" aria-current="page">
+        
+        Recover a Bubble Tea list
+      </a>
+      
+    </li>
+  
+
+</ul>
+
+    
+  
+
+  
     <li class="nav-group">Reference</li>
     
       
@@ -2405,7 +2404,7 @@ html[data-theme="dark"] .ft-print-hero img {
     <li class="nav-item level-1">
       <a href="api-reference.html">
         
-        API preview (v0.6.0)
+        API reference (v0.5.0)
       </a>
       
     </li>
@@ -2416,16 +2415,6 @@ html[data-theme="dark"] .ft-print-hero img {
       <a href="cli.html">
         
         Test flags and CLI
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="exp/README.html">
-        
-        Experimental tools and drivers
       </a>
       
     </li>
@@ -2451,6 +2440,46 @@ html[data-theme="dark"] .ft-print-hero img {
     </li>
   
 
+  
+    <li class="nav-item level-1">
+      <a href="exp/README.html">
+        
+        Experimental tools and drivers
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="exp/oracles-and-tools.html">
+        
+        Oracles, Linting &amp; Core Tools
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="exp/app-and-cloud-drivers.html">
+        
+        Application, Protocol &amp; Cloud Drivers
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="exp/ui-net-and-gpu-drivers.html">
+        
+        UI, Network &amp; GPU Drivers
+      </a>
+      
+    </li>
+  
+
 </ul>
 
     
@@ -2468,7 +2497,7 @@ html[data-theme="dark"] .ft-print-hero img {
 <nav class="breadcrumb" aria-label="Breadcrumb">
   <ol>
     
-    <li><a href="statechart-learn-walkthrough.html">Statechart discovery</a></li>
+    <li><a href="browser.html">Extension walkthroughs</a></li>
     
     
     <li aria-current="page">Recover a Bubble Tea list</li>
@@ -2480,6 +2509,14 @@ html[data-theme="dark"] .ft-print-hero img {
             
 <h1 id="recover-a-bubble-tea-list">Recover a Bubble Tea list</h1>
 <p>Discover when help can open in bubbles/list, check a broken rule and try autoproj on a four-page paginator.</p>
+<div class="admonition adm-note">
+<p><strong>Recorded walkthrough (extension + local prototype prerequisites):</strong> The
+<code>autoproj</code> paginator tests run from the <code>autoproj</code> module in
+<a href="https://github.com/tmc/fuzztape-ext"><code>github.com/tmc/fuzztape-ext</code></a> on
+published <code>fuzztape v0.5.0</code>. The two-region <code>bubbles/list</code> experiment uses
+an unpublished local <code>tuisclearn</code> prototype and <code>sc</code> CLI. For a standalone
+<code>v0.5.0</code> test, start with the <a href="quickstart.html">quickstart</a>.</p>
+</div>
 <p>Press <code>?</code> while browsing a list and help expands. Press <code>/</code> first
 and the same key goes to the filter. A planted bug lets help expand
 while you type.</p>
@@ -2548,9 +2585,10 @@ to name each state.</p>
 Pressing Left on page 1 reaches the first page. On page 2 it stays
 in the middle. The learner recovers the guard <code>Page &lt;= 1</code> for
 moving from the middle to the first page.</p>
-<p>Run these tests from the <code>autoproj</code> module in the local
-<code>fuzztape-exp</code> checkout at <code>6823728</code>. That revision uses published
-Fuzztape v0.5.0 without a workspace or local replacements.</p>
+<p>Run these tests from the <code>autoproj</code> module in a
+<a href="https://github.com/tmc/fuzztape-ext"><code>github.com/tmc/fuzztape-ext</code></a>
+checkout. That module uses published Fuzztape v0.5.0 without a workspace or
+local replacements.</p>
 <div class="md-code" data-language="Shell">
 <span class="md-code-lang" aria-hidden="true">Shell</span>
 <pre class="chroma"><code><span class="line"><span class="cl"><span class="nv">GOWORK</span><span class="o">=</span>off go <span class="nb">test</span> -v -count<span class="o">=</span><span class="m">1</span> . <span class="se">\
@@ -2561,7 +2599,7 @@ Fuzztape v0.5.0 without a workspace or local replacements.</p>
 <p>The second test should pass because it detects deliberately
 corrupted guards in both the list and viewport models.</p>
 <h2 id="reproduce-the-local-list-experiment">Reproduce the local list experiment</h2>
-<p>The two-region list chart uses a separate <code>tuisclearn</code> prototype
+<p>The two-region list chart uses an unpublished local <code>tuisclearn</code> prototype
 with unreleased Fuzztape v0.6.0 code (<code>080e686fa</code>). From the
 prototype root, point <code>SC</code> at the <code>sc</code> executable built in the
 <a href="statechart-learn-walkthrough.html">lock walkthrough</a>.</p>
@@ -2579,7 +2617,7 @@ actually sees, <a href="terminal.html">drive a terminal</a> and read its screen.
             
 
 <footer class="page-footer">
-    <div class="last-updated">Last updated: 2026-12-13</div>
+    <div class="last-updated">Last updated: 2026-12-14</div>
     
 </footer>
 
@@ -2594,9 +2632,9 @@ actually sees, <a href="terminal.html">drive a terminal</a> and read its screen.
   </a>
   
   
-  <a href="../ttlcache/README.html" class="nav-next" rel="next">
+  <a href="api-reference.html" class="nav-next" rel="next">
     <span class="nav-label">Next</span>
-    <span class="nav-title">Shrink a stale timer bug</span>
+    <span class="nav-title">API reference (v0.5.0)</span>
   </a>
   
 </nav>

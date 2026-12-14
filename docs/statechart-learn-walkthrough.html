@@ -2212,78 +2212,6 @@ html[data-theme="dark"] .ft-print-hero img {
   
 
   
-    <li class="nav-group">Interface walkthroughs</li>
-    
-      
-<ul class="nav-list">
-
-  
-    <li class="nav-item level-1">
-      <a href="browser.html">
-        
-        Why is Alice on Bob&#39;s page?
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="terminal.html">
-        
-        Close a stuck help dialog
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="webcover.html">
-        
-        Follow a click into Go
-      </a>
-      
-    </li>
-  
-
-</ul>
-
-    
-  
-
-  
-    <li class="nav-group">Statechart discovery</li>
-    
-      
-<ul class="nav-list">
-
-  
-    <li class="nav-item level-1">
-      <a href="statechart-learn-walkthrough.html" class="active" aria-current="page">
-        
-        Learn a combination lock
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="bubbles-list-recovery.html">
-        
-        Recover a Bubble Tea list
-      </a>
-      
-    </li>
-  
-
-</ul>
-
-    
-  
-
-  
     <li class="nav-group">Featured examples</li>
     
       
@@ -2334,6 +2262,16 @@ html[data-theme="dark"] .ft-print-hero img {
       <a href="native-coverage.html">
         
         See inside a C parser
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="fuzzing-c-libraries.html">
+        
+        Fuzzing C Libraries
       </a>
       
     </li>
@@ -2396,6 +2334,67 @@ html[data-theme="dark"] .ft-print-hero img {
   
 
   
+    <li class="nav-group">Extension walkthroughs</li>
+    
+      
+<ul class="nav-list">
+
+  
+    <li class="nav-item level-1">
+      <a href="browser.html">
+        
+        Why is Alice on Bob&#39;s page?
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="terminal.html">
+        
+        Close a stuck help dialog
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="webcover.html">
+        
+        Follow a click into Go
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="statechart-learn-walkthrough.html" class="active" aria-current="page">
+        
+        Learn a combination lock
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="bubbles-list-recovery.html">
+        
+        Recover a Bubble Tea list
+      </a>
+      
+    </li>
+  
+
+</ul>
+
+    
+  
+
+  
     <li class="nav-group">Reference</li>
     
       
@@ -2405,7 +2404,7 @@ html[data-theme="dark"] .ft-print-hero img {
     <li class="nav-item level-1">
       <a href="api-reference.html">
         
-        API preview (v0.6.0)
+        API reference (v0.5.0)
       </a>
       
     </li>
@@ -2416,16 +2415,6 @@ html[data-theme="dark"] .ft-print-hero img {
       <a href="cli.html">
         
         Test flags and CLI
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="exp/README.html">
-        
-        Experimental tools and drivers
       </a>
       
     </li>
@@ -2451,6 +2440,46 @@ html[data-theme="dark"] .ft-print-hero img {
     </li>
   
 
+  
+    <li class="nav-item level-1">
+      <a href="exp/README.html">
+        
+        Experimental tools and drivers
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="exp/oracles-and-tools.html">
+        
+        Oracles, Linting &amp; Core Tools
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="exp/app-and-cloud-drivers.html">
+        
+        Application, Protocol &amp; Cloud Drivers
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="exp/ui-net-and-gpu-drivers.html">
+        
+        UI, Network &amp; GPU Drivers
+      </a>
+      
+    </li>
+  
+
 </ul>
 
     
@@ -2468,7 +2497,7 @@ html[data-theme="dark"] .ft-print-hero img {
 <nav class="breadcrumb" aria-label="Breadcrumb">
   <ol>
     
-    <li>Statechart discovery</li>
+    <li><a href="browser.html">Extension walkthroughs</a></li>
     
     
     <li aria-current="page">Learn a combination lock</li>
@@ -2480,6 +2509,13 @@ html[data-theme="dark"] .ft-print-hero img {
             
 <h1 id="learn-a-combination-lock">Learn a combination lock</h1>
 <p>Use Mealy L* to learn a statechart from a Go system. See which inputs expose a wrong prediction.</p>
+<div class="admonition adm-note">
+<p><strong>Recorded walkthrough (local/extension prerequisites):</strong> Reproducing these
+experiments requires the <code>statechart</code> module in
+<a href="https://github.com/tmc/fuzztape-ext"><code>github.com/tmc/fuzztape-ext</code></a> plus an
+external <code>sc</code> CLI checkout (not bundled with published <code>fuzztape v0.5.0</code>).
+For a standalone Go test on <code>v0.5.0</code>, start with the <a href="quickstart.html">quickstart</a>.</p>
+</div>
 <p>The lock opens on <code>a a b a</code>. A deliberately broken chart predicts
 “closed” on the final key. Try the same four keys after correcting
 that one output.</p>
@@ -2541,14 +2577,14 @@ result can change what the next key does. If two displays look
 identical to the learner but only one represents zero, expose that
 distinction and test again.</p>
 <h2 id="reproduce-the-local-experiment">Reproduce the local experiment</h2>
-<p>These tests use the prototype <code>statechart</code> module in the Fuzztape
-checkout at <code>45023fb2</code> and <code>sc</code> at <code>f83c2841</code>. They require local
-code from the unreleased v0.6.0 work. The published v0.5.0 module
-alone cannot run them.</p>
-<p>From the prototype’s <code>statechart</code> directory, set <code>SC_ROOT</code> to the
-absolute path of the matching <code>sc</code> checkout. Check that the module’s
-local <code>replace</code> directives point to that checkout and the parent
-Fuzztape directory.</p>
+<p>The <code>statechart</code> module now lives in
+<a href="https://github.com/tmc/fuzztape-ext"><code>github.com/tmc/fuzztape-ext</code></a>
+(<code>statechart/learn</code>). Reproducing the original recorded run also requires a
+local <code>sc</code> CLI checkout and cannot be run with published <code>fuzztape v0.5.0</code>
+alone.</p>
+<p>From the <code>statechart</code> directory in a <code>fuzztape-ext</code> checkout, set <code>SC_ROOT</code>
+to the absolute path of a matching <code>sc</code> checkout. Check that any local
+<code>replace</code> directives point to your checkouts.</p>
 <div class="md-code" data-language="Shell">
 <span class="md-code-lang" aria-hidden="true">Shell</span>
 <pre class="chroma"><code><span class="line"><span class="cl"><span class="nb">export</span> <span class="nv">GOWORK</span><span class="o">=</span>off
@@ -2568,7 +2604,7 @@ when two parts of the interface change independently.</p>
             
 
 <footer class="page-footer">
-    <div class="last-updated">Last updated: 2026-12-13</div>
+    <div class="last-updated">Last updated: 2026-12-14</div>
     
 </footer>
 

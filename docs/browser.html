@@ -2212,78 +2212,6 @@ html[data-theme="dark"] .ft-print-hero img {
   
 
   
-    <li class="nav-group">Interface walkthroughs</li>
-    
-      
-<ul class="nav-list">
-
-  
-    <li class="nav-item level-1">
-      <a href="browser.html" class="active" aria-current="page">
-        
-        Why is Alice on Bob&#39;s page?
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="terminal.html">
-        
-        Close a stuck help dialog
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="webcover.html">
-        
-        Follow a click into Go
-      </a>
-      
-    </li>
-  
-
-</ul>
-
-    
-  
-
-  
-    <li class="nav-group">Statechart discovery</li>
-    
-      
-<ul class="nav-list">
-
-  
-    <li class="nav-item level-1">
-      <a href="statechart-learn-walkthrough.html">
-        
-        Learn a combination lock
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="bubbles-list-recovery.html">
-        
-        Recover a Bubble Tea list
-      </a>
-      
-    </li>
-  
-
-</ul>
-
-    
-  
-
-  
     <li class="nav-group">Featured examples</li>
     
       
@@ -2334,6 +2262,16 @@ html[data-theme="dark"] .ft-print-hero img {
       <a href="native-coverage.html">
         
         See inside a C parser
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="fuzzing-c-libraries.html">
+        
+        Fuzzing C Libraries
       </a>
       
     </li>
@@ -2396,6 +2334,67 @@ html[data-theme="dark"] .ft-print-hero img {
   
 
   
+    <li class="nav-group">Extension walkthroughs</li>
+    
+      
+<ul class="nav-list">
+
+  
+    <li class="nav-item level-1">
+      <a href="browser.html" class="active" aria-current="page">
+        
+        Why is Alice on Bob&#39;s page?
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="terminal.html">
+        
+        Close a stuck help dialog
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="webcover.html">
+        
+        Follow a click into Go
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="statechart-learn-walkthrough.html">
+        
+        Learn a combination lock
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="bubbles-list-recovery.html">
+        
+        Recover a Bubble Tea list
+      </a>
+      
+    </li>
+  
+
+</ul>
+
+    
+  
+
+  
     <li class="nav-group">Reference</li>
     
       
@@ -2405,7 +2404,7 @@ html[data-theme="dark"] .ft-print-hero img {
     <li class="nav-item level-1">
       <a href="api-reference.html">
         
-        API preview (v0.6.0)
+        API reference (v0.5.0)
       </a>
       
     </li>
@@ -2416,16 +2415,6 @@ html[data-theme="dark"] .ft-print-hero img {
       <a href="cli.html">
         
         Test flags and CLI
-      </a>
-      
-    </li>
-  
-
-  
-    <li class="nav-item level-1">
-      <a href="exp/README.html">
-        
-        Experimental tools and drivers
       </a>
       
     </li>
@@ -2451,6 +2440,46 @@ html[data-theme="dark"] .ft-print-hero img {
     </li>
   
 
+  
+    <li class="nav-item level-1">
+      <a href="exp/README.html">
+        
+        Experimental tools and drivers
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="exp/oracles-and-tools.html">
+        
+        Oracles, Linting &amp; Core Tools
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="exp/app-and-cloud-drivers.html">
+        
+        Application, Protocol &amp; Cloud Drivers
+      </a>
+      
+    </li>
+  
+
+  
+    <li class="nav-item level-1">
+      <a href="exp/ui-net-and-gpu-drivers.html">
+        
+        UI, Network &amp; GPU Drivers
+      </a>
+      
+    </li>
+  
+
 </ul>
 
     
@@ -2468,7 +2497,7 @@ html[data-theme="dark"] .ft-print-hero img {
 <nav class="breadcrumb" aria-label="Breadcrumb">
   <ol>
     
-    <li>Interface walkthroughs</li>
+    <li>Extension walkthroughs</li>
     
     
     <li aria-current="page">Why is Alice on Bob&#39;s page?</li>
@@ -2480,6 +2509,13 @@ html[data-theme="dark"] .ft-print-hero img {
             
 <h1 id="why-is-alice-on-bob-s-page">Why is Alice on Bob&rsquo;s page?</h1>
 <p>Click two profiles and deliver the replies in reverse order. Once both requests finish, the profile should match the selection.</p>
+<div class="admonition adm-note">
+<p><strong>Extension walkthrough:</strong> This page uses <code>browsertest</code> from the companion
+<a href="https://github.com/tmc/fuzztape-ext"><code>github.com/tmc/fuzztape-ext</code></a>
+repository and a local Chromium-family browser (Brave, Chrome, or Chromium).
+For a standalone Go test using only published <code>fuzztape v0.5.0</code>, start with
+the <a href="quickstart.html">quickstart</a>.</p>
+</div>
 <p>The second click selects Bob immediately. His reply arrives first, so the
 page looks right. Then Alice&rsquo;s reply overwrites his profile.</p>
 <h2 id="control-the-order-of-replies">Control the order of replies</h2>
@@ -2523,11 +2559,10 @@ profile loads. The test compares the two fields only once all pending
 requests have settled. The repair numbers each selection and discards a
 reply if its number no longer matches the latest one.</p>
 <h2 id="replay-the-race">Replay the race</h2>
-<p>These commands require a local <code>fuzztape-exp</code> workspace with the
-<code>browsertest</code> module, a replay-capable core and Brave, Chrome or Chromium.
-The recorded run used <code>fuzztape-exp</code> at <code>360af83</code> and core at <code>0f5ab129</code>.
+<p>These commands require a <a href="https://github.com/tmc/fuzztape-ext"><code>github.com/tmc/fuzztape-ext</code></a>
+checkout with the <code>browsertest</code> module and Brave, Chrome, or Chromium.
 The <a href="quickstart.html">public quickstart</a> needs neither checkout.</p>
-<p>From the workspace root, run the faulty page. Expect the test to fail.</p>
+<p>From the <code>fuzztape-ext</code> root, run the faulty page. Expect the test to fail.</p>
 <div class="md-code" data-language="Shell">
 <span class="md-code-lang" aria-hidden="true">Shell</span>
 <pre class="chroma"><code><span class="line"><span class="cl"><span class="nb">unset</span> FUZZTAPE_BROWSER_SEEDS
@@ -2550,12 +2585,10 @@ it at the <code>read</code> prompt, then run both commands with the same token.<
 <p>In five separate faulty runs, each replay executed once and showed Alice
 with Bob selected. The fixed replay executed once and passed.</p>
 <h2 id="when-replay-runs-zero-cases">When replay runs zero cases</h2>
-<p>A token requires the same full Go test name, including any subtest.
-The original wrapper recorded <code>seed-1</code> and tried to replay it under
-<code>replay-1</code>. The token check rejected the name before executing the case.
-The commands above use the same top-level test throughout. A local fix
-to the wrapper also passed five replays by preserving the original
-subtest name in fresh processes.</p>
+<p>A replay token encodes the full Go test name, including any subtest path,
+and rejects a replay invoked under a different test or subtest name before
+executing the case. Keep the <code>-run</code> target identical between the recording
+and replay commands so the token matches.</p>
 <p>The gate controls response order. It leaves browser scheduling and
 timeouts to the environment. For a different question about a click,
 <a href="webcover.html">follow it into the Go handler</a>.</p>
@@ -2564,7 +2597,7 @@ timeouts to the environment. For a different question about a click,
             
 
 <footer class="page-footer">
-    <div class="last-updated">Last updated: 2026-12-13</div>
+    <div class="last-updated">Last updated: 2026-12-14</div>
     
 </footer>
 
@@ -2573,9 +2606,9 @@ timeouts to the environment. For a different question about a click,
 
 <nav class="page-nav" aria-label="Page navigation">
   
-  <a href="ci.html" class="nav-prev" rel="prev">
+  <a href="field-guide/04-synctest-dpor.html" class="nav-prev" rel="prev">
     <span class="nav-label">Previous</span>
-    <span class="nav-title">Keep a regression in CI</span>
+    <span class="nav-title">4. Control the schedule</span>
   </a>
   
   

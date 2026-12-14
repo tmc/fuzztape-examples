@@ -67,10 +67,10 @@ names, so keep the argument assertions in `TestCacheRefreshReplay` too.
 | What you see | What to check |
 | --- | --- |
 | `pass` | The fixed machine accepted this input. Run the full suite for other cases. |
-| `failure` | Read the failing check and post-op states (`Record.State`). The input still exposes a bug. |
+| `failure` | Read the failing check and op trace (`Result.Failure` and `Result.Records`). The input still exposes a bug. |
 | `rejected` | Check the test name, op order, weights and selection rules before drawing conclusions. |
 | `health` | Inspect `failed`, `summary` and any `failures`. A healthy run can emit this record too. |
-| No new record | Confirm the test ran. `Run` and `Prop` report results. `Machine.Fuzz` does not write these records. |
+| No new record | Confirm the test ran. `Machine.Run` reports results. `Machine.Fuzz` does not write these records. |
 
 ## Require a verdict in CI
 

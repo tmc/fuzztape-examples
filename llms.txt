@@ -14,17 +14,6 @@
 - [Shrink and replay a failure](docs/replay.html): Shrink a saved TTL cache regression with Machine.Shrink, replay its verified ft1_ token against a fix, and check the -fuzztape.report JSONL verdict.
 - [Keep a regression in CI](docs/ci.html): Check that the repaired v0.5.0 cache replays a saved input through both Go entry points.
 
-## Interface walkthroughs
-
-- [Why is Alice on Bob's page?](docs/browser.html): Click two profiles and deliver the replies in reverse order. Once both requests finish, the profile should match the selection.
-- [Close a stuck help dialog](docs/terminal.html): Open help with ? and press Esc. A real terminal test catches the dialog that stays on screen.
-- [Follow a click into Go](docs/webcover.html): Trace the Place order button through an HTTP request to the line that records the order, then look up that line in reverse.
-
-## Statechart discovery
-
-- [Learn a combination lock](docs/statechart-learn-walkthrough.html): Use Mealy L* to learn a statechart from a Go system. See which inputs expose a wrong prediction.
-- [Recover a Bubble Tea list](docs/bubbles-list-recovery.html): Discover when help can open in bubbles/list, check a broken rule and try autoproj on a four-page paginator.
-
 ## Featured examples
 
 - [Shrink a stale timer bug](ttlcache/README.html): A cache drops a fresh entry one tick early. Reduce twelve calls to three and see why an empty string exposes the bug.
@@ -32,6 +21,7 @@
 - [Lose a write on reopen](walstore/README.html): A crash leaves a partial record in a write-ahead log. Find the later write it hides and check recovery with a Go model and a TLA+ spec.
 - [Dequeue one item twice](workqueue/README.html): Replay two overlapping calls and use their return values to catch a bug that leaves the queue empty.
 - [See inside a C parser](docs/native-coverage.html): Use a Go test to check packet checksums and C coverage to guide the search for new cases.
+- [Fuzzing C Libraries](docs/fuzzing-c-libraries.html): Compare four arrangements for fuzzing stateful C libraries from Go with fuzztape, from native go test -fuzz to combined libFuzzer and pinned-overlay C coverage.
 
 ## Field guide
 
@@ -40,13 +30,24 @@
 - [3. Test the test](docs/field-guide/03-negative-controls.html): Distinguish replay, fresh discovery and operation counts by checking a known defect against a clean implementation.
 - [4. Control the schedule](docs/field-guide/04-synctest-dpor.html): Separate virtual time, worker selection and legal histories in a concurrent queue and snapshot cache.
 
+## Extension walkthroughs
+
+- [Why is Alice on Bob's page?](docs/browser.html): Click two profiles and deliver the replies in reverse order. Once both requests finish, the profile should match the selection.
+- [Close a stuck help dialog](docs/terminal.html): Open help with ? and press Esc. A real terminal test catches the dialog that stays on screen.
+- [Follow a click into Go](docs/webcover.html): Trace the Place order button through an HTTP request to the line that records the order, then look up that line in reverse.
+- [Learn a combination lock](docs/statechart-learn-walkthrough.html): Use Mealy L* to learn a statechart from a Go system. See which inputs expose a wrong prediction.
+- [Recover a Bubble Tea list](docs/bubbles-list-recovery.html): Discover when help can open in bubbles/list, check a broken rule and try autoproj on a four-page paginator.
+
 ## Reference
 
-- [API preview (v0.6.0)](docs/api-reference.html): Choose an execution method, decode a tape, check outcomes, and look up the candidate's package and command interfaces.
+- [API reference (v0.5.0)](docs/api-reference.html): Choose an execution method, decode a tape, check outcomes, and look up Fuzztape v0.5.0 packages and commands.
 - [Test flags and CLI](docs/cli.html): Repeat a search, replay a saved case or list fuzz targets on Fuzztape v0.5.0.
-- [Experimental tools and drivers](docs/exp/README.html): Inspect a failure byte by byte, check how often it repeats, or drive a browser, terminal or service from a Go test.
 - [Agent cheat sheet](docs/cheat-sheet.html): Copy a model-based test, keep candidate order deterministic, and verify what a passing result covers.
 - [More examples](docs/more-examples.html): Find a test to adapt, a driver for your system, or the measurements behind a native coverage example.
+- [Experimental tools and drivers](docs/exp/README.html): Inspect a failure byte by byte, check how often it repeats, or drive a browser, terminal or service from a Go test.
+- [Oracles, Linting & Core Tools](docs/exp/oracles-and-tools.html): Pure-Go root packages in fuzztape-ext for anti-vacuity, temporal properties, linearizability, flakiness, and synctest networking.
+- [Application, Protocol & Cloud Drivers](docs/exp/app-and-cloud-drivers.html): Nested-module fuzztape-ext drivers for Temporal workflows, OpenFGA/ReBAC, Kubernetes controllers, etcd Raft + TLA+, Go CLIs, and Machine scaffolding.
+- [UI, Network & GPU Drivers](docs/exp/ui-net-and-gpu-drivers.html): Nested-module fuzztape-ext drivers for headless browsers, terminal TUIs, macOS Accessibility, Linux netem, CPU-only CUDA mocks, and NVBit GPU coverage.
 
 ## Other
 
@@ -59,10 +60,6 @@
 - [Design: dSYM Attribution](ccoverexample/design/DYLIB_DSYM_ATTRIBUTION.html): Proposed reporting design for mapping sanitizer-instrumented dylib guard IDs to source locations using matching dSYM bundles and sidecar records.
 - [Design: External C Coverage](ccoverexample/design/EXTERNAL_C_COVERAGE.html): Design note for importing synchronous C sanitizer coverage counters into Go's native go test -fuzz loop via a minimal internal/fuzz overlay.
 - [Combine Go and C counters](combined-libfuzzer/README.html): The C state machine must respect a change in state even when operations overlap in meaning.
-- [Application, Protocol & Cloud Drivers](docs/exp/app-and-cloud-drivers.html): Nested-module fuzztape-exp drivers for Temporal workflows, OpenFGA/ReBAC, Kubernetes controllers, etcd Raft + TLA+, Go CLIs, and Machine scaffolding.
-- [Oracles, Linting & Core Tools](docs/exp/oracles-and-tools.html): Pure-Go root packages in fuzztape-exp for anti-vacuity, temporal properties, linearizability, flakiness, and synctest networking.
-- [UI, Network & GPU Drivers](docs/exp/ui-net-and-gpu-drivers.html): Nested-module fuzztape-exp drivers for headless browsers, terminal TUIs, macOS Accessibility, Linux netem, CPU-only CUDA mocks, and NVBit GPU coverage.
-- [Fuzzing C Libraries](docs/fuzzing-c-libraries.html): Compare four arrangements for fuzzing stateful C libraries from Go with fuzztape, from native go test -fuzz to combined libFuzzer and pinned-overlay C coverage.
 - [Writing an example](docs/style.html): House style and local checks for contributors to the Fuzztape examples.
 - [Check checkout totals](fullstackshop/README.html): A checkout token must create at most one order. A discount must leave a nonnegative total.
 - [Check HTTP responses and state](httpapi/README.html): The notes service must return a response consistent with its stored notes.
