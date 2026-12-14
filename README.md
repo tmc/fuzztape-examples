@@ -61,7 +61,8 @@ with published v0.5.0. The C parser has its own module and needs a C compiler.
 - [Follow a checkout click to a line of Go](docs/webcover.md).
 
 The site lets you step through recorded runs. Running the underlying
-tests requires [experimental packages](docs/exp/README.md) from local checkouts.
+tests requires companion packages from
+[`fuzztape-ext`](docs/exp/README.md).
 
 ## Contributing
 

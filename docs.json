@@ -25,28 +25,14 @@
         ]
       },
       {
-        "group": "Interface walkthroughs",
-        "pages": [
-          "docs/browser",
-          "docs/terminal",
-          "docs/webcover"
-        ]
-      },
-      {
-        "group": "Statechart discovery",
-        "pages": [
-          "docs/statechart-learn-walkthrough",
-          "docs/bubbles-list-recovery"
-        ]
-      },
-      {
         "group": "Featured examples",
         "pages": [
           "ttlcache/README",
           "framedstream/README",
           "walstore/README",
           "workqueue/README",
-          "docs/native-coverage"
+          "docs/native-coverage",
+          "docs/fuzzing-c-libraries"
         ]
       },
       {
@@ -59,13 +45,26 @@
         ]
       },
       {
+        "group": "Extension walkthroughs",
+        "pages": [
+          "docs/browser",
+          "docs/terminal",
+          "docs/webcover",
+          "docs/statechart-learn-walkthrough",
+          "docs/bubbles-list-recovery"
+        ]
+      },
+      {
         "group": "Reference",
         "pages": [
           "docs/api-reference",
           "docs/cli",
-          "docs/exp/README",
           "docs/cheat-sheet",
-          "docs/more-examples"
+          "docs/more-examples",
+          "docs/exp/README",
+          "docs/exp/oracles-and-tools",
+          "docs/exp/app-and-cloud-drivers",
+          "docs/exp/ui-net-and-gpu-drivers"
         ]
       }
     ]

@@ -12,7 +12,7 @@ Finish the [quickstart](quickstart.md) and keep the generated file under
 Run this Bash step from the tutorial module. Choose the saved regression
 you want to protect. This example expects exactly one file.
 
-```sh
+```bash
 set -euo pipefail
 files=(testdata/fuzz/FuzzCache/fuzztape-*)
 test "${#files[@]}" -eq 1

@@ -1,14 +1,14 @@
 ---
-title: API preview (v0.6.0)
-description: Choose an execution method, decode a tape, check outcomes, and look up the candidate's package and command interfaces.
+title: API reference (v0.5.0)
+description: Choose an execution method, decode a tape, check outcomes, and look up Fuzztape v0.5.0 packages and commands.
 ---
 
-Use `Machine.Run` for a stateful test, `Machine.Fuzz` for a Go fuzz
-target, and `Prop` for a single property. See the [working test](quickstart.md)
-or [copy a paired model](cheat-sheet.md).
+Use `Machine.Run` for a stateful test and `Machine.Fuzz` for a Go fuzz
+target. For a single-input property, see `github.com/tmc/fuzztape/exp/prop`.
+See the [working test](quickstart.md) or [copy a paired model](cheat-sheet.md).
 
-This reference uses Go 1.26.3 and the v0.6.0 candidate (local revision `080e686`).
-For all exported declarations in the version your module actually builds, run
+This reference matches published `github.com/tmc/fuzztape` `v0.5.0` on Go 1.26.3.
+For all exported declarations in the version your module builds, run
 `go doc -all github.com/tmc/fuzztape`. Append a package path such as `/model`
 to inspect a subpackage.
 
@@ -16,10 +16,8 @@ to inspect a subpackage.
 
 ```go
 func DecodeReplayToken(tok string) (test string, data []byte, err error)
-func Prop(t *testing.T, iters int, f func(*T))
 func (m Machine[S]) EncodeReplayToken(test string, data []byte) string
 func (m Machine[S]) Exec(data []byte) Result
-func (m Machine[S]) ExecTest(t *testing.T, data []byte) Result
 func (m Machine[S]) Fuzz(f *testing.F)
 func (m Machine[S]) Replay(t *testing.T, data []byte) bool
 func (m Machine[S]) Run(t *testing.T, iters int)
@@ -33,8 +31,7 @@ func (m Machine[S]) Trace(t *testing.T, data []byte) []string
 | `Run` | Replays saved seeds before random cases. Can shrink and save failures. `Health` checks the random cases. |
 | `Fuzz` | Registers a byte target with Go. Go controls the fuzz workers and minimization. |
 | `Replay` | Reports through a `replay` subtest and returns its success. |
-| `Exec` | Returns a `Result` with records and the first failure. A machine with `Bubble` set needs an existing bubble. |
-| `ExecTest` | Returns a result and supplies the bubble when required. Inspect `Result.Failure` yourself. |
+| `Exec` | Returns a `Result` with records and the first failure. A machine with `Bubble` set needs an existing `synctest.Test` bubble. |
 | `Shrink` | Tries smaller tapes against the predicate. With `nil`, matches the original failure. No confirmation runs or deadline. For a bubble machine, call inside a bubble. |
 | `Trace` and `Splits` | Decode names with rejection markers or operation offsets for [splicing](../walstore/README.md). |
 | `EncodeReplayToken` | Names the destination test. Decoding alone does not verify that the machine followed the same path. [Verify a replay](replay.md). |
@@ -70,7 +67,6 @@ func Const[V any](v V) Gen[V]
 func Duration(lo, hi time.Duration) Gen[time.Duration]
 func Float32() Gen[float32]
 func Float64() Gen[float64]
-func Float64Range(lo, hi float64) Gen[float64]
 func Int16() Gen[int16]
 func Int32() Gen[int32]
 func Int64() Gen[int64]
@@ -78,7 +74,6 @@ func Int8() Gen[int8]
 func IntRange(lo, hi int) Gen[int]
 func Map[A, B any](g Gen[A], f func(A) B) Gen[B]
 func OneOf[V any](gens ...Gen[V]) Gen[V]
-func Rune(tables ...*unicode.RangeTable) Gen[rune]
 func SliceOf[V any](g Gen[V], max int) Gen[[]V]
 func StringASCII(max int) Gen[string]
 func StringUTF8(max int) Gen[string]
@@ -118,15 +113,11 @@ before a complete first operation could be decoded. Check the counts before
 adjusting thresholds. [Measure individual operations](field-guide/03-negative-controls.md)
 when a rare path matters.
 
-The `Machine.Propose` hook offers new inputs during search. Use `Input.Patch` or
-`PatchBytes` to edit draws. Keep decoding independent of the proposal
-strategy. `T.Target` supplies a score to maximize and `T.Feature` marks
+During search, `T.Target` supplies a score to maximize and `T.Feature` marks
 a user-defined feature.
 
 ```go
 func (f *Failure) Error() string
-func (in Input) Patch(i int, v uint64) ([]byte, bool)
-func (in Input) PatchBytes(i int, b []byte) ([]byte, bool)
 func (o Outcome) String() string
 func NewT(tb testing.TB, data []byte) *T
 func (t *T) Cleanup(f func())
@@ -147,14 +138,16 @@ func (t *T) TempDir() string
 | Package | Use | Example |
 | --- | --- | --- |
 | `model` | Draw once, apply to two states with `Op` or `Do`, compare projections with `EqualFunc` | [Ledger](../transferledger/README.md) |
-| `faults` | Interpose a `ReadWriter` or `Conn` | [Frames](../framedstream/README.md) · [RPC](../netframe/README.md) |
+| `faults` | Interpose a `ReadWriter`, `Conn`, or `FS` | [Frames](../framedstream/README.md) · [RPC](../netframe/README.md) |
+| `crashfs` | Model a writable filesystem subject to tape-driven power cuts | [Log](../walstore/README.md) |
 | `budget` | Check allocations with `Alloc` or balance acquisition and release with `Ledger` | [Decoder](../boundedrecord/README.md) · [Pool](../leasepool/README.md) |
 | `stats` | Count applied and rejected operations with `Wrap` | [Cache](../ttlcache/README.md) |
 | `corpus` | Read, save or audit Go corpus files | [Seed checks](field-guide/03-negative-controls.md) |
 | `repro` and `splice` | Write a Go replay test or cross two tapes at operation boundaries | [Log](../walstore/README.md) |
 | `sched` and `linear` | Release workers and check histories against a sequential rule | [Queue](../workqueue/README.md) |
 | `tlaplus` and `history` | Check a trace against a spec or write and read JSONL events | [Log spec](../walstore/README.md) |
-| `regexgen` | Build a string generator with `Matching` | `go doc github.com/tmc/fuzztape/regexgen.Matching` |
-| `extcoverage` | Mark foreign counters in a generated table | [Native feedback](fuzzing-c-libraries.md) |
+| `exp/prop` | Check single-input properties with `Check` | `go doc github.com/tmc/fuzztape/exp/prop.Check` |
+| `exp/regexgen` | Build a string generator with `Matching` | `go doc github.com/tmc/fuzztape/exp/regexgen.Matching` |
+| `exp/extcoverage` | Experimental foreign-counter coverage table | [Native feedback](fuzzing-c-libraries.md) |
 
 See [Test flags and CLI](cli.md) for the published v0.5.0 commands.

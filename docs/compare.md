@@ -69,7 +69,9 @@ Choose the test boundary that lets you express the mistake.
 - To check that help closes after `?` and Esc, [inspect the settled terminal screen](terminal.md).
 - To find which click reached a line of Go, [trace a scripted checkout](webcover.md).
 
-These three examples use experimental tools outside the core Go library.
+These three examples use companion drivers from
+[`github.com/tmc/fuzztape-ext`](https://github.com/tmc/fuzztape-ext) outside
+the core Go library.
 
 ## I want to vary timing
 

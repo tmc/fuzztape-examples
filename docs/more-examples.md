@@ -20,16 +20,20 @@ contract below.
 
 ## When the test needs a Linux guest
 
-Use `faults.CrashFS` or `faults.Conn` when your Go code accepts a
+Use `crashfs.FS`, `faults.FS`, or `faults.Conn` when your Go code accepts a
 filesystem or a connection. If the behavior depends on what a compiled
 program does after a restart, try
-[fuzztape-linux](https://github.com/tmc/fuzztape-linux).
+[fuzztape-linux](https://tmc.github.io/fuzztape-linux/)
+([source](https://github.com/tmc/fuzztape-linux)).
 
 Its write-ahead log example runs a shell program in a Linux guest.
 Append a record, tear the last write and restart the guest on the same
 mounted files. A single read reveals whether recovery accepted the
-incomplete record. The repository includes a two-command quickstart,
-guest requirements and a note on distributing test binaries.
+incomplete record. Release `v0.4.1` installs with a single command
+(`go get github.com/tmc/fuzztape-linux/linuxtest@v0.4.1`) with no
+`go-linux` `replace` directive required; see the
+[fuzztape-linux docs](https://tmc.github.io/fuzztape-linux/) for guest
+requirements and examples.
 
 ## Drivers and coverage
 

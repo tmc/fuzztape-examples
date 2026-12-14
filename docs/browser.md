@@ -3,6 +3,13 @@ title: Why is Alice on Bob's page?
 description: Click two profiles and deliver the replies in reverse order. Once both requests finish, the profile should match the selection.
 ---
 
+> [!NOTE]
+> **Extension walkthrough:** This page uses `browsertest` from the companion
+> [`github.com/tmc/fuzztape-ext`](https://github.com/tmc/fuzztape-ext)
+> repository and a local Chromium-family browser (Brave, Chrome, or Chromium).
+> For a standalone Go test using only published `fuzztape v0.5.0`, start with
+> the [quickstart](quickstart.md).
+
 The second click selects Bob immediately. His reply arrives first, so the
 page looks right. Then Alice's reply overwrites his profile.
 
@@ -27,12 +34,11 @@ reply if its number no longer matches the latest one.
 
 ## Replay the race
 
-These commands require a local `fuzztape-exp` workspace with the
-`browsertest` module, a replay-capable core and Brave, Chrome or Chromium.
-The recorded run used `fuzztape-exp` at `360af83` and core at `0f5ab129`.
+These commands require a [`github.com/tmc/fuzztape-ext`](https://github.com/tmc/fuzztape-ext)
+checkout with the `browsertest` module and Brave, Chrome, or Chromium.
 The [public quickstart](quickstart.md) needs neither checkout.
 
-From the workspace root, run the faulty page. Expect the test to fail.
+From the `fuzztape-ext` root, run the faulty page. Expect the test to fail.
 
 ```sh
 unset FUZZTAPE_BROWSER_SEEDS
@@ -60,12 +66,10 @@ with Bob selected. The fixed replay executed once and passed.
 
 ## When replay runs zero cases
 
-A token requires the same full Go test name, including any subtest.
-The original wrapper recorded `seed-1` and tried to replay it under
-`replay-1`. The token check rejected the name before executing the case.
-The commands above use the same top-level test throughout. A local fix
-to the wrapper also passed five replays by preserving the original
-subtest name in fresh processes.
+A replay token encodes the full Go test name, including any subtest path,
+and rejects a replay invoked under a different test or subtest name before
+executing the case. Keep the `-run` target identical between the recording
+and replay commands so the token matches.
 
 The gate controls response order. It leaves browser scheduling and
 timeouts to the environment. For a different question about a click,

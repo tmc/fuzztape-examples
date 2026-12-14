@@ -3,6 +3,14 @@ title: Recover a Bubble Tea list
 description: Discover when help can open in bubbles/list, check a broken rule and try autoproj on a four-page paginator.
 ---
 
+> [!NOTE]
+> **Recorded walkthrough (extension + local prototype prerequisites):** The
+> `autoproj` paginator tests run from the `autoproj` module in
+> [`github.com/tmc/fuzztape-ext`](https://github.com/tmc/fuzztape-ext) on
+> published `fuzztape v0.5.0`. The two-region `bubbles/list` experiment uses
+> an unpublished local `tuisclearn` prototype and `sc` CLI. For a standalone
+> `v0.5.0` test, start with the [quickstart](quickstart.md).
+
 Press `?` while browsing a list and help expands. Press `/` first
 and the same key goes to the filter. A planted bug lets help expand
 while you type.
@@ -59,9 +67,10 @@ Pressing Left on page 1 reaches the first page. On page 2 it stays
 in the middle. The learner recovers the guard `Page <= 1` for
 moving from the middle to the first page.
 
-Run these tests from the `autoproj` module in the local
-`fuzztape-exp` checkout at `6823728`. That revision uses published
-Fuzztape v0.5.0 without a workspace or local replacements.
+Run these tests from the `autoproj` module in a
+[`github.com/tmc/fuzztape-ext`](https://github.com/tmc/fuzztape-ext)
+checkout. That module uses published Fuzztape v0.5.0 without a workspace or
+local replacements.
 
 ```sh
 GOWORK=off go test -v -count=1 . \
@@ -75,7 +84,7 @@ corrupted guards in both the list and viewport models.
 
 ## Reproduce the local list experiment
 
-The two-region list chart uses a separate `tuisclearn` prototype
+The two-region list chart uses an unpublished local `tuisclearn` prototype
 with unreleased Fuzztape v0.6.0 code (`080e686fa`). From the
 prototype root, point `SC` at the `sc` executable built in the
 [lock walkthrough](statechart-learn-walkthrough.md).

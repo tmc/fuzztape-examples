@@ -8,13 +8,13 @@ import (
 
 	"github.com/tmc/fuzztape"
 	"github.com/tmc/fuzztape-examples/fullstackshop"
-	"github.com/tmc/fuzztape-exp/browsertest"
+	"github.com/tmc/fuzztape-ext/browsertest"
 )
 
 // TestShopBrowserDefaultOps exercises the embedded checkout UI with
 // browsertest.DefaultOps and DefaultProperties (from work/exp-ui 13fb55f).
 //
-// Run with a local untracked go.work pointing at ~/tmp/fuzztape-exp/wt-ui:
+// Run with a local untracked go.work pointing at a github.com/tmc/fuzztape-ext checkout:
 //
 //	go test -tags=browserexp -v -run TestShopBrowserDefaultOps ./fullstackshop
 func TestShopBrowserDefaultOps(t *testing.T) {

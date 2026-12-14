@@ -155,7 +155,7 @@ Next, [keep this regression in CI](ci.md).
 ## Use the examples checkout
 
 To run the [full cache](../ttlcache/README.md), start at the root of
-`fuzztape-examples` on `next-v060`. The module pins published Fuzztape
+`fuzztape-examples` on `main`. The module pins published Fuzztape
 v0.5.0. The full example also draws values and variable time steps, so
 it uses a different tape from the scratch exercise.
 
@@ -168,6 +168,7 @@ Look for `94 → 26 bytes`. Next, [verify the replay token](replay.md)
 or [follow a write through a crash](field-guide/01-four-op-bug.md).
 
 Nested modules pin their own dependencies. The optional `browserexp`
-build tag needs a local browser driver. Go also looks for that driver
-during `go mod tidy`, so skip that command for the default examples.
-The [API preview](api-reference.md) covers unreleased v0.6.0 work.
+build tag needs a local `github.com/tmc/fuzztape-ext` checkout. Go also
+looks for that driver during `go mod tidy`, so skip that command for the
+default examples. See the [API reference](api-reference.md) for published
+v0.5.0 declarations.

@@ -5,7 +5,7 @@ description: Copy a model-based test, keep candidate order deterministic, and ve
 
 **Before editing**, identify the module with `go env GOMOD` and the
 dependency with `go list -m github.com/tmc/fuzztape`. Check for a local
-replacement. The [API reference](api-reference.md) describes the v0.6.0 candidate.
+replacement. The [API reference](api-reference.md) covers published v0.5.0.
 
 ## Start with a check you can falsify
 
@@ -84,7 +84,7 @@ both test runs as in the [cache walkthrough](quickstart.md#fix-the-timer-and-rep
 | Same bytes, different calls | Sort candidates, reset state in `Init`, draw time and faults from the tape. |
 | Both sides agree on a wrong answer | Draw once. Give the model a different representation. [Plant a fault](field-guide/03-negative-controls.md). |
 | Trace lacks arguments | Use `NewRecordedOp` or `T.RecordArgs`. |
-| Bubble fails in `Exec` | Use `ExecTest` and inspect the result. |
+| Bubble fails in `Exec` | Call `Exec` inside a `synctest.Test` bubble, or use `Machine.Run` with `Bubble: true`. |
 | Green CI, no replay | Require a matching token and [JSONL verdict](replay.md). |
 
 Record the exact command, module revision, seed or token, and any skips.

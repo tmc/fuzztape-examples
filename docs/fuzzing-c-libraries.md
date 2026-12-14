@@ -29,7 +29,7 @@ in a way that composes with every available answer to the first.
 | [c-libfuzzer](../c-libfuzzer/README.md) | Practical (Arrangement B) | Linux, macOS | Stock Go + LLVM clang | Yes (C side) | Yes (`go test -race ./...`) |
 | [combined-libfuzzer](../combined-libfuzzer/README.md) | Practical (Arrangement C) | Linux, macOS | Stock Go (`-d=libfuzzer`) + LLVM clang | No | Yes (`go test -race ./...`) |
 | [ccoverexample](../ccoverexample/README.md) | Research Prototype (Arrangement D) | Linux, macOS | Stock Go (deterministic tests & `budget.Ledger`) or pinned Go overlay (live C feedback) | No | No (run `./scripts/test-local.sh`) |
-| [swiftcoverexample](../swiftcoverexample/README.md) | Research Prototype (Arrangement D) | macOS only | Xcode Swift + pinned Go overlay (live feedback) | No | No (run `./scripts/check-controls.sh`) |
+| [swiftcoverexample](../swiftcoverexample/README.md) | Research Prototype (Arrangement D) | macOS only | Xcode Swift + pinned Go overlay (live feedback) | No | No (run `./scripts/test-local.sh`) |
 
 ## The tape: bytes in, operation sequences out
 
@@ -292,16 +292,19 @@ branches; watch D.
 
 ## Feature coverage
 
-The full repository-wide `fuzztape v0.6.0` capability map lives in the
-[API Reference & Capability Tour](api-reference.md). In `v0.6.0`, two
-additional primitives support foreign-language harnesses without a custom Go
-overlay:
+The published `fuzztape v0.5.0` capability map lives in the
+[API reference](api-reference.md). Two primitives support foreign-language
+harnesses without a custom Go overlay:
 
-- `github.com/tmc/fuzztape/extcoverage` (and `fuzztape covgen`) feeds foreign
+- `Tape.Remaining()` and `Tape.Advance(n)` (published in `v0.5.0`) hand
+  unread tape bytes directly to a C or subprocess consumer.
+- Experimental `github.com/tmc/fuzztape/exp/extcoverage` and
+  `github.com/tmc/fuzztape/exp/cmd/covgen` (planned as top-level
+  `extcoverage` and `fuzztape covgen` in unreleased `v0.6.0`) feed foreign
   8-bit coverage counters into `go test -fuzz` using generated Go counter
-  tables.
-- `Tape.Remaining()` and `Tape.Advance(n)` hand unread tape bytes directly to
-  a C or subprocess consumer and record the consumed span as a `Draw{Kind: "advance"}`.
+  tables. On released Go and Fuzztape `v0.5.0`, use Arrangement B
+  (`c-libfuzzer`) or Arrangement C (`combined-libfuzzer`) for live C
+  coverage feedback.
 
 ## Out-of-scope features for synchronous C targets
 

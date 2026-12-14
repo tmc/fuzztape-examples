@@ -3,11 +3,10 @@ title: Measure Swift coverage
 description: Build a Swift state machine called from Go and separate live edge feedback from offline source coverage.
 ---
 
-<Warning>
-This is a macOS and Xcode research prototype. The live `go test -fuzz`
-feedback path uses the C example's pinned Go overlay. Ordinary deterministic
-tests need the build script because the Swift dylib is compiled separately.
-</Warning>
+> [!WARNING]
+> This is a macOS and Xcode research prototype. The live `go test -fuzz`
+> feedback path uses the C example's pinned Go overlay. Ordinary deterministic
+> tests need the build script because the Swift dylib is compiled separately.
 
 The fixture advances through four Swift-only branches for bytes
 `81 a6 50 c3`. Fuzztape consumes an operation selector before each byte, so

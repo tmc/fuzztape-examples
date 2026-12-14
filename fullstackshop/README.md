@@ -34,8 +34,12 @@ The two checks observe different boundaries. Count orders on the server and comp
 | C promotion code | Discount compared with subtotal | `STACK25` returns a discount larger than the cart. |
 
 The `TestShopCanaries` test currently checks the Go and C defects. The browser files
-are build-tagged integration points for `fuzztape-exp/browsertest` and the
-script runner. They are not part of the default test command.
+are build-tagged integration points for
+[`github.com/tmc/fuzztape-ext/browsertest`](https://github.com/tmc/fuzztape-ext)
+and the script runner. Running with `-tags=browserexp` requires a local
+`go.work` pointing at a `fuzztape-ext` checkout, and the coverage A/B test
+(`TestShopBrowserCoverageABSkeleton`) is still a skipped skeleton. They are
+not part of the default test command.
 
 ## Browser specifications
 
@@ -50,4 +54,4 @@ the C promotion function without a browser dependency.
 
 
 
-[Next, refresh a cache entry](../ttlcache/README.md)
+[More examples](../docs/more-examples.md)

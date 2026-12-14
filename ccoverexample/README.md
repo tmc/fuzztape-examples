@@ -3,12 +3,15 @@ title: Feed C coverage to Go
 description: Build a C target for deterministic tests, then study the pinned-overlay prototype for native go test fuzzing.
 ---
 
-<Warning>
-This directory is a research prototype. Its live-feedback path patches a
-version-pinned copy of Go's internal fuzzing package. The supported stock
-toolchain path is the generated `extcoverage` table described in the
-[C and native guide](../docs/fuzzing-c-libraries.md).
-</Warning>
+> [!WARNING]
+> This directory is a research prototype. Its live-feedback path patches a
+> version-pinned copy of Go's internal fuzzing package. On released Go and
+> Fuzztape v0.5.0, use [Arrangement B](../c-libfuzzer/README.md) or
+> [Arrangement C](../combined-libfuzzer/README.md) for live C coverage
+> feedback. The generated `extcoverage` table (`exp/extcoverage` and
+> `exp/cmd/covgen` in v0.5.0; planned top-level `extcoverage`/`covgen` in
+> unreleased v0.6.0) is described in the
+> [C and native guide](../docs/fuzzing-c-libraries.md).
 
 The target is compiled outside the Go package. A bare `go test` cannot resolve
 its symbols. Use the script, which builds a C archive under the system
